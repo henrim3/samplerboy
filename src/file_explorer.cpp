@@ -28,7 +28,7 @@ void FileExplorer::load( const std::filesystem::path & path ) {
       bool da = a.is_directory( ea ), db = b.is_directory( eb );
       return da != db
                ? da
-               : a.path().filename().string() < b.path().filename().string();
+               : a.path().filename().native() < b.path().filename().native();
     } );
   _path = path;
   _entries = std::move( entries );
@@ -54,7 +54,7 @@ void FileExplorer::open() {
     _message = "Cannot read file";
     return;
   }
-  _message = "Selected: " + path.filename().string();
+  _message = "Selected: " + path.filename().u8string();
 }
 void FileExplorer::back() {
   const auto parent = _path.parent_path();

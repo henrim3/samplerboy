@@ -114,7 +114,7 @@ int main() {
   std::vector<float> samples;
   SDL_AudioSpec format{};
   std::string error;
-  assert( load_wav( path, samples, format, error ) );
+  assert( load_audio_file( path, samples, format, error ) );
   assert( format.freq == 8000 && samples.size() == 4 );
   sound.set_samples( std::move( samples ) );
   sound.press();

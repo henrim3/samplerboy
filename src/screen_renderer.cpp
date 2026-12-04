@@ -73,7 +73,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
   };
   if ( navigation.page() == Page::FileExplorer ) {
     line( 4, "File Explorer" );
-    auto path = explorer.path().string();
+    auto path = explorer.path().u8string();
     if ( path.size() > 39 )
       path = "..." + path.substr( path.size() - 36 );
     line( 16, path );
@@ -86,7 +86,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
       line( 30.0f + static_cast<float>( i - start ) * 12,
             std::string( i == explorer.selected() ? "> " : "  " ) +
               ( entries[i].is_directory( error ) ? "[D] " : "    " ) +
-              entries[i].path().filename().string() );
+              entries[i].path().filename().u8string() );
     }
     if ( entries.empty() )
       line( 30, "(empty)" );
@@ -168,7 +168,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
       if ( show_controls )
         line( 220, "A: Edit  X: Play" );
     } else {
-      line( 120, "Load a WAV in File Explorer" );
+      line( 120, "Load audio in File Explorer" );
     }
     SDL_RenderDebugText( renderer, 284, 220,
                          sequence.playing ? "PLAY" : "STOP" );

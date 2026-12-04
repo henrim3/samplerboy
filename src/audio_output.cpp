@@ -28,7 +28,7 @@ bool load_sound( const std::filesystem::path & path, AudioSoundmaker & sound,
                  SDL_AudioStream * stream, std::string & message ) {
   SDL_AudioSpec converted{};
   std::vector<float> samples;
-  if ( !load_wav( path, samples, converted, message ) )
+  if ( !load_audio_file( path, samples, converted, message ) )
     return false;
   if ( stream ) {
     SDL_LockAudioStream( stream );
@@ -43,7 +43,7 @@ bool load_sound( const std::filesystem::path & path, AudioSoundmaker & sound,
   sound.set_sample_rate( converted.freq );
   if ( stream )
     SDL_UnlockAudioStream( stream );
-  message = stream ? path.filename().string() : "Audio output unavailable";
+  message = stream ? path.filename().u8string() : "Audio output unavailable";
   return true;
 }
 
@@ -55,7 +55,7 @@ bool load_project_sound( const Project & project, AudioSoundmaker & sound,
     samples = project.audio;
     format = { SDL_AUDIO_F32, 2, project.sample_rate };
   } else if ( !project.sample.empty() &&
-              !load_wav( project.sample, samples, format, message ) )
+              !load_audio_file( project.sample, samples, format, message ) )
     return false;
   AudioSoundmaker audio_check;
   SamplerSoundmaker sampler_check;

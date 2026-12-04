@@ -1,6 +1,6 @@
 # Samplerboy architecture plan
 
-This document describes the proposed direction. The current program has Audio and Sampler WAV soundmakers, a file explorer, a basic looping sequencer, project save/load, and a mixer with track and master gain. Effects remain planned.
+This document describes the proposed direction. The current program has Audio and Sampler soundmakers, a file explorer, a basic looping sequencer, project save/load, and a mixer with track and master gain. Effects remain planned. Audio imports support WAV directly and MP3, MP4, M4A, and WebM through an FFmpeg command-line conversion to a temporary WAV.
 
 ## Goals
 
@@ -79,7 +79,7 @@ Save and load via a versioned project format with explicit validation and future
 
 ## Sound sources and effects
 
-Use **soundmaker** in the UI. Audio and Sampler are distinct types with their own files and tests; shared playback behavior can be reused. Both load WAV files and support start, end, and gated or one-shot playback. The Sampler can divide its selected main range into equal regions, show their boundaries, and navigate from the main page to individual chops with R2 + Left/Right. A chop's range can be edited independently. Choosing a new chop count applies on confirmation; cancel restores the applied count, and holding a direction repeats integer adjustments.
+Use **soundmaker** in the UI. Audio and Sampler are distinct types with their own files and tests; shared playback behavior can be reused. Both load WAV files and compressed MP3, MP4, M4A, and WebM files through FFmpeg, and support start, end, and gated or one-shot playback. The Sampler can divide its selected main range into equal regions, show their boundaries, and navigate from the main page to individual chops with R2 + Left/Right. A chop's range can be edited independently. Choosing a new chop count applies on confirmation; cancel restores the applied count, and holding a direction repeats integer adjustments.
 
 The planned project model gives each soundmaker a stable ID, type, editable parameters, and rendering implementation. An instrument/synth is also planned. Soundmakers expose their own sequencer rows and event semantics; do not assume every type accepts notes, streams files, or generates audio in the same way.
 

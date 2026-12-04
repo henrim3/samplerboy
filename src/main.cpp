@@ -495,7 +495,7 @@ int main( int, char ** ) {
                   mixer.set_track_db( project.track_db );
                   mixer.set_master_db( project.master_db );
                   has_soundmaker = target.frames() > 0;
-                  project_name = path.stem().string();
+                  project_name = path.stem().u8string();
                   chop_count =
                     sampler && sampler_sound.chop_count()
                       ? static_cast<int>( sampler_sound.chop_count() )
@@ -507,12 +507,14 @@ int main( int, char ** ) {
                   screens.reset();
                   navigation.show_soundmaker();
                 }
-              } else if ( ext == ".wav" ) {
+              } else if ( ext == ".wav" || ext == ".mp3" || ext == ".mp4" ||
+                          ext == ".m4a" || ext == ".webm" ) {
                 popup = true;
                 sampler_choice = false;
                 message.clear();
               } else
-                message = "Unsupported file (WAV or project)";
+                message =
+                  "Unsupported file (WAV, MP3, MP4, M4A, WebM, or project)";
             }
           }
         }
