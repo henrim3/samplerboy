@@ -8,11 +8,11 @@ struct SnapOption {
   size_t ticks;
 };
 
-inline void select_sequencer_menu_item( int & item, bool & editing, bool up,
-                                        bool down, bool confirm ) {
+inline void select_menu_item( int & item, bool & editing, int last, bool up,
+                              bool down, bool confirm ) {
   if ( !editing && up && item > 0 )
     --item;
-  if ( !editing && down && item < 2 )
+  if ( !editing && down && item < last )
     ++item;
   if ( confirm )
     editing = !editing;

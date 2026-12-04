@@ -6,16 +6,22 @@
 int main() {
   int menu_item = 0;
   bool menu_editing = false;
-  select_sequencer_menu_item( menu_item, menu_editing, false, true, false );
+  select_menu_item( menu_item, menu_editing, 2, false, true, false );
   assert( menu_item == 1 && !menu_editing );
-  select_sequencer_menu_item( menu_item, menu_editing, false, false, true );
+  select_menu_item( menu_item, menu_editing, 2, false, false, true );
   assert( menu_item == 1 && menu_editing );
-  select_sequencer_menu_item( menu_item, menu_editing, true, true, false );
+  select_menu_item( menu_item, menu_editing, 2, true, true, false );
   assert( menu_item == 1 && menu_editing );
-  select_sequencer_menu_item( menu_item, menu_editing, false, false, true );
+  select_menu_item( menu_item, menu_editing, 2, false, false, true );
   assert( menu_item == 1 && !menu_editing );
-  select_sequencer_menu_item( menu_item, menu_editing, true, false, false );
+  select_menu_item( menu_item, menu_editing, 2, true, false, false );
   assert( menu_item == 0 && !menu_editing );
+  select_menu_item( menu_item, menu_editing, 1, false, true, false );
+  select_menu_item( menu_item, menu_editing, 1, false, true, false );
+  assert( menu_item == 1 && !menu_editing );
+  select_menu_item( menu_item, menu_editing, 1, false, false, true );
+  select_menu_item( menu_item, menu_editing, 1, true, false, false );
+  assert( menu_item == 1 && menu_editing );
 
   AudioSoundmaker mode;
   assert( mode.tempo() == 88 );
