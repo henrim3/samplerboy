@@ -345,7 +345,16 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
       line( 150, save_error );
     } else {
       line( 70, std::string( navigation.title() ) + " menu" );
-      if ( navigation.page() == Page::Sequencer ) {
+      if ( navigation.page() == Page::FileExplorer ) {
+        const char * names[] = { "Alphabetical", "Created", "Updated",
+                                 "Random" };
+        line( 96, std::string( menu_item == 0 ? "> " : "  " ) +
+                    "Sort: " + names[static_cast<int>( explorer.sort() )] );
+        line( 112, std::string( menu_item == 1 ? "> " : "  " ) + "Direction: " +
+                     ( explorer.descending() ? "Descending" : "Ascending" ) );
+        if ( show_controls )
+          line( 145, "Left/Right or A: Change" );
+      } else if ( navigation.page() == Page::Sequencer ) {
         line( 96,
               std::string( menu_item == 0 ? ( sequencer_editing ? "* " : "> " )
                                           : "  " ) +

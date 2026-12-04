@@ -1,6 +1,8 @@
 #include "file_explorer.h"
+#include <SDL3/SDL_filesystem.h>
 #include <algorithm>
 #include <fstream>
+#include <random>
 
 FileExplorer::FileExplorer( const std::filesystem::path & path ) {
   load( path );
@@ -22,18 +24,78 @@ void FileExplorer::load( const std::filesystem::path & path ) {
       return;
     }
   }
-  std::sort(
-    entries.begin(), entries.end(), []( const auto & a, const auto & b ) {
-      std::error_code ea, eb;
-      bool da = a.is_directory( ea ), db = b.is_directory( eb );
-      return da != db
-               ? da
-               : a.path().filename().native() < b.path().filename().native();
-    } );
   _path = path;
   _entries = std::move( entries );
   _selected = 0;
+  sort_entries();
   _message.clear();
+}
+void FileExplorer::set_sort( FileSort sort, bool descending ) {
+  if ( sort == _sort && descending == _descending )
+    return;
+  const auto selected_path =
+    _entries.empty() ? std::filesystem::path() : _entries[_selected].path();
+  const bool reverse_random = sort == FileSort::Random && _sort == sort;
+  _sort = sort;
+  _descending = descending;
+  if ( reverse_random ) {
+    auto middle = std::partition_point( _entries.begin(), _entries.end(),
+                                        []( const auto & entry ) {
+                                          std::error_code error;
+                                          return entry.is_directory( error );
+                                        } );
+    std::reverse( _entries.begin(), middle );
+    std::reverse( middle, _entries.end() );
+  } else
+    sort_entries();
+  auto it =
+    std::find_if( _entries.begin(), _entries.end(), [&]( const auto & entry ) {
+      return entry.path() == selected_path;
+    } );
+  _selected =
+    it == _entries.end() ? 0 : static_cast<size_t>( it - _entries.begin() );
+}
+
+void FileExplorer::sort_entries() {
+  struct Item {
+    std::filesystem::directory_entry entry;
+    bool directory;
+    SDL_Time time;
+  };
+  std::vector<Item> items;
+  for ( const auto & entry : _entries ) {
+    std::error_code error;
+    bool directory = entry.is_directory( error );
+    SDL_PathInfo info{};
+    if ( _sort == FileSort::Created || _sort == FileSort::Updated )
+      SDL_GetPathInfo( entry.path().u8string().c_str(), &info );
+    items.push_back(
+      { entry, directory,
+        _sort == FileSort::Created ? info.create_time : info.modify_time } );
+  }
+  if ( _sort == FileSort::Random ) {
+    std::mt19937 rng( std::random_device{}() );
+    std::shuffle( items.begin(), items.end(), rng );
+    std::stable_partition( items.begin(), items.end(),
+                           []( const auto & item ) { return item.directory; } );
+  } else {
+    std::sort( items.begin(), items.end(),
+               [&]( const auto & a, const auto & b ) {
+                 if ( a.directory != b.directory )
+                   return a.directory;
+                 if ( _sort != FileSort::Alphabetical && a.time != b.time ) {
+                   if ( !a.time || !b.time )
+                     return a.time != 0;
+                   return _descending ? a.time > b.time : a.time < b.time;
+                 }
+                 return _descending ? a.entry.path().filename().native() >
+                                        b.entry.path().filename().native()
+                                    : a.entry.path().filename().native() <
+                                        b.entry.path().filename().native();
+               } );
+  }
+  for ( size_t i = 0; i < items.size(); ++i )
+    _entries[i] = std::move( items[i].entry );
 }
 void FileExplorer::move( int direction ) {
   if ( direction < 0 && _selected > 0 )

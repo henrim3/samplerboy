@@ -320,6 +320,20 @@ int main( int, char ** ) {
         } else if ( menu == Menu::Settings ) {
           if ( confirm || left || right )
             settings.show_controls = !settings.show_controls;
+        } else if ( navigation.page() == Page::FileExplorer ) {
+          if ( up )
+            menu_item = 0;
+          if ( down )
+            menu_item = 1;
+          if ( left || right || confirm ) {
+            if ( menu_item == 0 ) {
+              int sort = static_cast<int>( explorer.sort() );
+              sort = ( sort + ( left ? 3 : 1 ) ) % 4;
+              explorer.set_sort( static_cast<FileSort>( sort ),
+                                 explorer.descending() );
+            } else
+              explorer.set_sort( explorer.sort(), !explorer.descending() );
+          }
         } else if ( navigation.page() == Page::Sequencer ) {
           select_sequencer_menu_item( menu_item, sequencer_editing, up, down,
                                       confirm );
