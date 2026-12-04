@@ -4,7 +4,8 @@
 
 class AudioSoundmaker {
 public:
-  void set_samples( std::vector<float> samples );
+  virtual ~AudioSoundmaker() = default;
+  virtual void set_samples( std::vector<float> samples );
   void adjust_start( int delta );
   void adjust_end( int delta );
   void toggle_gate() {
@@ -29,7 +30,7 @@ public:
     return _samples;
   }
 
-private:
+protected:
   std::vector<float> _samples;
   size_t _start = 0, _end = 0, _position = 0;
   bool _gated = false, _playing = false;

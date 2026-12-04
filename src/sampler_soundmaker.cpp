@@ -1,0 +1,43 @@
+#include "sampler_soundmaker.h"
+#include <algorithm>
+#include <utility>
+
+void SamplerSoundmaker::set_samples( std::vector<float> samples ) {
+  AudioSoundmaker::set_samples( std::move( samples ) );
+  _chops.clear();
+  _chop_index = 0;
+}
+void SamplerSoundmaker::chop( size_t count ) {
+  if ( _chop_index != 0 || count == 0 || _end <= _start )
+    return;
+  count = std::min( count, _end - _start );
+  _chops.clear();
+  for ( size_t i = 0; i < count; ++i )
+    _chops.emplace_back( _start + ( _end - _start ) / count * i +
+                           std::min( i, ( _end - _start ) % count ),
+                         _start + ( _end - _start ) / count * ( i + 1 ) +
+                           std::min( i + 1, ( _end - _start ) % count ) );
+}
+void SamplerSoundmaker::select_chop( int direction ) {
+  size_t next = _chop_index;
+  if ( direction < 0 && next > 0 )
+    --next;
+  if ( direction > 0 && next < _chops.size() )
+    ++next;
+  if ( next == _chop_index )
+    return;
+  if ( _chop_index == 0 ) {
+    _main_start = _start;
+    _main_end = _end;
+  } else
+    _chops[_chop_index - 1] = { _start, _end };
+  _chop_index = next;
+  if ( next == 0 ) {
+    _start = _main_start;
+    _end = _main_end;
+  } else {
+    _start = _chops[next - 1].first;
+    _end = _chops[next - 1].second;
+  }
+  _playing = false;
+}

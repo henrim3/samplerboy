@@ -1,0 +1,29 @@
+#include "sampler_soundmaker.h"
+#include <cassert>
+
+int main() {
+  SamplerSoundmaker sound;
+  AudioSoundmaker audio;
+  audio.set_samples( { 9, 9 } );
+  sound.set_samples( { 1, 1, 2, 2, 3, 3, 4, 4, 5, 5 } );
+  sound.chop( 3 );
+  assert( sound.chop_count() == 3 && sound.chop_index() == 0 );
+  sound.select_chop( 1 );
+  assert( sound.start() == 0 && sound.end() == 2 );
+  float chopped[6];
+  sound.press();
+  sound.render( chopped, 3 );
+  assert( chopped[0] == 1 && chopped[2] == 2 && chopped[4] == 0 );
+  sound.select_chop( 1 );
+  assert( sound.start() == 2 && sound.end() == 4 );
+  sound.select_chop( 1 );
+  assert( sound.start() == 4 && sound.end() == 5 );
+  sound.select_chop( -1 );
+  sound.select_chop( -1 );
+  sound.select_chop( -1 );
+  assert( sound.start() == 0 && sound.end() == 5 );
+  float audio_out[2];
+  audio.press();
+  audio.render( audio_out, 1 );
+  assert( audio_out[0] == 9 && audio.frames() == 1 );
+}

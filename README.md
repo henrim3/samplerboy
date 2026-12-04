@@ -1,6 +1,6 @@
 # Samplerboy
 
-A small SDL3 application, intended as a starting point for a TrimUI Brick sampler. It includes a WAV audio soundmaker and placeholder Sequencer and Effects / Mixer pages.
+A small SDL3 application, intended as a starting point for a TrimUI Brick sampler. It includes separate WAV Audio and Sampler soundmakers and placeholder Sequencer and Effects / Mixer pages.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the planned application structure, screens, audio engine, simulation, and open design decisions.
 
@@ -16,9 +16,15 @@ cmake --build build --config Debug
 .\build\Debug\samplerboy.exe
 ```
 
-The Windows keyboard uses **W/A/S/D** for the D-pad, **J/K/L/;** for A/B/X/Y, and **U/I/O/P** for L1/L2/R2/R1. Y and R2 have no actions yet. Hold **P** (R1) and press **A**, **W**, **D**, or **S** to open Soundmaker, Sequencer, Effects / Mixer, or File Explorer respectively. In the explorer, use W/S to select, J to open a folder or show a WAV file's load menu, and K to go to the parent folder or cancel. The explorer starts in the working directory.
+The Windows keyboard uses **W/A/S/D** for the D-pad, **J/K/L/;** for A/B/X/Y, and **U/I/O/P** for L1/L2/R2/R1. Hold **P** (R1) and press **A**, **W**, **D**, or **S** to open Soundmaker, Sequencer, Effects / Mixer, or File Explorer respectively. In the explorer, use W/S to select, J to open a folder or show a WAV file's load menu, and K to go to the parent folder or cancel. Choose Audio or Sampler in the load menu. The explorer starts in the working directory.
 
-On the soundmaker, use W/S to select a parameter and J to enter or finish editing. Use **U** (L1) to zoom out and **I** (L2) to zoom in around the selected start or end marker. When another parameter is selected, the waveform fits the start-to-end range with padding; selecting a marker restores the previous zoom. While editing a numeric parameter, A/D makes fine adjustments and W/S makes 10 times larger adjustments; the step size follows the visible waveform range, down to one frame when zoomed in. Holding a direction accelerates to a maximum speed. Start and end are nonnegative frame indices in the original WAV; start is inclusive and end is exclusive. Green S and red E markers show their positions on the waveform. Press **L** (X) to play; in gated mode, hold it to keep playing. One shot plays through the selected range after release. Loading a new WAV replaces the current soundmaker. A recognized SDL gamepad uses the right shoulder and D-pad, south for A, east for B, and west for X. Actual Brick mappings still need verification. Close the window or press Escape to exit.
+On the soundmaker, use W/S to select a parameter and J to enter or finish editing. Use **U** (L1) to zoom out and **I** (L2) to zoom in around the selected start or end marker. When another parameter is selected, the waveform fits the start-to-end range with padding; selecting a marker restores the previous zoom. While editing a numeric parameter, A/D makes fine adjustments and W/S makes 10 times larger adjustments; the step size follows the visible waveform range, down to one frame when zoomed in. Holding a direction accelerates to a maximum speed. Start and end are nonnegative frame indices in the original WAV; start is inclusive and end is exclusive. Green S and red E markers show their positions on the waveform. Press **L** (X) to play; in gated mode, hold it to keep playing. One shot plays through the selected range after release. A recognized SDL gamepad uses the right shoulder and D-pad, south for A, east for B, and west for X. Actual Brick mappings still need verification. Close the window or press Escape to exit.
+
+Select Menu at the bottom of either soundmaker page, then choose Switch soundmaker to select Audio or Sampler. Switching loads the current WAV into the chosen soundmaker and resets its sample range and chops. Loading a WAV from the explorer replaces the sample in the soundmaker chosen in the load menu.
+
+On the sampler's main page, select Chop and press J, choose a region count with A/D (or W/S for larger steps), then press J to divide the current start-to-end range into equal regions. Hold a direction to repeat the adjustment, or press K to cancel it. Hold **O** (R2) and press A/D to move between the main page and chops. Each chop can be played and its start and end adjusted independently. Re-chopping replaces the existing chops; the count is limited to 64 and to the number of frames in the selected range.
+
+The main waveform shows chop boundaries in yellow. The main page remains to the left of chop 1 and plays or edits the whole selected range.
 
 Run the headless simulator input tests with:
 

@@ -5,7 +5,10 @@
 void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                            FileExplorer & explorer, AudioSoundmaker & sound,
                            WaveformView & view, int item, bool editing,
-                           bool popup, const std::string & message ) {
+                           bool popup, const std::string & message,
+                           SamplerSoundmaker * sampler, bool sampler_choice,
+                           int chop_count, bool sound_menu,
+                           bool switch_popup ) {
   WaveformView display_view = view;
   if ( sound.frames() && navigation.page() == Page::Soundmaker ) {
     if ( item < 2 )
@@ -58,22 +61,45 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
     if ( entries.empty() )
       line( 30, "(empty)" );
     if ( popup ) {
-      SDL_FRect box{ 16, 80, 288, 54 };
+      SDL_FRect box{ 16, 80, 288, 70 };
       SDL_SetRenderDrawColor( renderer, 50, 60, 75, 255 );
       SDL_RenderFillRect( renderer, &box );
       SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
-      SDL_RenderDebugText( renderer, 24, 88, "Load to audio soundmaker" );
-      SDL_RenderDebugText( renderer, 24, 108, "A: Load   B: Cancel" );
+      SDL_RenderDebugText( renderer, 24, 88,
+                           sampler_choice ? "  Audio" : "> Audio" );
+      SDL_RenderDebugText( renderer, 24, 100,
+                           sampler_choice ? "> Sampler" : "  Sampler" );
+      SDL_RenderDebugText( renderer, 24, 120, "A: Load   B: Cancel" );
     }
     line( 202, message.empty() ? explorer.message() : message );
     line( 220, "Up/Down  A: Open  B: Back" );
   } else if ( navigation.page() == Page::Soundmaker ) {
-    line( 4, "Audio Soundmaker" );
+    line( 4, sampler ? ( sampler->chop_index()
+                           ? "Sampler - Chop " +
+                               std::to_string( sampler->chop_index() ) + "/" +
+                               std::to_string( sampler->chop_count() )
+                           : "Sampler - Main" )
+                     : "Audio Soundmaker" );
     if ( sound.frames() ) {
       for ( size_t x = 0; x < _peaks.size(); ++x ) {
         float peak = std::min( _peaks[x], 1.0f );
         SDL_RenderLine( renderer, static_cast<float>( x + 4 ), 67 - peak * 45,
                         static_cast<float>( x + 4 ), 67 + peak * 45 );
+      }
+      if ( sampler && sampler->chop_index() == 0 ) {
+        SDL_SetRenderDrawColor( renderer, 255, 210, 70, 255 );
+        for ( const auto & chop : sampler->chops() ) {
+          for ( size_t frame : { chop.first, chop.second } ) {
+            if ( frame < display_view.begin() ||
+                 frame > display_view.begin() + display_view.length() )
+              continue;
+            float x =
+              4.0f + 311.0f *
+                       static_cast<float>( frame - display_view.begin() ) /
+                       static_cast<float>( display_view.length() );
+            SDL_RenderLine( renderer, x, 20, x, 114 );
+          }
+        }
       }
       auto marker = [&]( size_t frame, bool start ) {
         if ( frame < display_view.begin() ||
@@ -99,11 +125,33 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                    "End:   " + std::to_string( sound.end() ) );
       line( 178, std::string( item == 2 ? ( editing ? "* " : "> " ) : "  " ) +
                    "Mode:  " + ( sound.gated() ? "Gated" : "One shot" ) );
-      line( 204, item < 2 ? "L1: Zoom out  L2: Zoom in"
-                          : "Waveform: selected range" );
+      if ( sampler && sampler->chop_index() == 0 )
+        line( 190, std::string( item == 3 ? ( editing ? "* " : "> " ) : "  " ) +
+                     "Chop: " + std::to_string( chop_count ) +
+                     ( editing ? " (A: Chop)" : "" ) );
+      int menu_item = sampler && sampler->chop_index() == 0 ? 4 : 3;
+      line( 204, std::string( item == menu_item ? "> " : "  " ) + "Menu" );
       line( 220, "A: Edit  X: Play" );
-    } else
+    } else {
       line( 120, "Load a WAV in File Explorer" );
+      line( 204, "> Menu" );
+    }
+    if ( sound_menu ) {
+      SDL_FRect box{ 16, 80, 288, 70 };
+      SDL_SetRenderDrawColor( renderer, 50, 60, 75, 255 );
+      SDL_RenderFillRect( renderer, &box );
+      SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+      if ( switch_popup ) {
+        SDL_RenderDebugText( renderer, 24, 88,
+                             sampler_choice ? "  Audio" : "> Audio" );
+        SDL_RenderDebugText( renderer, 24, 100,
+                             sampler_choice ? "> Sampler" : "  Sampler" );
+        SDL_RenderDebugText( renderer, 24, 120, "A: Select  B: Back" );
+      } else {
+        SDL_RenderDebugText( renderer, 24, 88, "> Switch soundmaker" );
+        SDL_RenderDebugText( renderer, 24, 120, "A: Open  B: Back" );
+      }
+    }
   } else
     line( 110, navigation.title() );
   line( 231, "Keys: WASD J/K/L/; U/I/O/P" );

@@ -1,6 +1,6 @@
 # Samplerboy architecture plan
 
-This document describes the proposed direction. The current program displays three placeholder pages and supports the navigation shortcuts described below; most other functionality remains planned.
+This document describes the proposed direction. The current program has Audio and Sampler WAV soundmakers, a file explorer, and placeholder Sequencer and Effects / Mixer pages. Project persistence, effects, and sequencing remain planned.
 
 ## Goals
 
@@ -45,6 +45,8 @@ Use a small screen interface with lifecycle hooks, input handling, update, and r
 
 The initial shortcuts are R1 + Left for Soundmaker, R1 + Up for Sequencer, R1 + Right for Effects / Mixer, and R1 + Down for File Explorer. The desktop keyboard uses P for R1 and WASD for directions; SDL gamepad shoulder and D-pad events are also supported. A direction must be pressed after R1; key repeats do not switch pages. Focus loss clears held modifiers. Validate actual device button mapping on Knulli.
 
+The soundmaker page's Menu contains Switch soundmaker, which opens an Audio/Sampler chooser; switching reloads the current WAV into the selected type. Keep this explicit menu interaction instead of a shortcut that can change types accidentally.
+
 As screens gain behavior, translate device buttons and desktop keys into logical actions before delivering them to screens. Support shared defaults and screen-specific overrides, and consume successful chords before ordinary directional actions. Define behavior for unbound chords.
 
 Pressing A on an editable value enters a locked editing mode. While locked, input belongs to the editor rather than page navigation; the user must finish or cancel editing before moving away. Provide a clear visual indication and explicit confirm/cancel behavior. Exact buttons and the treatment of any exceptional shortcuts remain to be decided. For normal navigation, use a screen override when present and otherwise fall back to the default shortcut.
@@ -75,7 +77,9 @@ Save and load via a versioned project format with explicit validation and future
 
 ## Sound sources and effects
 
-Use **sound source** as the working code and UI term for the user's “soundmaker”; it can be renamed. A source has a stable ID, a type, editable parameters, and a rendering implementation. Planned kinds include audio playback, a sampler, and an instrument/synth. Sources expose their own sequencer rows and event semantics; do not assume every source accepts notes, streams files, or generates audio in the same way.
+Use **soundmaker** in the UI. Audio and Sampler are distinct types with their own files and tests; shared playback behavior can be reused. Both load WAV files and support start, end, and gated or one-shot playback. The Sampler can divide its selected main range into equal regions, show their boundaries, and navigate from the main page to individual chops with R2 + Left/Right. A chop's range can be edited independently. Choosing a new chop count applies on confirmation; cancel restores the applied count, and holding a direction repeats integer adjustments.
+
+The planned project model gives each soundmaker a stable ID, type, editable parameters, and rendering implementation. An instrument/synth is also planned. Soundmakers expose their own sequencer rows and event semantics; do not assume every type accepts notes, streams files, or generates audio in the same way.
 
 Use a type registry or similarly simple factory for built-in sources, with per-type default state, validation, serialization, and editor creation where needed. Keep type-specific data explicit. New types should not require changing the sequencer's core scheduling logic. Start with built-in C++ types; dynamically loaded third-party plugins are not a requirement.
 
