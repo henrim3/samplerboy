@@ -9,6 +9,9 @@ public:
   void move( int direction );
   void open();
   void back();
+  void refresh() {
+    load( _path );
+  }
   const std::filesystem::path & path() const {
     return _path;
   }

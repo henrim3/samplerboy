@@ -1,6 +1,6 @@
 # Samplerboy architecture plan
 
-This document describes the proposed direction. The current program has Audio and Sampler WAV soundmakers, a file explorer, a basic looping sequencer, and a placeholder Effects / Mixer page. Project persistence and effects remain planned.
+This document describes the proposed direction. The current program has Audio and Sampler WAV soundmakers, a file explorer, a basic looping sequencer, project save/load, and a placeholder Effects / Mixer page. Effects remain planned.
 
 ## Goals
 
@@ -47,7 +47,7 @@ Use a small screen interface with lifecycle hooks, input handling, update, and r
 
 The initial shortcuts are R1 + Left for Soundmaker, R1 + Up for Sequencer, R1 + Right for Effects / Mixer, and R1 + Down for File Explorer. The desktop keyboard uses P for R1 and WASD for directions; SDL gamepad shoulder and D-pad events are also supported. A direction must be pressed after R1; key repeats do not switch pages. Focus loss clears held modifiers. Validate actual device button mapping on Knulli.
 
-The soundmaker page's Menu contains Switch soundmaker, which opens an Audio/Sampler chooser; switching reloads the current WAV into the selected type. Keep this explicit menu interaction instead of a shortcut that can change types accidentally.
+The soundmaker page's Menu contains Switch soundmaker, which opens an Audio/Sampler chooser; switching copies the current audio into the selected type. Keep this explicit menu interaction instead of a shortcut that can change types accidentally.
 
 As screens gain behavior, translate device buttons and desktop keys into logical actions before delivering them to screens. Support shared defaults and screen-specific overrides, and consume successful chords before ordinary directional actions. Define behavior for unbound chords.
 

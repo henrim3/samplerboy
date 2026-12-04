@@ -1,0 +1,216 @@
+#include "project.h"
+#include <cmath>
+#include <cstring>
+#include <fstream>
+#include <iomanip>
+#include <system_error>
+#ifdef _WIN32
+#define NOMINMAX
+#include <windows.h>
+#endif
+
+bool valid_project_name( const std::string & name ) {
+  if ( name.empty() || name.size() > 32 || name.back() == ' ' ||
+       name.back() == '.' )
+    return false;
+  for ( unsigned char c : name )
+    if ( !( ( c >= 'a' && c <= 'z' ) || ( c >= 'A' && c <= 'Z' ) ||
+            ( c >= '0' && c <= '9' ) || c == ' ' || c == '_' || c == '-' ) )
+      return false;
+  std::string upper = name;
+  for ( char & c : upper )
+    if ( c >= 'a' && c <= 'z' )
+      c -= 'a' - 'A';
+  if ( upper == "CON" || upper == "PRN" || upper == "AUX" || upper == "NUL" )
+    return false;
+  if ( upper.size() == 4 &&
+       ( upper.substr( 0, 3 ) == "COM" || upper.substr( 0, 3 ) == "LPT" ) &&
+       upper[3] >= '1' && upper[3] <= '9' )
+    return false;
+  return true;
+}
+
+bool save_project( const std::filesystem::path & path, const Project & project,
+                   std::string & error ) {
+  constexpr size_t max_samples = 1024ULL * 1024 * 1024 / sizeof( float );
+  if ( project.audio.size() > max_samples || project.audio.size() % 2 ||
+       project.sample_rate < 1 || project.sample_rate > 384000 ) {
+    error = "Invalid audio or audio exceeds 1 GiB";
+    return false;
+  }
+  for ( float sample : project.audio )
+    if ( !std::isfinite( sample ) ) {
+      error = "Audio contains non-finite samples";
+      return false;
+    }
+  std::error_code ec;
+  std::filesystem::create_directories( path.parent_path(), ec );
+  if ( ec ) {
+    error = "Cannot create projects directory: " + ec.message();
+    return false;
+  }
+  auto temp = path;
+  temp += ".tmp";
+  if ( std::filesystem::exists( temp, ec ) || ec ) {
+    error = "Temporary project file exists or is inaccessible";
+    return false;
+  }
+  std::ofstream out( temp, std::ios::binary | std::ios::trunc );
+  if ( !out ) {
+    error = "Cannot write project";
+    return false;
+  }
+  const auto & s = project.sound;
+  out << "SAMPLERBOY 3\n"
+      << std::quoted( std::string{} ) << '\n'
+      << project.sampler << ' ' << s.start << ' ' << s.end << ' ' << s.pitch
+      << ' ' << s.tempo << ' ' << s.gated << ' ' << s.sequence_bars << '\n'
+      << s.chops.size() << '\n';
+  for ( const auto & chop : s.chops )
+    out << chop.first << ' ' << chop.second << '\n';
+  size_t count = 0;
+  for ( const auto & row : s.events )
+    for ( auto length : row )
+      if ( length )
+        ++count;
+  out << count << '\n';
+  for ( size_t row = 0; row < s.events.size(); ++row )
+    for ( size_t col = 0; col < s.events[row].size(); ++col )
+      if ( s.events[row][col] )
+        out << row << ' ' << col << ' ' << s.events[row][col] << '\n';
+  out << "AUDIO " << project.sample_rate << ' ' << project.audio.size() << '\n';
+  static_assert( sizeof( float ) == 4, "Project audio requires 32-bit floats" );
+  char buffer[16384];
+  size_t used = 0;
+  for ( float value : project.audio ) {
+    std::uint32_t bits;
+    std::memcpy( &bits, &value, sizeof bits );
+    for ( int i = 0; i < 4; ++i )
+      buffer[used++] = static_cast<char>( ( bits >> ( i * 8 ) ) & 255 );
+    if ( used == sizeof buffer ) {
+      out.write( buffer, used );
+      used = 0;
+    }
+  }
+  if ( used )
+    out.write( buffer, used );
+  out.flush();
+  bool ok = out.good();
+  out.close();
+  ok = ok && !out.fail();
+  if ( ok ) {
+#ifdef _WIN32
+    ok = MoveFileExW( temp.c_str(), path.c_str(),
+                      MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH ) != 0;
+    if ( !ok )
+      ec = std::error_code( static_cast<int>( GetLastError() ),
+                            std::system_category() );
+#else
+    std::filesystem::rename( temp, path, ec );
+    ok = !ec;
+#endif
+  }
+  if ( !ok ) {
+    std::error_code ignored;
+    std::filesystem::remove( temp, ignored );
+    error =
+      "Cannot save project" + ( ec ? ": " + ec.message() : std::string{} );
+    return false;
+  }
+  error.clear();
+  return true;
+}
+
+bool read_project( const std::filesystem::path & path, Project & project,
+                   std::string & error ) {
+  std::error_code size_error;
+  auto bytes = std::filesystem::file_size( path, size_error );
+  if ( size_error || bytes > 1024ULL * 1024 * 1024 + 1024 * 1024 ) {
+    error = "Cannot read project or project is too large";
+    return false;
+  }
+  std::ifstream in( path, std::ios::binary );
+  std::string magic, sample;
+  int version, sampler, gated;
+  size_t count;
+  Project candidate;
+  auto fail = [&] {
+    error = "Invalid or unsupported project";
+    return false;
+  };
+  if ( !( in >> magic >> version ) || magic != "SAMPLERBOY" ||
+       ( version != 1 && version != 2 && version != 3 ) ||
+       !( in >> std::quoted( sample ) ) || sample.size() > 32768 ||
+       !( in >> sampler >> candidate.sound.start >> candidate.sound.end >>
+          candidate.sound.pitch >> candidate.sound.tempo >> gated ) ||
+       ( sampler != 0 && sampler != 1 ) || ( gated != 0 && gated != 1 ) )
+    return fail();
+  if ( version >= 3 && !( in >> candidate.sound.sequence_bars ) )
+    return fail();
+  if ( candidate.sound.sequence_bars < 1 || candidate.sound.sequence_bars > 4 ||
+       !( in >> count ) || count > 64 )
+    return fail();
+  candidate.sampler = sampler != 0;
+  candidate.sound.gated = gated != 0;
+  candidate.sample = std::filesystem::u8path( sample );
+  if ( !candidate.sampler && count )
+    return fail();
+  for ( size_t i = 0; i < count; ++i ) {
+    size_t a, b;
+    if ( !( in >> a >> b ) )
+      return fail();
+    candidate.sound.chops.emplace_back( a, b );
+  }
+  if ( !( in >> count ) || count > 64 * AudioSoundmaker::sequence_length )
+    return fail();
+  for ( size_t i = 0; i < count; ++i ) {
+    size_t row, col, len;
+    if ( !( in >> row >> col >> len ) || row >= 65 ||
+         col >= AudioSoundmaker::sequence_length || !len ||
+         len > AudioSoundmaker::sequence_length ||
+         candidate.sound.events[row][col] )
+      return fail();
+    candidate.sound.events[row][col] = static_cast<std::uint16_t>( len );
+  }
+  candidate.embedded = version >= 2;
+  if ( version == 1 ) {
+    in >> std::ws;
+    if ( !in.eof() )
+      return fail();
+  } else {
+    std::string tag;
+    size_t samples;
+    if ( !( in >> tag >> candidate.sample_rate >> samples ) || tag != "AUDIO" ||
+         candidate.sample_rate < 1 || candidate.sample_rate > 384000 ||
+         samples % 2 || samples > 1024ULL * 1024 * 1024 / sizeof( float ) ||
+         in.get() != '\n' )
+      return fail();
+    auto offset = in.tellg();
+    if ( offset < 0 ||
+         static_cast<std::uintmax_t>( offset ) + samples * sizeof( float ) !=
+           bytes )
+      return fail();
+    candidate.audio.resize( samples );
+    char buffer[16384];
+    for ( size_t pos = 0; pos < samples; ) {
+      size_t n = std::min( samples - pos, sizeof buffer / 4 );
+      if ( !in.read( buffer, static_cast<std::streamsize>( n * 4 ) ) )
+        return fail();
+      for ( size_t i = 0; i < n; ++i ) {
+        std::uint32_t bits = 0;
+        for ( int b = 0; b < 4; ++b )
+          bits |= static_cast<std::uint32_t>(
+                    static_cast<unsigned char>( buffer[i * 4 + b] ) )
+                  << ( b * 8 );
+        std::memcpy( &candidate.audio[pos + i], &bits, sizeof bits );
+        if ( !std::isfinite( candidate.audio[pos + i] ) )
+          return fail();
+      }
+      pos += n;
+    }
+    candidate.sample.clear();
+  }
+  project = std::move( candidate );
+  error.clear();
+  return true;
+}

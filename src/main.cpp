@@ -40,7 +40,11 @@ int main( int, char ** ) {
   Navigation navigation;
   FileExplorer explorer( std::filesystem::current_path() );
   bool running = true, popup = false, editing = false, sound_menu = false;
-  std::filesystem::path loaded_path;
+  bool has_soundmaker = false;
+  std::string project_name = "Project", save_name, save_error;
+  size_t save_char = 0;
+  const std::string name_chars =
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 _-";
   ScreenRenderer screens;
   WaveformView view;
   bool zoom_trigger_held = false;
@@ -137,6 +141,7 @@ int main( int, char ** ) {
       }
       bool back = action( SDLK_K, SDL_GAMEPAD_BUTTON_EAST );
       bool trigger = action( SDLK_L, SDL_GAMEPAD_BUTTON_WEST );
+      bool cancel_save = action( SDLK_SEMICOLON, SDL_GAMEPAD_BUTTON_NORTH );
       bool start = action( SDLK_UNKNOWN, SDL_GAMEPAD_BUTTON_START );
       bool select = action( SDLK_UNKNOWN, SDL_GAMEPAD_BUTTON_BACK );
       bool select_up =
@@ -211,6 +216,54 @@ int main( int, char ** ) {
         row_ramp.release();
         row_input = 0;
         event_drag = false;
+        if ( menu == Menu::SaveProject ) {
+          if ( left || right || up || down || confirm || back )
+            save_error.clear();
+          if ( cancel_save ) {
+            menu = Menu::Global;
+            menu_item = static_cast<int>( pages.size() ) + 1;
+          } else if ( back && !save_name.empty() )
+            save_name.pop_back();
+          else if ( back ) {
+            menu = Menu::Global;
+            menu_item = static_cast<int>( pages.size() ) + 1;
+          } else if ( left )
+            save_char =
+              ( save_char + name_chars.size() - 1 ) % name_chars.size();
+          else if ( right )
+            save_char = ( save_char + 1 ) % name_chars.size();
+          else if ( up )
+            save_char =
+              ( save_char + name_chars.size() - 10 ) % name_chars.size();
+          else if ( down )
+            save_char = ( save_char + 10 ) % name_chars.size();
+          else if ( confirm && save_name.size() < 32 )
+            save_name += name_chars[save_char];
+          else if ( trigger ) {
+            if ( !valid_project_name( save_name ) )
+              save_error = "Invalid project name";
+            else {
+              Project project;
+              project.sampler = sampler && has_soundmaker;
+              lock();
+              project.sound = sound.state();
+              unlock();
+              if ( has_soundmaker ) {
+                project.sample_rate = sound.sample_rate();
+                project.audio = sound.samples();
+              }
+              auto path = std::filesystem::current_path() / "projects" /
+                          ( save_name + ".samplerboy" );
+              if ( save_project( path, project, save_error ) ) {
+                project_name = save_name;
+                message = "Saved " + path.filename().string();
+                explorer.refresh();
+                save_error = "Project saved";
+              }
+            }
+          }
+          continue;
+        }
         if ( back && chop_edit ) {
           chop_count = previous_chop_count;
           chop_edit = false;
@@ -224,10 +277,15 @@ int main( int, char ** ) {
         } else if ( menu == Menu::Global ) {
           if ( up && menu_item > 0 )
             --menu_item;
-          if ( down && menu_item < static_cast<int>( pages.size() ) )
+          if ( down && menu_item < static_cast<int>( pages.size() ) + 1 )
             ++menu_item;
           if ( confirm ) {
-            if ( menu_item == static_cast<int>( pages.size() ) )
+            if ( menu_item == static_cast<int>( pages.size() ) + 1 ) {
+              menu = Menu::SaveProject;
+              save_name = project_name;
+              save_error.clear();
+              save_char = 0;
+            } else if ( menu_item == static_cast<int>( pages.size() ) )
               menu = Menu::Settings;
             else {
               navigation.show( pages[menu_item] );
@@ -239,10 +297,10 @@ int main( int, char ** ) {
           if ( confirm || left || right )
             settings.show_controls = !settings.show_controls;
         } else if ( navigation.page() == Page::Sequencer ) {
-          if ( up )
-            menu_item = 0;
-          if ( down )
-            menu_item = 1;
+          if ( up && menu_item > 0 )
+            --menu_item;
+          if ( down && menu_item < 2 )
+            ++menu_item;
           if ( ( left || right ) && menu_item == 0 ) {
             lock();
             sound.adjust_tempo( right ? 1 : -1 );
@@ -254,9 +312,12 @@ int main( int, char ** ) {
               --snap_index;
             sequence_column = sequence_column / snap_options[snap_index].ticks *
                               snap_options[snap_index].ticks;
+          } else if ( ( left || right ) && menu_item == 2 ) {
+            lock();
+            sound.adjust_sequence_bars( right ? 1 : -1 );
+            unlock();
           }
-        } else if ( navigation.page() == Page::Soundmaker &&
-                    !loaded_path.empty() ) {
+        } else if ( navigation.page() == Page::Soundmaker && has_soundmaker ) {
           if ( chop_edit ) {
             if ( confirm ) {
               lock();
@@ -318,7 +379,7 @@ int main( int, char ** ) {
           sequence_column = resize_snapped_event( sound, drag_row, drag_start,
                                                   sequence_column, snap );
         }
-        if ( confirm && !loaded_path.empty() ) {
+        if ( confirm && has_soundmaker ) {
           event_drag =
             place_snapped_event( sound, sequence_row, sequence_column, snap );
           drag_row = sequence_row;
@@ -350,7 +411,7 @@ int main( int, char ** ) {
                   sound.toggle_transport();
                 unlock();
               }
-              loaded_path = path;
+              has_soundmaker = true;
               sampler = sampler_choice;
               stream = target_stream;
               if ( sampler )
@@ -382,12 +443,47 @@ int main( int, char ** ) {
                               []( unsigned char c ) {
                                 return static_cast<char>( std::tolower( c ) );
                               } );
-              if ( ext == ".wav" ) {
+              if ( ext == ".samplerboy" ) {
+                Project project;
+                auto path = entry.path();
+                bool ok = read_project( path, project, message );
+                if ( ok && !project.sample.empty() &&
+                     project.sample.is_relative() )
+                  project.sample = path.parent_path() / project.sample;
+                AudioSoundmaker & target =
+                  project.sampler
+                    ? static_cast<AudioSoundmaker &>( sampler_sound )
+                    : audio_sound;
+                SDL_AudioStream * target_stream =
+                  project.sampler ? sampler_stream : audio_stream;
+                if ( ok && load_project_sound( project, target, target_stream,
+                                               message ) ) {
+                  if ( stream != target_stream ) {
+                    lock();
+                    sound.stop();
+                    unlock();
+                  }
+                  sampler = project.sampler;
+                  stream = target_stream;
+                  has_soundmaker = target.frames() > 0;
+                  project_name = path.stem().string();
+                  chop_count =
+                    sampler && sampler_sound.chop_count()
+                      ? static_cast<int>( sampler_sound.chop_count() )
+                      : 2;
+                  item = 0;
+                  editing = false;
+                  event_drag = false;
+                  view.reset( target.frames() );
+                  screens.reset();
+                  navigation.show_soundmaker();
+                }
+              } else if ( ext == ".wav" ) {
                 popup = true;
                 sampler_choice = false;
                 message.clear();
               } else
-                message = "Unsupported file (WAV only)";
+                message = "Unsupported file (WAV or project)";
             }
           }
         }
@@ -406,9 +502,8 @@ int main( int, char ** ) {
             SDL_AudioStream * target_stream =
               sampler_choice ? sampler_stream : audio_stream;
             if ( sampler_choice != sampler ) {
-              if ( !loaded_path.empty() )
-                success =
-                  load_sound( loaded_path, target, target_stream, message );
+              if ( has_soundmaker )
+                success = copy_sound( sound, target, target_stream, message );
               else {
                 if ( target_stream )
                   SDL_LockAudioStream( target_stream );
@@ -568,7 +663,8 @@ int main( int, char ** ) {
       sequence.playing = sound.transport_playing();
       sequence.play_step = sound.play_step();
       sequence.tempo = sound.tempo();
-      sequence.rows = loaded_path.empty() ? 0 : sound.sequence_rows();
+      sequence.bars = sound.sequence_bars();
+      sequence.rows = has_soundmaker ? sound.sequence_rows() : 0;
       if ( sequence.rows )
         sequence_row = std::min( sequence_row, sequence.rows - 1 );
       for ( size_t row = 0; row < sequence.rows; ++row )
@@ -580,11 +676,13 @@ int main( int, char ** ) {
     ScreenState screen_state{ item,         chop_count,
                               menu_item,    editing,
                               popup,        sampler_choice,
-                              sound_menu,   !loaded_path.empty(),
+                              sound_menu,   has_soundmaker,
                               chop_edit,    settings.show_controls,
                               sequence_row, sequence_column,
                               zoom_steps,   snap_index,
-                              menu,         sequence };
+                              menu,         sequence,
+                              save_name,    save_error,
+                              save_char };
     screens.draw( renderer, navigation, explorer, sound, view, message,
                   sampler ? &sampler_sound : nullptr, screen_state );
     SDL_Delay( 16 );

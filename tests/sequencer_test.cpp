@@ -4,6 +4,72 @@
 #include <cassert>
 
 int main() {
+  AudioSoundmaker mode;
+  mode.set_samples( { 1, 1, 2, 2, 3, 3, 4, 4 } );
+  mode.set_sample_rate( 32 );
+  assert( mode.place_event( 0, 0 ) );
+  float mode_out[10];
+  mode.toggle_transport();
+  mode.render( mode_out, 5 );
+  assert( mode_out[0] == 1 && mode_out[2] == 2 && mode_out[4] == 3 &&
+          mode_out[6] == 4 && mode_out[8] == 0 );
+  mode.toggle_transport();
+  mode.toggle_gate();
+  mode.toggle_transport();
+  mode.render( mode_out, 3 );
+  assert( mode_out[0] == 1 && mode_out[2] == 0 && mode_out[4] == 0 );
+  mode.toggle_transport();
+  mode.toggle_gate();
+  assert( mode.place_event( 0, 2 ) );
+  mode.toggle_transport();
+  mode.render( mode_out, 4 );
+  assert( mode_out[0] == 1 && mode_out[2] == 2 && mode_out[4] == 1 &&
+          mode_out[6] == 2 );
+  SamplerSoundmaker modes_sampler;
+  modes_sampler.set_samples( { 1, 1, 2, 2, 3, 3, 4, 4 } );
+  modes_sampler.chop( 2 );
+  modes_sampler.set_sample_rate( 32 );
+  assert( modes_sampler.place_event( 1, 0 ) );
+  modes_sampler.toggle_transport();
+  modes_sampler.render( mode_out, 3 );
+  assert( mode_out[0] == 3 && mode_out[2] == 4 && mode_out[4] == 0 );
+  modes_sampler.toggle_transport();
+  modes_sampler.toggle_gate();
+  modes_sampler.toggle_transport();
+  modes_sampler.render( mode_out, 2 );
+  assert( mode_out[0] == 3 && mode_out[2] == 0 );
+  AudioSoundmaker wrapping;
+  wrapping.set_samples( { 1, 1, 2, 2, 3, 3, 4, 4 } );
+  wrapping.set_sample_rate( 32 );
+  wrapping.adjust_sequence_bars( -3 );
+  assert( wrapping.place_event( 0, 63 ) );
+  wrapping.toggle_transport();
+  float wrap_out[132];
+  wrapping.render( wrap_out, 66 );
+  assert( wrap_out[126] == 1 && wrap_out[128] == 2 && wrap_out[130] == 3 );
+  AudioSoundmaker loop;
+  loop.set_samples( std::vector<float>( 300, 1.0f ) );
+  loop.set_sample_rate( 32 );
+  loop.toggle_gate();
+  loop.adjust_sequence_bars( -3 );
+  assert( loop.sequence_bars() == 1 );
+  assert( loop.place_event( 0, 63 ) );
+  loop.resize_event( 0, 63, 4 );
+  loop.toggle_transport();
+  float rendered[132];
+  loop.render( rendered, 66 );
+  assert( rendered[124] == 0 && rendered[126] == 1 && rendered[128] == 0 &&
+          rendered[130] == 0 );
+  assert( loop.play_step() == 2 && loop.event_length( 0, 63 ) == 4 );
+  loop.adjust_sequence_bars( 99 );
+  assert( loop.sequence_bars() == 4 );
+  assert( loop.place_event( 0, 200 ) );
+  float more[140];
+  loop.render( more, 70 );
+  assert( loop.play_step() == 72 );
+  loop.adjust_sequence_bars( -99 );
+  assert( loop.sequence_bars() == 1 && loop.play_step() == 0 &&
+          loop.event_length( 0, 200 ) == 1 );
   assert( move_sequence_column( 0, 1, 4 ) == 4 );
   assert( move_sequence_column( 5, -1, 4 ) == 4 );
   assert( move_sequence_column( 5, 1, 4 ) == 8 );
@@ -75,6 +141,7 @@ int main() {
   AudioSoundmaker audio;
   audio.set_samples( { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 } );
   audio.set_sample_rate( 40 ); // 1.25 frames per grid tick.
+  audio.toggle_gate();
   assert( audio.place_event( 0, 0 ) );
   audio.resize_event( 0, 0, 2 );
   assert( audio.place_event( 0, 3 ) );

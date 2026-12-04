@@ -3,6 +3,49 @@
 #include <cmath>
 #include <utility>
 
+SoundState AudioSoundmaker::state() const {
+  SoundState result;
+  result.start = _start;
+  result.end = _end;
+  result.pitch = _pitch;
+  result.tempo = _tempo;
+  result.sequence_bars = _sequence_bars;
+  result.gated = _gated;
+  result.events = _steps;
+  return result;
+}
+bool AudioSoundmaker::apply_state( const SoundState & state ) {
+  if ( state.start > state.end || state.end > frames() || state.pitch < -24 ||
+       state.pitch > 24 || state.tempo < 40 || state.tempo > 240 ||
+       state.sequence_bars < 1 || state.sequence_bars > 4 )
+    return false;
+  const size_t rows = state.chops.empty() ? 1 : state.chops.size();
+  if ( rows > 64 )
+    return false;
+  for ( size_t row = 0; row < state.events.size(); ++row ) {
+    size_t end = 0;
+    for ( size_t col = 0; col < sequence_length; ++col ) {
+      size_t length = state.events[row][col];
+      if ( length &&
+           ( row >= rows || col < end || length > sequence_length - col ) )
+        return false;
+      if ( length )
+        end = col + length;
+    }
+  }
+  _start = state.start;
+  _end = state.end;
+  _pitch = 0;
+  adjust_pitch( state.pitch );
+  _tempo = state.tempo;
+  _sequence_bars = state.sequence_bars;
+  _gated = state.gated;
+  _steps = state.events;
+  _transport = _playing = _trigger_step = false;
+  _event_ticks = _phase = _sequence_step = 0;
+  return true;
+}
+
 void AudioSoundmaker::set_samples( std::vector<float> samples ) {
   _samples = std::move( samples );
   _steps = {};
@@ -110,6 +153,18 @@ void AudioSoundmaker::resize_event( size_t row, size_t step, size_t length ) {
 void AudioSoundmaker::adjust_tempo( int delta ) {
   _tempo = std::clamp( _tempo + delta, 40, 240 );
 }
+void AudioSoundmaker::adjust_sequence_bars( int delta ) {
+  _sequence_bars = static_cast<int>(
+    std::clamp( static_cast<long long>( _sequence_bars ) + delta, 1LL, 4LL ) );
+  if ( _sequence_step >= static_cast<size_t>( _sequence_bars ) * 64 ) {
+    _sequence_step = 0;
+    _phase = 0;
+    _trigger_step = false;
+    if ( _event_ticks )
+      _playing = false;
+    _event_ticks = 0;
+  }
+}
 void AudioSoundmaker::render( float * output, size_t count ) {
   std::fill_n( output, count * 2, 0.0f );
   for ( size_t i = 0; i < count; ++i ) {
@@ -123,7 +178,7 @@ void AudioSoundmaker::render( float * output, size_t count ) {
           _position = range.first;
           _play_end = range.second;
           _playing = _position < _play_end;
-          _event_ticks = _steps[row][_sequence_step];
+          _event_ticks = _gated ? _steps[row][_sequence_step] : 0;
         }
       }
     }
@@ -149,7 +204,12 @@ void AudioSoundmaker::render( float * output, size_t count ) {
       const auto beat = static_cast<unsigned long long>( _sample_rate ) * 60;
       if ( _phase >= beat ) {
         _phase -= beat;
-        _sequence_step = ( _sequence_step + 1 ) % sequence_length;
+        _sequence_step = ( _sequence_step + 1 ) %
+                         ( static_cast<size_t>( _sequence_bars ) * 64 );
+        if ( _sequence_step == 0 && _event_ticks ) {
+          _playing = false;
+          _event_ticks = 0;
+        }
         _trigger_step = true;
       }
     }

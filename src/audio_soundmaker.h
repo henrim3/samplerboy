@@ -5,12 +5,22 @@
 #include <utility>
 #include <vector>
 
+struct SoundState {
+  size_t start = 0, end = 0;
+  int pitch = 0, tempo = 120, sequence_bars = 4;
+  bool gated = false;
+  std::array<std::array<std::uint16_t, 256>, 65> events{};
+  std::vector<std::pair<size_t, size_t>> chops;
+};
+
 class AudioSoundmaker {
 public:
   static constexpr size_t sequence_length = 256;
   static constexpr size_t ticks_per_beat = 16;
   virtual ~AudioSoundmaker() = default;
   virtual void set_samples( std::vector<float> samples );
+  virtual SoundState state() const;
+  virtual bool apply_state( const SoundState & state );
   void adjust_start( int delta );
   void adjust_end( int delta );
   void adjust_pitch( int semitones );
@@ -30,6 +40,10 @@ public:
   void release();
   void render( float * output, size_t frames );
   void toggle_transport();
+  void stop() {
+    _playing = _transport = _trigger_step = false;
+    _event_ticks = 0;
+  }
   bool place_event( size_t row, size_t step );
   void resize_event( size_t row, size_t step, size_t length );
   bool move_event( size_t row, size_t step, size_t destination );
@@ -47,8 +61,15 @@ public:
     return _tempo;
   }
   void adjust_tempo( int delta );
+  int sequence_bars() const {
+    return _sequence_bars;
+  }
+  void adjust_sequence_bars( int delta );
   void set_sample_rate( int rate ) {
     _sample_rate = rate;
+  }
+  int sample_rate() const {
+    return _sample_rate;
   }
   virtual size_t sequence_rows() const {
     return 1;
@@ -69,6 +90,9 @@ public:
   const std::vector<float> & samples() const {
     return _samples;
   }
+  std::vector<float> take_samples() {
+    return std::move( _samples );
+  }
 
 protected:
   std::vector<float> _samples;
@@ -82,5 +106,5 @@ protected:
   size_t _sequence_step = 0;
   size_t _event_ticks = 0;
   unsigned long long _phase = 0;
-  int _sample_rate = 48000, _tempo = 120;
+  int _sample_rate = 48000, _tempo = 120, _sequence_bars = 4;
 };

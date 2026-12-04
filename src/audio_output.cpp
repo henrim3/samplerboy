@@ -1,5 +1,6 @@
 #include "audio_output.h"
 #include "load_wav.h"
+#include "sampler_soundmaker.h"
 #include <algorithm>
 #include <utility>
 
@@ -42,5 +43,66 @@ bool load_sound( const std::filesystem::path & path, AudioSoundmaker & sound,
   if ( stream )
     SDL_UnlockAudioStream( stream );
   message = stream ? path.filename().string() : "Audio output unavailable";
+  return true;
+}
+
+bool load_project_sound( const Project & project, AudioSoundmaker & sound,
+                         SDL_AudioStream * stream, std::string & message ) {
+  SDL_AudioSpec format{};
+  std::vector<float> samples;
+  if ( project.embedded ) {
+    samples = project.audio;
+    format = { SDL_AUDIO_F32, 2, project.sample_rate };
+  } else if ( !project.sample.empty() &&
+              !load_wav( project.sample, samples, format, message ) )
+    return false;
+  AudioSoundmaker audio_check;
+  SamplerSoundmaker sampler_check;
+  AudioSoundmaker & check = project.sampler
+                              ? static_cast<AudioSoundmaker &>( sampler_check )
+                              : audio_check;
+  check.set_samples( std::move( samples ) );
+  if ( !check.apply_state( project.sound ) ) {
+    message = "Invalid project sound state";
+    return false;
+  }
+  samples = check.take_samples();
+  if ( stream ) {
+    SDL_LockAudioStream( stream );
+    if ( !samples.empty() &&
+         !SDL_SetAudioStreamFormat( stream, &format, nullptr ) ) {
+      message = std::string( "Audio format error: " ) + SDL_GetError();
+      SDL_UnlockAudioStream( stream );
+      return false;
+    }
+    SDL_ClearAudioStream( stream );
+  }
+  sound.set_samples( std::move( samples ) );
+  if ( sound.frames() )
+    sound.set_sample_rate( format.freq );
+  sound.apply_state( project.sound );
+  if ( stream )
+    SDL_UnlockAudioStream( stream );
+  message = "Project loaded";
+  return true;
+}
+
+bool copy_sound( const AudioSoundmaker & source, AudioSoundmaker & target,
+                 SDL_AudioStream * stream, std::string & message ) {
+  auto samples = source.samples();
+  SDL_AudioSpec format{ SDL_AUDIO_F32, 2, source.sample_rate() };
+  if ( stream ) {
+    SDL_LockAudioStream( stream );
+    if ( !SDL_SetAudioStreamFormat( stream, &format, nullptr ) ) {
+      message = std::string( "Audio format error: " ) + SDL_GetError();
+      SDL_UnlockAudioStream( stream );
+      return false;
+    }
+    SDL_ClearAudioStream( stream );
+  }
+  target.set_samples( std::move( samples ) );
+  target.set_sample_rate( format.freq );
+  if ( stream )
+    SDL_UnlockAudioStream( stream );
   return true;
 }

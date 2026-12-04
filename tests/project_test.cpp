@@ -1,0 +1,150 @@
+#include "audio_output.h"
+#include "sampler_soundmaker.h"
+#include <cassert>
+#include <chrono>
+#include <filesystem>
+#include <fstream>
+
+int main() {
+  namespace fs = std::filesystem;
+  auto dir =
+    fs::temp_directory_path() /
+    ( "samplerboy_project_test_" +
+      std::to_string(
+        std::chrono::steady_clock::now().time_since_epoch().count() ) );
+  assert( fs::create_directory( dir ) );
+  auto wav = dir / "sample.wav";
+  const unsigned char bytes[] = {
+    'R',  'I',  'F', 'F', 40,   0,    0, 0, 'W', 'A', 'V', 'E',
+    'f',  'm',  't', ' ', 16,   0,    0, 0, 1,   0,   1,   0,
+    0x40, 0x1f, 0,   0,   0x40, 0x1f, 0, 0, 1,   0,   8,   0,
+    'd',  'a',  't', 'a', 4,    0,    0, 0, 0,   64,  128, 255 };
+  {
+    std::ofstream file( wav, std::ios::binary );
+    file.write( reinterpret_cast<const char *>( bytes ), sizeof bytes );
+  }
+  std::string error;
+  SamplerSoundmaker original;
+  assert( load_sound( wav, original, nullptr, error ) );
+  original.chop( 2 );
+  original.select_chop( 1 );
+  original.adjust_start( 1 );
+  original.adjust_pitch( 7 );
+  original.adjust_tempo( 17 );
+  original.adjust_sequence_bars( -2 );
+  original.toggle_gate();
+  assert( original.place_event( 1, 12 ) );
+  original.resize_event( 1, 12, 8 );
+  Project project{ wav, true, original.state() };
+  project.sample_rate = original.sample_rate();
+  project.audio = original.samples();
+  auto path = dir / "song.samplerboy";
+  assert( save_project( path, project, error ) );
+  Project read;
+  assert( read_project( path, read, error ) );
+  auto legacy_valid = dir / "old.samplerboy";
+  {
+    std::ofstream file( legacy_valid );
+    file << "SAMPLERBOY 1\n\"sample.wav\"\n0 0 4 0 120 0\n0\n0\n";
+  }
+  Project old_valid;
+  assert( read_project( legacy_valid, old_valid, error ) &&
+          !old_valid.embedded );
+  old_valid.sample = dir / old_valid.sample;
+  AudioSoundmaker legacy_sound;
+  assert( load_project_sound( old_valid, legacy_sound, nullptr, error ) );
+  assert( legacy_sound.frames() == 4 );
+  assert( legacy_sound.sequence_bars() == 4 );
+  auto version2 = dir / "v2.samplerboy";
+  {
+    std::ofstream file( version2, std::ios::binary );
+    file << "SAMPLERBOY 2\n\"\"\n0 0 0 0 120 0\n0\n0\nAUDIO 48000 0\n";
+  }
+  Project old_v2;
+  assert( read_project( version2, old_v2, error ) &&
+          old_v2.sound.sequence_bars == 4 );
+  auto truncated = dir / "truncated.samplerboy";
+  fs::copy_file( path, truncated );
+  fs::resize_file( truncated, fs::file_size( truncated ) - 1 );
+  Project rejected;
+  assert( !read_project( truncated, rejected, error ) );
+  SamplerSoundmaker restored;
+  assert( load_project_sound( read, restored, nullptr, error ) );
+  assert( restored.start() == 0 && restored.end() == 4 );
+  assert( restored.pitch() == 7 && restored.tempo() == 137 &&
+          restored.gated() );
+  assert( restored.sequence_bars() == 2 );
+  assert( restored.chop_count() == 2 && restored.chops()[0].first == 1 );
+  assert( restored.event_length( 1, 12 ) == 8 );
+  assert( restored.sample_rate() == 8000 );
+  restored.select_chop( 1 );
+  restored.press();
+  float output[2];
+  restored.render( output, 1 );
+  assert( output[0] < -0.4f && output[0] > -0.6f );
+  Project invalid = read;
+  invalid.sound.events[1][13] = 1;
+  assert( !load_project_sound( invalid, restored, nullptr, error ) );
+  assert( restored.pitch() == 7 && restored.chop_index() == 1 );
+  project.sound.tempo = 150;
+  assert( save_project( path, project, error ) );
+  Project replaced;
+  assert( read_project( path, replaced, error ) &&
+          replaced.sound.tempo == 150 );
+  Project empty;
+  auto empty_path = dir / "empty.samplerboy";
+  assert( save_project( empty_path, empty, error ) );
+  Project empty_read;
+  assert( read_project( empty_path, empty_read, error ) );
+  AudioSoundmaker empty_sound;
+  assert( load_project_sound( empty_read, empty_sound, nullptr, error ) );
+  assert( empty_sound.frames() == 0 );
+  fs::remove( wav );
+  SamplerSoundmaker after_delete;
+  assert( load_project_sound( read, after_delete, nullptr, error ) );
+  after_delete.select_chop( 1 );
+  after_delete.press();
+  after_delete.render( output, 1 );
+  assert( output[0] < -0.4f && output[0] > -0.6f );
+  AudioSoundmaker switched;
+  assert( copy_sound( after_delete, switched, nullptr, error ) );
+  assert( switched.frames() == 4 && switched.sample_rate() == 8000 );
+  Project again{ {}, false, switched.state() };
+  again.sample_rate = switched.sample_rate();
+  again.audio = switched.samples();
+  auto again_path = dir / "again.samplerboy";
+  assert( save_project( again_path, again, error ) );
+  Project again_read;
+  assert( read_project( again_path, again_read, error ) &&
+          again_read.audio == project.audio );
+  auto legacy = dir / "legacy.samplerboy";
+  {
+    std::ofstream file( legacy );
+    file << "SAMPLERBOY 1\n\"missing.wav\"\n0 0 0 0 120 0\n0\n0\n";
+  }
+  Project old;
+  assert( read_project( legacy, old, error ) && !old.embedded );
+  old.sample = dir / old.sample;
+  assert( !load_project_sound( old, restored, nullptr, error ) );
+  assert( restored.pitch() == 7 && restored.chop_index() == 1 );
+  auto temp = path;
+  temp += ".tmp";
+  {
+    std::ofstream file( temp );
+    file << "keep";
+  }
+  assert( !save_project( path, project, error ) );
+  Project unchanged;
+  assert( read_project( path, unchanged, error ) &&
+          unchanged.sound.pitch == 7 );
+  fs::remove( temp );
+  {
+    std::ofstream file( path );
+    file << "SAMPLERBOY 99\n";
+  }
+  assert( !read_project( path, unchanged, error ) );
+  assert( unchanged.sound.pitch == 7 );
+  assert( valid_project_name( "My Song-1" ) && !valid_project_name( "../x" ) &&
+          !valid_project_name( "CON" ) );
+  fs::remove_all( dir );
+}

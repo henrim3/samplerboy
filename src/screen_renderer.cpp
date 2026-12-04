@@ -28,7 +28,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
   const auto & [item, chop_count, menu_item, editing, popup, sampler_choice,
                 sound_menu, has_soundmaker, chop_edit, show_controls,
                 sequence_row, sequence_column, sequence_zoom, sequence_snap,
-                menu, sequence] = state;
+                menu, sequence, save_name, save_error, save_char] = state;
   WaveformView display_view = view;
   if ( sound.frames() && navigation.page() == Page::Soundmaker ) {
     if ( item < 2 )
@@ -174,12 +174,23 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                ( sequence.playing ? "PLAY" : "STOP" ) + "  " +
                std::to_string( sequence.tempo ) + " BPM" );
     size_t first_col = sequence_column / sequence_zoom * sequence_zoom;
-    line( 20, "    Bar " + std::to_string( first_col / 64 + 1 ) + "  Beat " +
-                std::to_string( ( first_col / 16 ) % 4 + 1 ) );
+    line( 20, "    Bar " + std::to_string( sequence_column / 64 + 1 ) +
+                "  Beat " +
+                std::to_string( ( sequence_column / 16 ) % 4 + 1 ) );
     const size_t visible = show_controls ? 10 : 13;
     size_t first = sequence_row >= visible ? sequence_row - visible + 1 : 0;
     float grid_bottom = show_controls ? 178 : 220;
     const float cell = 280.0f / static_cast<float>( sequence_zoom );
+    size_t loop_end = static_cast<size_t>( sequence.bars ) * 64;
+    if ( loop_end < first_col + sequence_zoom ) {
+      size_t muted_begin = std::max( loop_end, first_col );
+      SDL_FRect outside{
+        36.0f + static_cast<float>( muted_begin - first_col ) * cell, 30.0f,
+        static_cast<float>( first_col + sequence_zoom - muted_begin ) * cell,
+        grid_bottom - 30.0f };
+      SDL_SetRenderDrawColor( renderer, 15, 18, 24, 255 );
+      SDL_RenderFillRect( renderer, &outside );
+    }
     for ( size_t col = first_col; col <= first_col + sequence_zoom; ++col ) {
       const size_t snap = snap_options[sequence_snap].ticks;
       if ( col % 16 != 0 && ( col % snap != 0 || snap * cell < 4 ) )
@@ -247,7 +258,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
   } else
     line( 110, navigation.title() );
   if ( menu != Menu::None ) {
-    menu_box( renderer, 64, 125 );
+    menu_box( renderer, 50, 150 );
     if ( menu == Menu::Global ) {
       line( 70, "Global menu" );
       for ( size_t i = 0; i < pages.size(); ++i )
@@ -259,10 +270,26 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
             std::string(
               menu_item == static_cast<int>( pages.size() ) ? "> " : "  " ) +
               "Settings" );
+      line( 88.0f + ( pages.size() + 1 ) * 16.0f,
+            std::string( menu_item == static_cast<int>( pages.size() ) + 1
+                           ? "> "
+                           : "  " ) +
+              "Save project" );
     } else if ( menu == Menu::Settings ) {
       line( 70, "Settings" );
       line( 96, std::string( "> Show controls: " ) +
                   ( show_controls ? "On" : "Off" ) );
+    } else if ( menu == Menu::SaveProject ) {
+      const std::string chars =
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 _-";
+      line( 56, "Save project" );
+      line( 76, "Name: " + save_name );
+      line( 94, std::string( "Character: [" ) + chars[save_char] + "]" );
+      if ( show_controls ) {
+        line( 112, "D-pad: Choose   A: Add   B: Erase" );
+        line( 126, "X: Save   Y: Cancel" );
+      }
+      line( 150, save_error );
     } else {
       line( 70, std::string( navigation.title() ) + " menu" );
       if ( navigation.page() == Page::Sequencer ) {
@@ -270,6 +297,9 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                     "Tempo: " + std::to_string( sequence.tempo ) + " BPM" );
         line( 112, std::string( menu_item == 1 ? "> " : "  " ) +
                      "Snap: " + snap_options[sequence_snap].label );
+        line( 128, std::string( menu_item == 2 ? "> " : "  " ) +
+                     "Length: " + std::to_string( sequence.bars ) +
+                     ( sequence.bars == 1 ? " bar" : " bars" ) );
         if ( show_controls )
           line( 145, "Left/Right: Change" );
       } else if ( navigation.page() == Page::Soundmaker && has_soundmaker ) {
@@ -283,8 +313,8 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
       } else
         line( 96, "No options" );
     }
-    if ( show_controls )
-      line( 170, "B: Close" );
+    if ( show_controls && menu != Menu::SaveProject )
+      line( 184, "B: Back" );
   }
   if ( show_controls )
     line( 231, "Keys: WASD J/K/L/; U/I/O/P ,/." );

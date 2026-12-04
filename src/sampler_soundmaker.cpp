@@ -2,6 +2,29 @@
 #include <algorithm>
 #include <utility>
 
+SoundState SamplerSoundmaker::state() const {
+  SoundState result = AudioSoundmaker::state();
+  result.chops = _chops;
+  if ( _chop_index ) {
+    result.chops[_chop_index - 1] = { _start, _end };
+    result.start = _main_start;
+    result.end = _main_end;
+  }
+  return result;
+}
+bool SamplerSoundmaker::apply_state( const SoundState & state ) {
+  for ( const auto & chop : state.chops )
+    if ( chop.first > chop.second || chop.second > frames() )
+      return false;
+  if ( !AudioSoundmaker::apply_state( state ) )
+    return false;
+  _chops = state.chops;
+  _chop_index = 0;
+  _main_start = state.start;
+  _main_end = state.end;
+  return true;
+}
+
 std::pair<size_t, size_t>
 SamplerSoundmaker::sequence_range( size_t row ) const {
   if ( _chops.empty() || _chop_index == row + 1 )

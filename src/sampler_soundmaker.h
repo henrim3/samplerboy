@@ -5,6 +5,8 @@
 class SamplerSoundmaker : public AudioSoundmaker {
 public:
   void set_samples( std::vector<float> samples ) override;
+  SoundState state() const override;
+  bool apply_state( const SoundState & state ) override;
   void chop( size_t count );
   void select_chop( int direction );
   size_t sequence_rows() const override {
