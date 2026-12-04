@@ -1,0 +1,4 @@
+CompileFlags:
+  Add:
+    - "-IC:/Users/Matti/localdocs/projects/samplerboy/build/_deps/sdl3-src/include"
+    - "-IC:/Users/Matti/localdocs/projects/samplerboy/src"

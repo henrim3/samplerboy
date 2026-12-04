@@ -1,0 +1,22 @@
+# BasedOnStyle: Google
+IndentWidth: 2
+AccessModifierOffset: -2
+AllowShortFunctionsOnASingleLine: Empty
+AllowShortIfStatementsOnASingleLine: false
+AllowShortLoopsOnASingleLine: false
+
+SpacesInParens: Custom
+SpacesInParensOptions:
+  ExceptDoubleParentheses: true
+  InConditionalStatements: true
+  InCStyleCasts: false
+  InEmptyParentheses: false
+  Other: true
+
+# DerivePointerAlignment: false
+PointerAlignment: Middle
+ContinuationIndentWidth: 2
+
+IndentCaseLabels: true
+
+BreakTemplateDeclarations: Yes

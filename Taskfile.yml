@@ -1,0 +1,51 @@
+version: '3'
+
+vars:
+  CONFIG: '{{.CONFIG | default "Debug"}}'
+
+tasks:
+  default:
+    desc: List available tasks
+    cmds:
+      - task --list
+
+  configure:
+    desc: Configure the desktop build
+    cmds:
+      - cmake -S . -B build
+
+  build:
+    desc: Configure and build the application and tests
+    cmds:
+      - task: configure
+      - cmake --build build --config {{.CONFIG}}
+
+  test:
+    desc: Build and run the headless tests
+    cmds:
+      - task: build
+      - ctest --test-dir build -C {{.CONFIG}} --output-on-failure
+
+  format:
+    desc: Format C and C++ source files
+    cmds:
+      - >-
+        powershell -NoProfile -Command '$ErrorActionPreference = "Stop"; Get-ChildItem src, tests -Recurse -File -Include *.c, *.cc, *.cpp, *.cxx, *.h, *.hpp | ForEach-Object { & clang-format -i --style=file $_.FullName; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }'
+
+  run:
+    desc: Build and run the Windows desktop simulator
+    cmds:
+      - task: build
+      - 'build/{{.CONFIG}}/samplerboy.exe'
+
+  clean:
+    desc: Remove generated build outputs through CMake
+    cmds:
+      - task: configure
+      - cmake --build build --config {{.CONFIG}} --target clean
+
+  rebuild:
+    desc: Clean and rebuild the application and tests
+    cmds:
+      - task: clean
+      - task: build
