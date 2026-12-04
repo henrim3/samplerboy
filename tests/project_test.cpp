@@ -90,7 +90,7 @@ int main() {
   SamplerSoundmaker restored;
   assert( load_project_sound( read, restored, nullptr, error ) );
   assert( restored.start() == 0 && restored.end() == 4 );
-  assert( restored.pitch() == 7 && restored.tempo() == 137 &&
+  assert( restored.pitch() == 7 && restored.tempo() == 105 &&
           restored.gated() );
   assert( restored.sequence_bars() == 2 );
   assert( restored.chop_count() == 2 && restored.chops()[0].first == 1 );

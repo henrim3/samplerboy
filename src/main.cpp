@@ -26,12 +26,15 @@ int main( int, char ** ) {
     return 1;
   }
   AudioSoundmaker audio_sound;
+  AudioSoundmaker preview_sound;
   SamplerSoundmaker sampler_sound;
   Mixer mixer;
   AudioOutput audio_output{ audio_sound, mixer },
-    sampler_output{ sampler_sound, mixer };
+    sampler_output{ sampler_sound, mixer },
+    preview_output{ preview_sound, mixer };
   SDL_AudioStream * audio_stream = open_audio_output( audio_output );
   SDL_AudioStream * sampler_stream = open_audio_output( sampler_output );
+  SDL_AudioStream * preview_stream = open_audio_output( preview_output );
   SDL_AudioStream * stream = audio_stream;
   std::string message =
     stream ? "" : std::string( "Audio unavailable: " ) + SDL_GetError();
@@ -39,6 +42,8 @@ int main( int, char ** ) {
     SDL_ResumeAudioStreamDevice( stream );
   if ( sampler_stream )
     SDL_ResumeAudioStreamDevice( sampler_stream );
+  if ( preview_stream )
+    SDL_ResumeAudioStreamDevice( preview_stream );
   std::vector<SDL_Gamepad *> gamepads;
   Navigation navigation;
   FileExplorer explorer( std::filesystem::current_path() );
@@ -199,6 +204,12 @@ int main( int, char ** ) {
         event.type == SDL_EVENT_WINDOW_FOCUS_LOST ||
         event.type == SDL_EVENT_GAMEPAD_REMOVED;
       if ( release ) {
+        if ( preview_stream ) {
+          SDL_LockAudioStream( preview_stream );
+          preview_sound.stop();
+          SDL_ClearAudioStream( preview_stream );
+          SDL_UnlockAudioStream( preview_stream );
+        }
         if ( audio_stream )
           SDL_LockAudioStream( audio_stream );
         audio_sound.release();
@@ -450,6 +461,20 @@ int main( int, char ** ) {
             }
           }
         } else {
+          if ( trigger && !explorer.entries().empty() ) {
+            const auto & entry = explorer.entries()[explorer.selected()];
+            std::error_code error;
+            if ( entry.is_regular_file( error ) ) {
+              if ( !preview_stream )
+                message = "Audio output unavailable";
+              else if ( load_sound( entry.path(), preview_sound, preview_stream,
+                                    message ) ) {
+                SDL_LockAudioStream( preview_stream );
+                preview_sound.press();
+                SDL_UnlockAudioStream( preview_stream );
+              }
+            }
+          }
           if ( up )
             explorer.move( -1 );
           if ( down )
@@ -739,6 +764,8 @@ int main( int, char ** ) {
     SDL_DestroyAudioStream( audio_stream );
   if ( sampler_stream )
     SDL_DestroyAudioStream( sampler_stream );
+  if ( preview_stream )
+    SDL_DestroyAudioStream( preview_stream );
   for ( auto * gamepad : gamepads )
     SDL_CloseGamepad( gamepad );
   SDL_DestroyRenderer( renderer );

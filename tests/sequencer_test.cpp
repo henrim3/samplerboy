@@ -18,6 +18,8 @@ int main() {
   assert( menu_item == 0 && !menu_editing );
 
   AudioSoundmaker mode;
+  assert( mode.tempo() == 88 );
+  mode.adjust_tempo( 32 );
   mode.set_samples( { 1, 1, 2, 2, 3, 3, 4, 4 } );
   mode.set_sample_rate( 32 );
   assert( mode.place_event( 0, 0 ) );
@@ -39,6 +41,7 @@ int main() {
   assert( mode_out[0] == 1 && mode_out[2] == 2 && mode_out[4] == 1 &&
           mode_out[6] == 2 );
   SamplerSoundmaker modes_sampler;
+  modes_sampler.adjust_tempo( 32 );
   modes_sampler.set_samples( { 1, 1, 2, 2, 3, 3, 4, 4 } );
   modes_sampler.chop( 2 );
   modes_sampler.set_sample_rate( 32 );
@@ -52,6 +55,7 @@ int main() {
   modes_sampler.render( mode_out, 2 );
   assert( mode_out[0] == 3 && mode_out[2] == 0 );
   AudioSoundmaker wrapping;
+  wrapping.adjust_tempo( 32 );
   wrapping.set_samples( { 1, 1, 2, 2, 3, 3, 4, 4 } );
   wrapping.set_sample_rate( 32 );
   wrapping.adjust_sequence_bars( -3 );
@@ -61,6 +65,7 @@ int main() {
   wrapping.render( wrap_out, 66 );
   assert( wrap_out[126] == 1 && wrap_out[128] == 2 && wrap_out[130] == 3 );
   AudioSoundmaker loop;
+  loop.adjust_tempo( 32 );
   loop.set_samples( std::vector<float>( 300, 1.0f ) );
   loop.set_sample_rate( 32 );
   loop.toggle_gate();
@@ -118,6 +123,7 @@ int main() {
   move_sequence_rows( rows, row, -2, true, dragged_row, 0 );
   assert( row == 0 && dragged_row == 0 && rows.event_length( 0, 0 ) == 1 );
   SamplerSoundmaker sound;
+  sound.adjust_tempo( 32 );
   sound.set_samples( { 1, 1, 2, 2, 3, 3, 4, 4 } );
   sound.chop( 2 );
   sound.set_sample_rate( 32 ); // One grid tick per frame at 120 BPM.
@@ -152,6 +158,7 @@ int main() {
   assert( output[0] == 1 && output[2] == 1.5f );
 
   AudioSoundmaker audio;
+  audio.adjust_tempo( 32 );
   audio.set_samples( { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 } );
   audio.set_sample_rate( 40 ); // 1.25 frames per grid tick.
   audio.toggle_gate();

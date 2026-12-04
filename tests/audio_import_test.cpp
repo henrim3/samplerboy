@@ -1,3 +1,4 @@
+#include "audio_output.h"
 #include "load_wav.h"
 #include <SDL3/SDL.h>
 #include <cassert>
@@ -49,6 +50,16 @@ int main() {
     assert( load_audio_file( path, samples, format, error ) );
     assert( format.freq == 48000 && format.channels == 2 &&
             samples.size() >= 4800 );
+    AudioSoundmaker preview;
+    assert( load_sound( path, preview, nullptr, error ) );
+    preview.press();
+    float output[256]{};
+    preview.render( output, 128 );
+    assert( preview.sample_playing() );
+    preview.stop();
+    preview.render( output, 128 );
+    for ( float sample : output )
+      assert( sample == 0 );
   }
   std::error_code error;
   std::filesystem::remove_all( directory, error );

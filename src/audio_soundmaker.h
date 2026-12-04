@@ -7,7 +7,7 @@
 
 struct SoundState {
   size_t start = 0, end = 0;
-  int pitch = 0, tempo = 120, sequence_bars = 4;
+  int pitch = 0, tempo = 88, sequence_bars = 4;
   bool gated = false;
   std::array<std::array<std::uint16_t, 256>, 65> events{};
   std::vector<std::pair<size_t, size_t>> chops;
@@ -106,5 +106,5 @@ protected:
   size_t _sequence_step = 0;
   size_t _event_ticks = 0;
   unsigned long long _phase = 0;
-  int _sample_rate = 48000, _tempo = 8, _sequence_bars = 4;
+  int _sample_rate = 48000, _tempo = 88, _sequence_bars = 4;
 };
