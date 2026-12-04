@@ -41,7 +41,9 @@ int main( int, char ** ) {
   FileExplorer explorer( std::filesystem::current_path() );
   bool running = true, popup = false, editing = false, sound_menu = false;
   bool has_soundmaker = false;
-  std::string project_name = "Project", save_name, save_error;
+  std::string project_name =
+    new_project_name( std::filesystem::current_path() / "projects" );
+  std::string save_name, save_error;
   size_t save_char = 0;
   const std::string name_chars =
     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 _-";

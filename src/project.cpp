@@ -3,11 +3,34 @@
 #include <cstring>
 #include <fstream>
 #include <iomanip>
+#include <random>
 #include <system_error>
 #ifdef _WIN32
 #define NOMINMAX
 #include <windows.h>
 #endif
+
+std::string new_project_name( const std::filesystem::path & directory ) {
+  try {
+    std::mt19937 generator( std::random_device{}() );
+    std::uniform_int_distribution<int> pick( 0, 35 );
+    const char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    for ( int attempt = 0; attempt < 100; ++attempt ) {
+      std::string name;
+      for ( int i = 0; i < 4; ++i )
+        name += alphabet[pick( generator )];
+      std::error_code error;
+      bool exists =
+        std::filesystem::exists( directory / ( name + ".samplerboy" ), error );
+      if ( error )
+        return {};
+      if ( !exists && valid_project_name( name ) )
+        return name;
+    }
+  } catch ( const std::exception & ) {
+  }
+  return {};
+}
 
 bool valid_project_name( const std::string & name ) {
   if ( name.empty() || name.size() > 32 || name.back() == ' ' ||

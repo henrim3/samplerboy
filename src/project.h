@@ -17,3 +17,4 @@ bool save_project( const std::filesystem::path & path, const Project & project,
 bool read_project( const std::filesystem::path & path, Project & project,
                    std::string & error );
 bool valid_project_name( const std::string & name );
+std::string new_project_name( const std::filesystem::path & directory );

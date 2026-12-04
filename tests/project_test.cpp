@@ -13,6 +13,13 @@ int main() {
       std::to_string(
         std::chrono::steady_clock::now().time_since_epoch().count() ) );
   assert( fs::create_directory( dir ) );
+  auto generated = new_project_name( dir );
+  assert( generated.size() == 4 && valid_project_name( generated ) );
+  {
+    std::ofstream existing( dir / ( generated + ".samplerboy" ) );
+  }
+  auto next = new_project_name( dir );
+  assert( next.size() == 4 && next != generated );
   auto wav = dir / "sample.wav";
   const unsigned char bytes[] = {
     'R',  'I',  'F', 'F', 40,   0,    0, 0, 'W', 'A', 'V', 'E',
