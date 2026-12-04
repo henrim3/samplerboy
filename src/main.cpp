@@ -5,6 +5,7 @@
 #include "navigation.h"
 #include "sampler_soundmaker.h"
 #include "screen_renderer.h"
+#include "sequencer_controls.h"
 #include "waveform_view.h"
 #include <SDL3/SDL_main.h>
 #include <algorithm>
@@ -39,7 +40,6 @@ int main( int, char ** ) {
   Navigation navigation;
   FileExplorer explorer( std::filesystem::current_path() );
   bool running = true, popup = false, editing = false, sound_menu = false;
-  bool switch_popup = false;
   std::filesystem::path loaded_path;
   ScreenRenderer screens;
   WaveformView view;
@@ -47,8 +47,20 @@ int main( int, char ** ) {
   bool sampler = false, sampler_choice = false, r2_key = false, r2_pad = false;
   int chop_count = 2, previous_chop_count = 2;
   int item = 0;
+  size_t sequence_row = 0, sequence_column = 0;
+  size_t zoom_steps = 64;
+  size_t snap_index = 0;
+  bool event_drag = false;
+  size_t drag_row = 0, drag_start = 0;
+  Menu menu = Menu::None;
+  Settings settings;
+  int menu_item = 0;
+  bool chop_edit = false;
+  SelectControl select_control;
   AdjustmentRamp ramp;
+  AdjustmentRamp row_ramp;
   std::uint64_t held_input = 0;
+  std::uint64_t row_input = 0;
   auto lock = [&] {
     if ( stream )
       SDL_LockAudioStream( stream );
@@ -94,8 +106,18 @@ int main( int, char ** ) {
         ramp.release();
         held_input = 0;
       }
+      if ( ( input && input == row_input &&
+             ( event.type == SDL_EVENT_KEY_UP ||
+               event.type == SDL_EVENT_GAMEPAD_BUTTON_UP ) ) ||
+           event.type == SDL_EVENT_WINDOW_FOCUS_LOST ||
+           event.type == SDL_EVENT_GAMEPAD_REMOVED ) {
+        row_ramp.release();
+        row_input = 0;
+      }
       auto action = [&]( SDL_Keycode key, Uint8 button ) {
-        return ( keydown && event.key.key == key ) ||
+        return ( keydown &&
+                 ( event.key.key == key ||
+                   keyboard_system_button( event.key.key ) == button ) ) ||
                ( buttondown && event.gbutton.button == button );
       };
       bool up = action( SDLK_W, SDL_GAMEPAD_BUTTON_DPAD_UP );
@@ -103,8 +125,43 @@ int main( int, char ** ) {
       bool left = action( SDLK_A, SDL_GAMEPAD_BUTTON_DPAD_LEFT );
       bool right = action( SDLK_D, SDL_GAMEPAD_BUTTON_DPAD_RIGHT );
       bool confirm = action( SDLK_J, SDL_GAMEPAD_BUTTON_SOUTH );
+      bool confirm_up =
+        ( event.type == SDL_EVENT_KEY_UP && event.key.key == SDLK_J ) ||
+        ( event.type == SDL_EVENT_GAMEPAD_BUTTON_UP &&
+          event.gbutton.button == SDL_GAMEPAD_BUTTON_SOUTH );
+      if ( confirm_up || event.type == SDL_EVENT_WINDOW_FOCUS_LOST ||
+           event.type == SDL_EVENT_GAMEPAD_REMOVED ) {
+        if ( event_drag )
+          ramp.release();
+        event_drag = false;
+      }
       bool back = action( SDLK_K, SDL_GAMEPAD_BUTTON_EAST );
       bool trigger = action( SDLK_L, SDL_GAMEPAD_BUTTON_WEST );
+      bool start = action( SDLK_UNKNOWN, SDL_GAMEPAD_BUTTON_START );
+      bool select = action( SDLK_UNKNOWN, SDL_GAMEPAD_BUTTON_BACK );
+      bool select_up =
+        ( event.type == SDL_EVENT_KEY_UP && event.key.key == SDLK_COMMA ) ||
+        ( event.type == SDL_EVENT_GAMEPAD_BUTTON_UP &&
+          event.gbutton.button == SDL_GAMEPAD_BUTTON_BACK );
+      if ( select && !select_control.held() ) {
+        select_control.press( SDL_GetTicks() );
+        ramp.release();
+        held_input = 0;
+      }
+      if ( select_up && select_control.release( SDL_GetTicks(), menu ) ) {
+        if ( chop_edit )
+          chop_count = previous_chop_count;
+        chop_edit = false;
+        menu_item = 0;
+      }
+      if ( event.type == SDL_EVENT_WINDOW_FOCUS_LOST ||
+           event.type == SDL_EVENT_GAMEPAD_REMOVED )
+        select_control.cancel();
+      if ( start ) {
+        lock();
+        sound.toggle_transport();
+        unlock();
+      }
       bool zoom_out = action( SDLK_U, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER );
       bool zoom_in = keydown && event.key.key == SDLK_I;
       if ( event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP )
@@ -140,7 +197,8 @@ int main( int, char ** ) {
         if ( sampler_stream )
           SDL_UnlockAudioStream( sampler_stream );
       }
-      if ( !popup && !editing && !sound_menu )
+      if ( !popup && !editing && !sound_menu && menu == Menu::None &&
+           !select_control.held() )
         navigation.handle( event );
       else if ( event.type == SDL_EVENT_KEY_UP ||
                 event.type == SDL_EVENT_GAMEPAD_BUTTON_UP ||
@@ -149,7 +207,130 @@ int main( int, char ** ) {
         navigation.handle( event );
       if ( navigation.modifier() )
         continue;
-      if ( navigation.page() == Page::FileExplorer ) {
+      if ( menu != Menu::None ) {
+        row_ramp.release();
+        row_input = 0;
+        event_drag = false;
+        if ( back && chop_edit ) {
+          chop_count = previous_chop_count;
+          chop_edit = false;
+          ramp.release();
+        } else if ( back ) {
+          if ( menu == Menu::Settings ) {
+            menu = Menu::Global;
+            menu_item = static_cast<int>( pages.size() );
+          } else
+            menu = Menu::None;
+        } else if ( menu == Menu::Global ) {
+          if ( up && menu_item > 0 )
+            --menu_item;
+          if ( down && menu_item < static_cast<int>( pages.size() ) )
+            ++menu_item;
+          if ( confirm ) {
+            if ( menu_item == static_cast<int>( pages.size() ) )
+              menu = Menu::Settings;
+            else {
+              navigation.show( pages[menu_item] );
+              popup = editing = sound_menu = false;
+              menu = Menu::None;
+            }
+          }
+        } else if ( menu == Menu::Settings ) {
+          if ( confirm || left || right )
+            settings.show_controls = !settings.show_controls;
+        } else if ( navigation.page() == Page::Sequencer ) {
+          if ( up )
+            menu_item = 0;
+          if ( down )
+            menu_item = 1;
+          if ( ( left || right ) && menu_item == 0 ) {
+            lock();
+            sound.adjust_tempo( right ? 1 : -1 );
+            unlock();
+          } else if ( ( left || right ) && menu_item == 1 ) {
+            if ( right && snap_index + 1 < snap_options.size() )
+              ++snap_index;
+            if ( left && snap_index > 0 )
+              --snap_index;
+            sequence_column = sequence_column / snap_options[snap_index].ticks *
+                              snap_options[snap_index].ticks;
+          }
+        } else if ( navigation.page() == Page::Soundmaker &&
+                    !loaded_path.empty() ) {
+          if ( chop_edit ) {
+            if ( confirm ) {
+              lock();
+              sampler_sound.chop( static_cast<size_t>( chop_count ) );
+              unlock();
+              chop_count = static_cast<int>( sampler_sound.chop_count() );
+              chop_edit = false;
+              ramp.release();
+            } else if ( left || right || up || down ) {
+              ramp.press( ( right || up ) ? 1 : -1, up || down,
+                          SDL_GetTicks() );
+              held_input = input;
+              adjust_chop_count( ramp.initial() );
+            }
+          } else {
+            if ( up )
+              menu_item = 0;
+            if ( down && sampler && sampler_sound.chop_index() == 0 )
+              menu_item = 1;
+            if ( confirm && menu_item == 0 ) {
+              menu = Menu::None;
+              sound_menu = true;
+              sampler_choice = sampler;
+            } else if ( confirm && menu_item == 1 ) {
+              previous_chop_count = chop_count;
+              chop_edit = true;
+            }
+          }
+        }
+        continue;
+      }
+      if ( select || select_up || select_control.held() )
+        continue;
+      if ( navigation.page() == Page::Sequencer ) {
+        lock();
+        sequence_row = std::min( sequence_row, sound.sequence_rows() - 1 );
+        if ( up || down ) {
+          row_ramp.press( down ? 1 : -1, false, SDL_GetTicks() );
+          row_input = input;
+          move_sequence_rows( sound, sequence_row, row_ramp.initial(),
+                              event_drag, drag_row, drag_start );
+        }
+        bool repeat_left = event.type == SDL_EVENT_KEY_DOWN &&
+                           event.key.repeat && event.key.key == SDLK_A;
+        bool repeat_right = event.type == SDL_EVENT_KEY_DOWN &&
+                            event.key.repeat && event.key.key == SDLK_D;
+        const size_t snap = snap_options[snap_index].ticks;
+        if ( left || repeat_left )
+          sequence_column =
+            std::max( event_drag ? drag_start : size_t( 0 ),
+                      move_sequence_column( sequence_column, -1, snap ) );
+        if ( right || repeat_right )
+          sequence_column = move_sequence_column( sequence_column, 1, snap );
+        if ( event_drag && ( left || right || repeat_left || repeat_right ) ) {
+          if ( buttondown && ( left || right ) ) {
+            ramp.press( right ? 1 : -1, false, SDL_GetTicks() );
+            held_input = input;
+          }
+          sequence_column = resize_snapped_event( sound, drag_row, drag_start,
+                                                  sequence_column, snap );
+        }
+        if ( confirm && !loaded_path.empty() ) {
+          event_drag =
+            place_snapped_event( sound, sequence_row, sequence_column, snap );
+          drag_row = sequence_row;
+          drag_start = sequence_column;
+        }
+        if ( zoom_out )
+          zoom_steps = sequence_zoom( zoom_steps, false );
+        if ( zoom_in )
+          zoom_steps = sequence_zoom( zoom_steps, true );
+        unlock();
+      } else if ( navigation.page() == Page::FileExplorer ) {
+        event_drag = false;
         if ( popup ) {
           if ( up || down )
             sampler_choice = !sampler_choice;
@@ -163,6 +344,12 @@ int main( int, char ** ) {
             SDL_AudioStream * target_stream =
               sampler_choice ? sampler_stream : audio_stream;
             if ( load_sound( path, target, target_stream, message ) ) {
+              if ( stream && stream != target_stream ) {
+                lock();
+                if ( sound.transport_playing() )
+                  sound.toggle_transport();
+                unlock();
+              }
               loaded_path = path;
               sampler = sampler_choice;
               stream = target_stream;
@@ -205,72 +392,67 @@ int main( int, char ** ) {
           }
         }
       } else if ( navigation.page() == Page::Soundmaker ) {
+        event_drag = false;
         if ( sound_menu ) {
-          if ( !switch_popup ) {
-            if ( back )
-              sound_menu = false;
-            if ( confirm ) {
-              sampler_choice = sampler;
-              switch_popup = true;
-            }
-          } else {
-            if ( up || down )
-              sampler_choice = !sampler_choice;
-            if ( back )
-              switch_popup = false;
-            if ( confirm ) {
-              bool success = true;
-              AudioSoundmaker & target =
-                sampler_choice ? static_cast<AudioSoundmaker &>( sampler_sound )
-                               : audio_sound;
-              SDL_AudioStream * target_stream =
-                sampler_choice ? sampler_stream : audio_stream;
-              if ( sampler_choice != sampler ) {
-                if ( !loaded_path.empty() )
-                  success =
-                    load_sound( loaded_path, target, target_stream, message );
-                else {
-                  if ( target_stream )
-                    SDL_LockAudioStream( target_stream );
-                  target.set_samples( {} );
-                  if ( target_stream ) {
-                    SDL_ClearAudioStream( target_stream );
-                    SDL_UnlockAudioStream( target_stream );
-                  }
+          if ( up || down )
+            sampler_choice = !sampler_choice;
+          if ( back )
+            sound_menu = false;
+          if ( confirm ) {
+            bool success = true;
+            AudioSoundmaker & target =
+              sampler_choice ? static_cast<AudioSoundmaker &>( sampler_sound )
+                             : audio_sound;
+            SDL_AudioStream * target_stream =
+              sampler_choice ? sampler_stream : audio_stream;
+            if ( sampler_choice != sampler ) {
+              if ( !loaded_path.empty() )
+                success =
+                  load_sound( loaded_path, target, target_stream, message );
+              else {
+                if ( target_stream )
+                  SDL_LockAudioStream( target_stream );
+                target.set_samples( {} );
+                if ( target_stream ) {
+                  SDL_ClearAudioStream( target_stream );
+                  SDL_UnlockAudioStream( target_stream );
                 }
-                if ( success && sampler_choice )
-                  chop_count = 2;
               }
-              if ( success ) {
-                sampler = sampler_choice;
-                stream = target_stream;
-                item = 0;
-                view.reset( target.frames() );
-                screens.reset();
-              }
-              switch_popup = false;
-              sound_menu = false;
+              if ( success && sampler_choice )
+                chop_count = 2;
             }
+            if ( success ) {
+              if ( sampler_choice != sampler ) {
+                lock();
+                if ( sound.transport_playing() )
+                  sound.toggle_transport();
+                unlock();
+              }
+              sampler = sampler_choice;
+              stream = target_stream;
+              item = 0;
+              view.reset( target.frames() );
+              screens.reset();
+            }
+            sound_menu = false;
           }
           continue;
         }
-        int menu_item =
-          !sound.frames()
-            ? 0
-            : ( sampler && sampler_sound.chop_index() == 0 ? 4 : 3 );
+        int last_item = 3;
         if ( sampler && ( r2_key || r2_pad ) ) {
           if ( left || right ) {
-            if ( editing && item == 3 )
-              chop_count = previous_chop_count;
             lock();
+            size_t previous_chop = sampler_sound.chop_index();
             sampler_sound.select_chop( right ? 1 : -1 );
             unlock();
-            if ( item >= 3 )
-              item = 0;
             editing = false;
             ramp.release();
             held_input = 0;
-            view.reset( sound.frames() );
+            if ( previous_chop != sampler_sound.chop_index() ) {
+              view.reset( sound.frames() );
+              if ( sampler_sound.chop_index() )
+                view.fit( sound.start(), sound.end() );
+            }
           }
           continue;
         }
@@ -278,41 +460,24 @@ int main( int, char ** ) {
           view.zoom( zoom_in, item == 1 ? sound.end() : sound.start() );
         if ( trigger && sound.frames() ) {
           lock();
-          sound.press();
+          sound.press( item == 1 );
           unlock();
         }
-        if ( !editing && confirm && item == menu_item ) {
-          sampler_choice = sampler;
-          sound_menu = true;
-        } else if ( !editing && !sound.frames() ) {
+        if ( !editing && !sound.frames() ) {
           item = 0;
         } else if ( sound.frames() ) {
-          if ( confirm && sampler && item == 3 && editing ) {
-            lock();
-            sampler_sound.chop( static_cast<size_t>( chop_count ) );
-            unlock();
-            chop_count = sampler_sound.chop_count()
-                           ? static_cast<int>( sampler_sound.chop_count() )
-                           : previous_chop_count;
-            editing = false;
-            ramp.release();
-            held_input = 0;
-          } else if ( confirm ) {
-            if ( !editing && item == 3 )
-              previous_chop_count = chop_count;
+          if ( confirm ) {
             editing = !editing;
             ramp.release();
             held_input = 0;
           } else if ( back ) {
-            if ( editing && item == 3 )
-              chop_count = previous_chop_count;
             editing = false;
             ramp.release();
             held_input = 0;
           } else if ( !editing ) {
             if ( up && item > 0 )
               --item;
-            if ( down && item < menu_item )
+            if ( down && item < last_item )
               ++item;
           } else if ( item < 2 && ( left || right || up || down ) ) {
             ramp.press( ( right || up ) ? 1 : -1, up || down, SDL_GetTicks() );
@@ -330,32 +495,98 @@ int main( int, char ** ) {
           } else if ( item == 3 && ( left || right || up || down ) ) {
             ramp.press( ( right || up ) ? 1 : -1, up || down, SDL_GetTicks() );
             held_input = input;
-            adjust_chop_count( ramp.initial() );
+            lock();
+            sound.adjust_pitch( ramp.initial() );
+            unlock();
           }
         }
       }
     }
     AudioSoundmaker & sound =
       sampler ? static_cast<AudioSoundmaker &>( sampler_sound ) : audio_sound;
+    if ( select_control.update( SDL_GetTicks(), menu ) ) {
+      if ( chop_edit )
+        chop_count = previous_chop_count;
+      chop_edit = false;
+      menu_item = 0;
+    }
+    if ( navigation.page() == Page::Sequencer && menu == Menu::None &&
+         !select_control.held() && !navigation.modifier() ) {
+      int delta = row_ramp.poll( SDL_GetTicks() );
+      if ( delta ) {
+        lock();
+        move_sequence_rows( sound, sequence_row, delta, event_drag, drag_row,
+                            drag_start );
+        unlock();
+      }
+    } else {
+      row_ramp.release();
+      row_input = 0;
+    }
+    if ( chop_edit && menu == Menu::Page ) {
+      int delta = ramp.poll( SDL_GetTicks() );
+      if ( delta )
+        adjust_chop_count( delta );
+    }
+    if ( event_drag && navigation.page() == Page::Sequencer &&
+         menu == Menu::None ) {
+      int delta = ramp.poll( SDL_GetTicks() );
+      if ( delta ) {
+        size_t target = std::max(
+          drag_start, move_sequence_column( sequence_column, delta,
+                                            snap_options[snap_index].ticks ) );
+        lock();
+        sequence_column = resize_snapped_event(
+          sound, drag_row, drag_start, target, snap_options[snap_index].ticks );
+        unlock();
+      }
+    }
     if ( editing && ( item < 2 || item == 3 ) &&
          navigation.page() == Page::Soundmaker ) {
       int delta = ramp.poll( SDL_GetTicks() );
       if ( delta ) {
-        if ( item == 3 )
-          adjust_chop_count( delta );
-        else {
-          lock();
-          if ( item == 0 )
-            sound.adjust_start( view.scale( delta ) );
-          else
-            sound.adjust_end( view.scale( delta ) );
-          unlock();
-        }
+        lock();
+        if ( item == 0 )
+          sound.adjust_start( view.scale( delta ) );
+        else if ( item == 1 )
+          sound.adjust_end( view.scale( delta ) );
+        else
+          sound.adjust_pitch( delta );
+        unlock();
       }
     }
-    screens.draw( renderer, navigation, explorer, sound, view, item, editing,
-                  popup, message, sampler ? &sampler_sound : nullptr,
-                  sampler_choice, chop_count, sound_menu, switch_popup );
+    SequenceView sequence{};
+    if ( navigation.page() == Page::Soundmaker ) {
+      lock();
+      sequence.playing = sound.transport_playing();
+      sequence.sample_playing = sound.sample_playing();
+      sequence.sample_position = sound.play_position();
+      unlock();
+    }
+    if ( navigation.page() == Page::Sequencer ) {
+      lock();
+      sequence.playing = sound.transport_playing();
+      sequence.play_step = sound.play_step();
+      sequence.tempo = sound.tempo();
+      sequence.rows = loaded_path.empty() ? 0 : sound.sequence_rows();
+      if ( sequence.rows )
+        sequence_row = std::min( sequence_row, sequence.rows - 1 );
+      for ( size_t row = 0; row < sequence.rows; ++row )
+        for ( size_t col = 0; col < AudioSoundmaker::sequence_length; ++col )
+          sequence.steps[row][col] =
+            static_cast<std::uint16_t>( sound.event_length( row, col ) );
+      unlock();
+    }
+    ScreenState screen_state{ item,         chop_count,
+                              menu_item,    editing,
+                              popup,        sampler_choice,
+                              sound_menu,   !loaded_path.empty(),
+                              chop_edit,    settings.show_controls,
+                              sequence_row, sequence_column,
+                              zoom_steps,   snap_index,
+                              menu,         sequence };
+    screens.draw( renderer, navigation, explorer, sound, view, message,
+                  sampler ? &sampler_sound : nullptr, screen_state );
     SDL_Delay( 16 );
   }
   if ( audio_stream )

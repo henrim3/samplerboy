@@ -2,6 +2,13 @@
 #include <algorithm>
 #include <utility>
 
+std::pair<size_t, size_t>
+SamplerSoundmaker::sequence_range( size_t row ) const {
+  if ( _chops.empty() || _chop_index == row + 1 )
+    return { _start, _end };
+  return _chops[row];
+}
+
 void SamplerSoundmaker::set_samples( std::vector<float> samples ) {
   AudioSoundmaker::set_samples( std::move( samples ) );
   _chops.clear();
@@ -11,6 +18,7 @@ void SamplerSoundmaker::chop( size_t count ) {
   if ( _chop_index != 0 || count == 0 || _end <= _start )
     return;
   count = std::min( count, _end - _start );
+  _steps = {};
   _chops.clear();
   for ( size_t i = 0; i < count; ++i )
     _chops.emplace_back( _start + ( _end - _start ) / count * i +

@@ -7,6 +7,10 @@ public:
   void set_samples( std::vector<float> samples ) override;
   void chop( size_t count );
   void select_chop( int direction );
+  size_t sequence_rows() const override {
+    return _chops.empty() ? 1 : _chops.size();
+  }
+  std::pair<size_t, size_t> sequence_range( size_t row ) const override;
   size_t chop_index() const {
     return _chop_index;
   }

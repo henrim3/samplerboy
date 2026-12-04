@@ -1,6 +1,6 @@
 # Samplerboy
 
-A small SDL3 application, intended as a starting point for a TrimUI Brick sampler. It includes separate WAV Audio and Sampler soundmakers and placeholder Sequencer and Effects / Mixer pages.
+A small SDL3 application, intended as a starting point for a TrimUI Brick sampler. It includes separate WAV Audio and Sampler soundmakers, a sequencer, and a placeholder Effects / Mixer page.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the planned application structure, screens, audio engine, simulation, and open design decisions.
 
@@ -16,15 +16,23 @@ cmake --build build --config Debug
 .\build\Debug\samplerboy.exe
 ```
 
-The Windows keyboard uses **W/A/S/D** for the D-pad, **J/K/L/;** for A/B/X/Y, and **U/I/O/P** for L1/L2/R2/R1. Hold **P** (R1) and press **A**, **W**, **D**, or **S** to open Soundmaker, Sequencer, Effects / Mixer, or File Explorer respectively. In the explorer, use W/S to select, J to open a folder or show a WAV file's load menu, and K to go to the parent folder or cancel. Choose Audio or Sampler in the load menu. The explorer starts in the working directory.
+The Windows keyboard uses **W/A/S/D** for the D-pad, **J/K/L/;** for A/B/X/Y, **U/I/O/P** for L1/L2/R2/R1, **,** for Select, and **.** for Start. Tap Select to open the current page's menu; hold it for half a second to open the global page navigation menu. Use B to close a menu. Hold **P** (R1) and press **A**, **W**, **D**, or **S** to open Soundmaker, Sequencer, Effects / Mixer, or File Explorer respectively. In the explorer, use W/S to select, J to open a folder or show a WAV file's load menu, and K to go to the parent folder or cancel. Choose Audio or Sampler in the load menu. The explorer starts in the working directory, and there is no soundmaker until a WAV is loaded.
+
+Hold Select and choose Settings to toggle Show controls. It is off by default; turn it on for on-screen button hints. This setting lasts for the current session.
 
 On the soundmaker, use W/S to select a parameter and J to enter or finish editing. Use **U** (L1) to zoom out and **I** (L2) to zoom in around the selected start or end marker. When another parameter is selected, the waveform fits the start-to-end range with padding; selecting a marker restores the previous zoom. While editing a numeric parameter, A/D makes fine adjustments and W/S makes 10 times larger adjustments; the step size follows the visible waveform range, down to one frame when zoomed in. Holding a direction accelerates to a maximum speed. Start and end are nonnegative frame indices in the original WAV; start is inclusive and end is exclusive. Green S and red E markers show their positions on the waveform. Press **L** (X) to play; in gated mode, hold it to keep playing. One shot plays through the selected range after release. A recognized SDL gamepad uses the right shoulder and D-pad, south for A, east for B, and west for X. Actual Brick mappings still need verification. Close the window or press Escape to exit.
 
-Select Menu at the bottom of either soundmaker page, then choose Switch soundmaker to select Audio or Sampler. Switching loads the current WAV into the chosen soundmaker and resets its sample range and chops. Loading a WAV from the explorer replaces the sample in the soundmaker chosen in the load menu.
+Tap Select on either soundmaker page, then choose Switch soundmaker to select Audio or Sampler. Switching loads the current WAV into the chosen soundmaker and resets its sample range and chops. Loading a WAV from the explorer replaces the sample in the soundmaker chosen in the load menu.
 
-On the sampler's main page, select Chop and press J, choose a region count with A/D (or W/S for larger steps), then press J to divide the current start-to-end range into equal regions. Hold a direction to repeat the adjustment, or press K to cancel it. Hold **O** (R2) and press A/D to move between the main page and chops. Each chop can be played and its start and end adjusted independently. Re-chopping replaces the existing chops; the count is limited to 64 and to the number of frames in the selected range.
+Pitch is adjustable on both soundmaker pages in semitones from -24 to +24; it changes playback speed as well as pitch. When End is selected, X previews the last second of the selected range (or the whole range if shorter). The blue waveform playhead follows the active sample voice while it plays.
 
-The main waveform shows chop boundaries in yellow. The main page remains to the left of chop 1 and plays or edits the whole selected range.
+On the sampler's main page, tap Select and choose Chop, choose a region count with A/D (or W/S for larger steps), then press J to divide the current start-to-end range into equal regions. Hold a direction to repeat the adjustment, or press K to cancel it. Hold **O** (R2) and press A/D to move between the main page and chops. Each chop can be played and its start and end adjusted independently. Re-chopping replaces the existing chops; the count is limited to 64 and to the number of frames in the selected range.
+
+The main waveform shows chop boundaries in yellow. Opening a chop fits its range in the waveform with padding where available. The main page remains to the left of chop 1 and plays or edits the whole selected range.
+
+Open the sequencer with R1 + Up. It loops four 4/4 bars on a 64th-note grid, initially at 120 BPM. Use the D-pad to move the cursor; press and hold A while moving right or left to set a new event's length, or up and down to move it between rows, then release A to finish. Press A on an existing event to delete it. Events cannot overlap on the same row; a move into an occupied range is blocked. L1 zooms out and L2 zooms in; bright vertical lines mark bars and dim lines mark beats. Tap Select and use Left/Right to adjust tempo in the sequencer menu. Press Start (. on the keyboard) on any page to start or stop and restart at the beginning. Audio has one row; the Sampler has one row per chop, or one row for its main range when it has no chops. An event plays its sample until its length ends or the sample finishes. A new event retriggers the monophonic soundmaker; if multiple rows trigger together, the last row wins. Loading a WAV clears that soundmaker's sequence and stops it; re-chopping clears its sequence. Sequences exist only for the current session.
+
+The sequencer menu also offers Snap: Free (64th-note resolution), 1/32, 1/16, 1/8, 1/4, 1/2, or one bar. Snap controls cursor movement and the start and length of new events; existing events are unchanged when the setting changes. Choose Free to reach events between coarser grid lines. The blue sequencer playhead marks the current step while playing; it is shown when the step is in the visible zoomed range.
 
 Run the headless simulator input tests with:
 

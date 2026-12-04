@@ -1,14 +1,34 @@
 #include "screen_renderer.h"
+#include "sequencer_controls.h"
 #include <algorithm>
 #include <cmath>
 
+static void menu_box( SDL_Renderer * renderer, float y, float height ) {
+  SDL_FRect box{ 16, y, 288, height };
+  SDL_SetRenderDrawColor( renderer, 50, 60, 75, 255 );
+  SDL_RenderFillRect( renderer, &box );
+  SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+}
+
+static void soundmaker_choices( SDL_Renderer * renderer, bool sampler_choice,
+                                const char * footer, bool show_controls ) {
+  SDL_RenderDebugText( renderer, 24, 88,
+                       sampler_choice ? "  Audio" : "> Audio" );
+  SDL_RenderDebugText( renderer, 24, 100,
+                       sampler_choice ? "> Sampler" : "  Sampler" );
+  if ( show_controls )
+    SDL_RenderDebugText( renderer, 24, 120, footer );
+}
+
 void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                            FileExplorer & explorer, AudioSoundmaker & sound,
-                           WaveformView & view, int item, bool editing,
-                           bool popup, const std::string & message,
-                           SamplerSoundmaker * sampler, bool sampler_choice,
-                           int chop_count, bool sound_menu,
-                           bool switch_popup ) {
+                           WaveformView & view, const std::string & message,
+                           SamplerSoundmaker * sampler,
+                           const ScreenState & state ) {
+  const auto & [item, chop_count, menu_item, editing, popup, sampler_choice,
+                sound_menu, has_soundmaker, chop_edit, show_controls,
+                sequence_row, sequence_column, sequence_zoom, sequence_snap,
+                menu, sequence] = state;
   WaveformView display_view = view;
   if ( sound.frames() && navigation.page() == Page::Soundmaker ) {
     if ( item < 2 )
@@ -50,8 +70,10 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
       path = "..." + path.substr( path.size() - 36 );
     line( 16, path );
     const auto & entries = explorer.entries();
-    size_t start = explorer.selected() >= 14 ? explorer.selected() - 13 : 0;
-    for ( size_t i = start; i < entries.size() && i < start + 14; ++i ) {
+    const size_t visible = show_controls ? 14 : 16;
+    size_t start =
+      explorer.selected() >= visible ? explorer.selected() - visible + 1 : 0;
+    for ( size_t i = start; i < entries.size() && i < start + visible; ++i ) {
       std::error_code error;
       line( 30.0f + static_cast<float>( i - start ) * 12,
             std::string( i == explorer.selected() ? "> " : "  " ) +
@@ -61,25 +83,22 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
     if ( entries.empty() )
       line( 30, "(empty)" );
     if ( popup ) {
-      SDL_FRect box{ 16, 80, 288, 70 };
-      SDL_SetRenderDrawColor( renderer, 50, 60, 75, 255 );
-      SDL_RenderFillRect( renderer, &box );
-      SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
-      SDL_RenderDebugText( renderer, 24, 88,
-                           sampler_choice ? "  Audio" : "> Audio" );
-      SDL_RenderDebugText( renderer, 24, 100,
-                           sampler_choice ? "> Sampler" : "  Sampler" );
-      SDL_RenderDebugText( renderer, 24, 120, "A: Load   B: Cancel" );
+      menu_box( renderer, 80, 70 );
+      soundmaker_choices( renderer, sampler_choice, "A: Load   B: Cancel",
+                          show_controls );
     }
-    line( 202, message.empty() ? explorer.message() : message );
-    line( 220, "Up/Down  A: Open  B: Back" );
+    line( show_controls ? 202 : 220,
+          message.empty() ? explorer.message() : message );
+    if ( show_controls )
+      line( 220, "Up/Down  A: Open  B: Back" );
   } else if ( navigation.page() == Page::Soundmaker ) {
-    line( 4, sampler ? ( sampler->chop_index()
-                           ? "Sampler - Chop " +
-                               std::to_string( sampler->chop_index() ) + "/" +
-                               std::to_string( sampler->chop_count() )
-                           : "Sampler - Main" )
-                     : "Audio Soundmaker" );
+    line( 4, !has_soundmaker ? "No soundmaker"
+             : sampler ? ( sampler->chop_index()
+                             ? "Sampler - Chop " +
+                                 std::to_string( sampler->chop_index() ) + "/" +
+                                 std::to_string( sampler->chop_count() )
+                             : "Sampler - Main" )
+                       : "Audio Soundmaker" );
     if ( sound.frames() ) {
       for ( size_t x = 0; x < _peaks.size(); ++x ) {
         float peak = std::min( _peaks[x], 1.0f );
@@ -117,6 +136,17 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
       };
       marker( sound.start(), true );
       marker( sound.end(), false );
+      if ( sequence.sample_playing &&
+           sequence.sample_position >= display_view.begin() &&
+           sequence.sample_position <=
+             display_view.begin() + display_view.length() ) {
+        float x = 4.0f + 311.0f *
+                           static_cast<float>( sequence.sample_position -
+                                               display_view.begin() ) /
+                           static_cast<float>( display_view.length() );
+        SDL_SetRenderDrawColor( renderer, 100, 200, 255, 255 );
+        SDL_RenderLine( renderer, x, 20, x, 114 );
+      }
       SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
       line( 126, message );
       line( 146, std::string( item == 0 ? ( editing ? "* " : "> " ) : "  " ) +
@@ -125,36 +155,139 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                    "End:   " + std::to_string( sound.end() ) );
       line( 178, std::string( item == 2 ? ( editing ? "* " : "> " ) : "  " ) +
                    "Mode:  " + ( sound.gated() ? "Gated" : "One shot" ) );
-      if ( sampler && sampler->chop_index() == 0 )
-        line( 190, std::string( item == 3 ? ( editing ? "* " : "> " ) : "  " ) +
-                     "Chop: " + std::to_string( chop_count ) +
-                     ( editing ? " (A: Chop)" : "" ) );
-      int menu_item = sampler && sampler->chop_index() == 0 ? 4 : 3;
-      line( 204, std::string( item == menu_item ? "> " : "  " ) + "Menu" );
-      line( 220, "A: Edit  X: Play" );
+      line( 194, std::string( item == 3 ? ( editing ? "* " : "> " ) : "  " ) +
+                   "Pitch: " + std::to_string( sound.pitch() ) + " semitones" );
+      if ( show_controls )
+        line( 220, "A: Edit  X: Play" );
     } else {
       line( 120, "Load a WAV in File Explorer" );
-      line( 204, "> Menu" );
     }
+    SDL_RenderDebugText( renderer, 284, 220,
+                         sequence.playing ? "PLAY" : "STOP" );
     if ( sound_menu ) {
-      SDL_FRect box{ 16, 80, 288, 70 };
-      SDL_SetRenderDrawColor( renderer, 50, 60, 75, 255 );
-      SDL_RenderFillRect( renderer, &box );
-      SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
-      if ( switch_popup ) {
-        SDL_RenderDebugText( renderer, 24, 88,
-                             sampler_choice ? "  Audio" : "> Audio" );
-        SDL_RenderDebugText( renderer, 24, 100,
-                             sampler_choice ? "> Sampler" : "  Sampler" );
-        SDL_RenderDebugText( renderer, 24, 120, "A: Select  B: Back" );
-      } else {
-        SDL_RenderDebugText( renderer, 24, 88, "> Switch soundmaker" );
-        SDL_RenderDebugText( renderer, 24, 120, "A: Open  B: Back" );
+      menu_box( renderer, 80, 70 );
+      soundmaker_choices( renderer, sampler_choice, "A: Select  B: Back",
+                          show_controls );
+    }
+  } else if ( navigation.page() == Page::Sequencer ) {
+    line( 4, std::string( "Sequencer " ) +
+               ( sequence.playing ? "PLAY" : "STOP" ) + "  " +
+               std::to_string( sequence.tempo ) + " BPM" );
+    size_t first_col = sequence_column / sequence_zoom * sequence_zoom;
+    line( 20, "    Bar " + std::to_string( first_col / 64 + 1 ) + "  Beat " +
+                std::to_string( ( first_col / 16 ) % 4 + 1 ) );
+    const size_t visible = show_controls ? 10 : 13;
+    size_t first = sequence_row >= visible ? sequence_row - visible + 1 : 0;
+    float grid_bottom = show_controls ? 178 : 220;
+    const float cell = 280.0f / static_cast<float>( sequence_zoom );
+    for ( size_t col = first_col; col <= first_col + sequence_zoom; ++col ) {
+      const size_t snap = snap_options[sequence_snap].ticks;
+      if ( col % 16 != 0 && ( col % snap != 0 || snap * cell < 4 ) )
+        continue;
+      bool measure = col % 64 == 0;
+      bool beat = col % 16 == 0;
+      SDL_SetRenderDrawColor( renderer,
+                              measure ? 160
+                              : beat  ? 75
+                                      : 45,
+                              measure ? 160
+                              : beat  ? 85
+                                      : 50,
+                              measure ? 170
+                              : beat  ? 100
+                                      : 60,
+                              255 );
+      float x = 36.0f + static_cast<float>( col - first_col ) * cell;
+      SDL_RenderLine( renderer, x, 30, x, grid_bottom );
+    }
+    SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+    for ( size_t row = first; row < sequence.rows && row < first + visible;
+          ++row ) {
+      std::string label = ( row == sequence_row ? ">" : " " );
+      label +=
+        sampler && sampler->chop_count() ? std::to_string( row + 1 ) : "A";
+      line( 35.0f + static_cast<float>( row - first ) * 14, label );
+      for ( size_t col = 0; col < AudioSoundmaker::sequence_length; ++col ) {
+        size_t length = sequence.steps[row][col];
+        if ( !length || col >= first_col + sequence_zoom ||
+             col + length <= first_col )
+          continue;
+        size_t begin = std::max( col, first_col );
+        size_t end = std::min( col + length, first_col + sequence_zoom );
+        SDL_FRect event{
+          36.0f + static_cast<float>( begin - first_col ) * cell,
+          35.0f + static_cast<float>( row - first ) * 14,
+          std::max( 1.0f, static_cast<float>( end - begin ) * cell - 1 ), 9 };
+        SDL_SetRenderDrawColor( renderer, 100, 190, 120, 255 );
+        SDL_RenderFillRect( renderer, &event );
       }
+      SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+    }
+    if ( !sequence.rows )
+      line( 55, "No soundmakers - load a WAV" );
+    if ( sequence.playing && sequence.play_step >= first_col &&
+         sequence.play_step < first_col + sequence_zoom ) {
+      float x =
+        36.0f + static_cast<float>( sequence.play_step - first_col ) * cell;
+      SDL_SetRenderDrawColor( renderer, 100, 200, 255, 255 );
+      SDL_RenderLine( renderer, x, 30, x, grid_bottom );
+    }
+    SDL_SetRenderDrawColor( renderer, 255, 210, 70, 255 );
+    SDL_FRect cursor{
+      36.0f + static_cast<float>( sequence_column - first_col ) * cell,
+      34.0f + static_cast<float>( sequence_row - first ) * 14,
+      std::max( 2.0f, cell * snap_options[sequence_snap].ticks ), 11 };
+    if ( sequence.rows )
+      SDL_RenderRect( renderer, &cursor );
+    SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+    if ( show_controls ) {
+      line( 190, "Hold A + D-pad: Move/Length" );
+      line( 204, "A: Place/Delete  L1/L2: Zoom" );
     }
   } else
     line( 110, navigation.title() );
-  line( 231, "Keys: WASD J/K/L/; U/I/O/P" );
+  if ( menu != Menu::None ) {
+    menu_box( renderer, 64, 125 );
+    if ( menu == Menu::Global ) {
+      line( 70, "Global menu" );
+      for ( size_t i = 0; i < pages.size(); ++i )
+        line(
+          88.0f + i * 16.0f,
+          std::string( i == static_cast<size_t>( menu_item ) ? "> " : "  " ) +
+            page_title( pages[i] ) );
+      line( 88.0f + pages.size() * 16.0f,
+            std::string(
+              menu_item == static_cast<int>( pages.size() ) ? "> " : "  " ) +
+              "Settings" );
+    } else if ( menu == Menu::Settings ) {
+      line( 70, "Settings" );
+      line( 96, std::string( "> Show controls: " ) +
+                  ( show_controls ? "On" : "Off" ) );
+    } else {
+      line( 70, std::string( navigation.title() ) + " menu" );
+      if ( navigation.page() == Page::Sequencer ) {
+        line( 96, std::string( menu_item == 0 ? "> " : "  " ) +
+                    "Tempo: " + std::to_string( sequence.tempo ) + " BPM" );
+        line( 112, std::string( menu_item == 1 ? "> " : "  " ) +
+                     "Snap: " + snap_options[sequence_snap].label );
+        if ( show_controls )
+          line( 145, "Left/Right: Change" );
+      } else if ( navigation.page() == Page::Soundmaker && has_soundmaker ) {
+        line( 96, std::string( menu_item == 0 ? "> " : "  " ) +
+                    "Switch soundmaker" );
+        if ( sampler && sampler->chop_index() == 0 )
+          line( 112, std::string( menu_item == 1 ? ( chop_edit ? "* " : "> " )
+                                                 : "  " ) +
+                       "Chop: " + std::to_string( chop_count ) +
+                       ( chop_edit && show_controls ? "  A: Apply" : "" ) );
+      } else
+        line( 96, "No options" );
+    }
+    if ( show_controls )
+      line( 170, "B: Close" );
+  }
+  if ( show_controls )
+    line( 231, "Keys: WASD J/K/L/; U/I/O/P ,/." );
   SDL_SetRenderScale( renderer, 1, 1 );
   SDL_RenderPresent( renderer );
 }

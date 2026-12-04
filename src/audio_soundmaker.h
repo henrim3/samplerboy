@@ -1,19 +1,59 @@
 #pragma once
+#include <array>
 #include <cstddef>
+#include <cstdint>
+#include <utility>
 #include <vector>
 
 class AudioSoundmaker {
 public:
+  static constexpr size_t sequence_length = 256;
+  static constexpr size_t ticks_per_beat = 16;
   virtual ~AudioSoundmaker() = default;
   virtual void set_samples( std::vector<float> samples );
   void adjust_start( int delta );
   void adjust_end( int delta );
+  void adjust_pitch( int semitones );
+  int pitch() const {
+    return _pitch;
+  }
+  bool sample_playing() const {
+    return _playing;
+  }
+  size_t play_position() const {
+    return static_cast<size_t>( _position );
+  }
   void toggle_gate() {
     _gated = !_gated;
   }
-  void press();
+  void press( bool preview_end = false );
   void release();
   void render( float * output, size_t frames );
+  void toggle_transport();
+  bool place_event( size_t row, size_t step );
+  void resize_event( size_t row, size_t step, size_t length );
+  bool move_event( size_t row, size_t step, size_t destination );
+  bool remove_event( size_t row, size_t step );
+  size_t event_length( size_t row, size_t step ) const {
+    return _steps[row][step];
+  }
+  bool transport_playing() const {
+    return _transport;
+  }
+  size_t play_step() const {
+    return _sequence_step;
+  }
+  int tempo() const {
+    return _tempo;
+  }
+  void adjust_tempo( int delta );
+  void set_sample_rate( int rate ) {
+    _sample_rate = rate;
+  }
+  virtual size_t sequence_rows() const {
+    return 1;
+  }
+  virtual std::pair<size_t, size_t> sequence_range( size_t row ) const;
   size_t frames() const {
     return _samples.size() / 2;
   }
@@ -32,6 +72,15 @@ public:
 
 protected:
   std::vector<float> _samples;
-  size_t _start = 0, _end = 0, _position = 0;
+  size_t _start = 0, _end = 0;
+  double _position = 0, _pitch_rate = 1;
+  int _pitch = 0;
   bool _gated = false, _playing = false;
+  size_t _play_end = 0;
+  std::array<std::array<std::uint16_t, sequence_length>, 65> _steps{};
+  bool _transport = false, _trigger_step = false;
+  size_t _sequence_step = 0;
+  size_t _event_ticks = 0;
+  unsigned long long _phase = 0;
+  int _sample_rate = 48000, _tempo = 120;
 };

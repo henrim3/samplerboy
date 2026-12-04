@@ -1,6 +1,6 @@
 # Samplerboy architecture plan
 
-This document describes the proposed direction. The current program has Audio and Sampler WAV soundmakers, a file explorer, and placeholder Sequencer and Effects / Mixer pages. Project persistence, effects, and sequencing remain planned.
+This document describes the proposed direction. The current program has Audio and Sampler WAV soundmakers, a file explorer, a basic looping sequencer, and a placeholder Effects / Mixer page. Project persistence and effects remain planned.
 
 ## Goals
 
@@ -29,6 +29,8 @@ Headless tests --> same commands and core --> in-memory audio / test storage
 ```
 
 Keep dependencies directed toward the application and domain: the project model and audio rendering should not depend on SDL windows, individual screens, or physical controls. Platform adapters translate SDL events and output to and from the core. Avoid a plugin framework or elaborate abstractions until a concrete second implementation needs them.
+
+Separate distinct responsibilities into their own files when doing so makes the code easier to find, test, or change. Revisit the organization as features grow instead of accumulating unrelated behavior in the main loop or renderer. For example, settings state and its behavior may deserve dedicated files as settings expand; a single small setting does not require a separate module on its own. Prefer focused, useful boundaries over splitting every function into a file.
 
 Suggested modules, which can start as ordinary files and be split as they grow:
 

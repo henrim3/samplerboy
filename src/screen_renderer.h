@@ -1,5 +1,6 @@
 #pragma once
 #include "audio_soundmaker.h"
+#include "controls.h"
 #include "file_explorer.h"
 #include "navigation.h"
 #include "sampler_soundmaker.h"
@@ -8,6 +9,24 @@
 #include <string>
 #include <vector>
 
+struct SequenceView {
+  bool playing;
+  bool sample_playing;
+  int tempo;
+  size_t rows, sample_position, play_step;
+  std::array<std::array<std::uint16_t, AudioSoundmaker::sequence_length>, 65>
+    steps;
+};
+
+struct ScreenState {
+  int item, chop_count, menu_item;
+  bool editing, popup, sampler_choice, sound_menu, has_soundmaker, chop_edit,
+    show_controls;
+  size_t sequence_row, sequence_column, sequence_zoom, sequence_snap;
+  Menu menu;
+  SequenceView sequence;
+};
+
 class ScreenRenderer {
 public:
   void reset() {
@@ -15,10 +34,8 @@ public:
   }
   void draw( SDL_Renderer * renderer, Navigation & navigation,
              FileExplorer & explorer, AudioSoundmaker & sound,
-             WaveformView & view, int item, bool editing, bool popup,
-             const std::string & message, SamplerSoundmaker * sampler,
-             bool sampler_choice, int chop_count, bool sound_menu,
-             bool switch_popup );
+             WaveformView & view, const std::string & message,
+             SamplerSoundmaker * sampler, const ScreenState & state );
 
 private:
   std::vector<float> _peaks;

@@ -38,6 +38,7 @@ bool load_sound( const std::filesystem::path & path, AudioSoundmaker & sound,
     SDL_ClearAudioStream( stream );
   }
   sound.set_samples( std::move( samples ) );
+  sound.set_sample_rate( converted.freq );
   if ( stream )
     SDL_UnlockAudioStream( stream );
   message = stream ? path.filename().string() : "Audio output unavailable";

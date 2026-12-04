@@ -1,13 +1,26 @@
 #include "audio_soundmaker.h"
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 void AudioSoundmaker::set_samples( std::vector<float> samples ) {
   _samples = std::move( samples );
+  _steps = {};
+  _transport = false;
+  _phase = 0;
+  _trigger_step = false;
+  _sequence_step = 0;
+  _event_ticks = 0;
   _start = 0;
   _end = frames();
   _position = 0;
   _playing = false;
+  _pitch = 0;
+  _pitch_rate = 1;
+}
+void AudioSoundmaker::adjust_pitch( int semitones ) {
+  _pitch = std::clamp( _pitch + semitones, -24, 24 );
+  _pitch_rate = std::pow( 2.0, _pitch / 12.0 );
 }
 void AudioSoundmaker::adjust_start( int delta ) {
   if ( delta < 0 )
@@ -23,23 +36,122 @@ void AudioSoundmaker::adjust_end( int delta ) {
   else
     _end += std::min( frames() - _end, static_cast<size_t>( delta ) );
 }
-void AudioSoundmaker::press() {
-  _position = _start;
+void AudioSoundmaker::press( bool preview_end ) {
+  _event_ticks = 0;
+  _position =
+    preview_end
+      ? _end - std::min( _end - _start, static_cast<size_t>( _sample_rate ) )
+      : _start;
+  _play_end = _end;
   _playing = _start < _end;
 }
 void AudioSoundmaker::release() {
   if ( _gated )
     _playing = false;
 }
-void AudioSoundmaker::render( float * output, size_t count ) {
-  std::fill_n( output, count * 2, 0.0f );
-  for ( size_t i = 0; i < count && _playing; ++i ) {
-    if ( _position >= _end ) {
-      _playing = false;
+std::pair<size_t, size_t> AudioSoundmaker::sequence_range( size_t ) const {
+  return { _start, _end };
+}
+void AudioSoundmaker::toggle_transport() {
+  _transport = !_transport;
+  _sequence_step = 0;
+  _phase = 0;
+  _trigger_step = false;
+  _event_ticks = 0;
+  if ( !_transport )
+    _playing = false;
+}
+bool AudioSoundmaker::remove_event( size_t row, size_t step ) {
+  if ( row >= sequence_rows() || step >= sequence_length )
+    return false;
+  for ( size_t i = 0; i <= step; ++i )
+    if ( _steps[row][i] && step < i + _steps[row][i] ) {
+      _steps[row][i] = 0;
+      return true;
+    }
+  return false;
+}
+bool AudioSoundmaker::place_event( size_t row, size_t step ) {
+  if ( row >= sequence_rows() || step >= sequence_length )
+    return false;
+  if ( remove_event( row, step ) )
+    return false;
+  _steps[row][step] = 1;
+  return true;
+}
+bool AudioSoundmaker::move_event( size_t row, size_t step,
+                                  size_t destination ) {
+  if ( row >= sequence_rows() || destination >= sequence_rows() ||
+       step >= sequence_length || !_steps[row][step] )
+    return false;
+  if ( row == destination )
+    return true;
+  const size_t end = step + _steps[row][step];
+  for ( size_t i = 0; i < end; ++i )
+    if ( _steps[destination][i] && i + _steps[destination][i] > step )
+      return false;
+  _steps[destination][step] = _steps[row][step];
+  _steps[row][step] = 0;
+  return true;
+}
+void AudioSoundmaker::resize_event( size_t row, size_t step, size_t length ) {
+  if ( row >= sequence_rows() || step >= sequence_length || !_steps[row][step] )
+    return;
+  size_t end =
+    std::min( sequence_length, step + std::min( length, sequence_length ) );
+  for ( size_t i = step + 1; i < end; ++i )
+    if ( _steps[row][i] ) {
+      end = i;
       break;
     }
-    output[2 * i] = _samples[2 * _position];
-    output[2 * i + 1] = _samples[2 * _position + 1];
-    ++_position;
+  _steps[row][step] =
+    static_cast<std::uint16_t>( std::max<size_t>( 1, end - step ) );
+}
+void AudioSoundmaker::adjust_tempo( int delta ) {
+  _tempo = std::clamp( _tempo + delta, 40, 240 );
+}
+void AudioSoundmaker::render( float * output, size_t count ) {
+  std::fill_n( output, count * 2, 0.0f );
+  for ( size_t i = 0; i < count; ++i ) {
+    if ( _transport && ( _phase == 0 || _trigger_step ) ) {
+      _trigger_step = false;
+      if ( _event_ticks && --_event_ticks == 0 )
+        _playing = false;
+      for ( size_t row = 0; row < sequence_rows(); ++row ) {
+        if ( _steps[row][_sequence_step] ) {
+          const auto range = sequence_range( row );
+          _position = range.first;
+          _play_end = range.second;
+          _playing = _position < _play_end;
+          _event_ticks = _steps[row][_sequence_step];
+        }
+      }
+    }
+    if ( _playing ) {
+      if ( _position >= _play_end || _position >= frames() )
+        _playing = false;
+      else {
+        const size_t frame = static_cast<size_t>( _position );
+        const size_t next =
+          std::min( frame + 1, std::min( _play_end, frames() ) - 1 );
+        const float fraction = static_cast<float>( _position - frame );
+        for ( size_t channel = 0; channel < 2; ++channel )
+          output[2 * i + channel] =
+            _samples[2 * frame + channel] * ( 1 - fraction ) +
+            _samples[2 * next + channel] * fraction;
+        _position += _pitch_rate;
+        if ( _position >= _play_end || _position >= frames() )
+          _playing = false;
+      }
+    }
+    if ( _transport ) {
+      _phase += static_cast<unsigned long long>( _tempo ) * ticks_per_beat;
+      const auto beat = static_cast<unsigned long long>( _sample_rate ) * 60;
+      if ( _phase >= beat ) {
+        _phase -= beat;
+        _sequence_step = ( _sequence_step + 1 ) % sequence_length;
+        _trigger_step = true;
+      }
+    }
   }
 }

@@ -1,4 +1,5 @@
 #include "sampler_soundmaker.h"
+#include "waveform_view.h"
 #include <cassert>
 
 int main() {
@@ -16,6 +17,14 @@ int main() {
   assert( chopped[0] == 1 && chopped[2] == 2 && chopped[4] == 0 );
   sound.select_chop( 1 );
   assert( sound.start() == 2 && sound.end() == 4 );
+  WaveformView view;
+  view.reset( sound.frames() );
+  view.fit( sound.start(), sound.end() );
+  assert( view.begin() == 1 && view.length() == 4 );
+  sound.set_sample_rate( 1 );
+  sound.press( true );
+  sound.render( chopped, 2 );
+  assert( chopped[0] == 4 && chopped[2] == 0 );
   sound.select_chop( 1 );
   assert( sound.start() == 4 && sound.end() == 5 );
   sound.select_chop( -1 );

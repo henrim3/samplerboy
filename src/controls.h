@@ -1,0 +1,64 @@
+#pragma once
+#include <SDL3/SDL.h>
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+
+enum class Menu { None, Page, Global, Settings };
+
+struct Settings {
+  bool show_controls = false;
+};
+
+inline SDL_GamepadButton keyboard_system_button( SDL_Keycode key ) {
+  if ( key == SDLK_COMMA )
+    return SDL_GAMEPAD_BUTTON_BACK;
+  if ( key == SDLK_PERIOD )
+    return SDL_GAMEPAD_BUTTON_START;
+  return SDL_GAMEPAD_BUTTON_INVALID;
+}
+
+class SelectControl {
+public:
+  void press( std::uint64_t now ) {
+    if ( !_held ) {
+      _held = true;
+      _long = false;
+      _started = now;
+    }
+  }
+  bool update( std::uint64_t now, Menu & menu ) {
+    if ( _held && !_long && now - _started >= 500 ) {
+      _long = true;
+      menu = Menu::Global;
+      return true;
+    }
+    return false;
+  }
+  bool release( std::uint64_t now, Menu & menu ) {
+    if ( !_held )
+      return false;
+    bool changed = update( now, menu );
+    _held = false;
+    if ( !_long ) {
+      menu = menu == Menu::None ? Menu::Page : Menu::None;
+      return true;
+    }
+    return changed;
+  }
+  void cancel() {
+    _held = false;
+  }
+  bool held() const {
+    return _held;
+  }
+
+private:
+  bool _held = false, _long = false;
+  std::uint64_t _started = 0;
+};
+
+inline size_t sequence_zoom( size_t current, bool in ) {
+  return in ? std::max<size_t>( 16, current / 2 )
+            : std::min<size_t>( 256, current * 2 );
+}
