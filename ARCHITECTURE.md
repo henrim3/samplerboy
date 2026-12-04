@@ -43,7 +43,7 @@ Suggested modules, which can start as ordinary files and be split as they grow:
 
 Use a small screen interface with lifecycle hooks, input handling, update, and rendering as needed. A screen registry maps stable screen IDs to factories or simple constructors. A navigation controller owns the active screen and a back stack for nested menus and editors. Give screens an application context rather than direct ownership of global project state. Add a custom screen by implementing the interface and registering it; avoid requiring edits throughout the application.
 
-The initial shortcuts are R1 + Left for Soundmaker, R1 + Up for Sequencer, and R1 + Right for Effects / Mixer. The desktop keyboard uses E for R1 and the arrow keys for directions; SDL gamepad shoulder and D-pad events are also supported. A direction must be pressed after R1; key repeats do not switch pages. Focus loss clears held modifiers. Validate actual device button mapping on Knulli.
+The initial shortcuts are R1 + Left for Soundmaker, R1 + Up for Sequencer, R1 + Right for Effects / Mixer, and R1 + Down for File Explorer. The desktop keyboard uses P for R1 and WASD for directions; SDL gamepad shoulder and D-pad events are also supported. A direction must be pressed after R1; key repeats do not switch pages. Focus loss clears held modifiers. Validate actual device button mapping on Knulli.
 
 As screens gain behavior, translate device buttons and desktop keys into logical actions before delivering them to screens. Support shared defaults and screen-specific overrides, and consume successful chords before ordinary directional actions. Define behavior for unbound chords.
 

@@ -1,6 +1,6 @@
 # Samplerboy
 
-A small SDL3 application, intended as a starting point for a TrimUI Brick sampler. It currently shows placeholder Soundmaker, Sequencer, and Effects / Mixer pages.
+A small SDL3 application, intended as a starting point for a TrimUI Brick sampler. It includes a WAV audio soundmaker and placeholder Sequencer and Effects / Mixer pages.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the planned application structure, screens, audio engine, simulation, and open design decisions.
 
@@ -16,7 +16,9 @@ cmake --build build --config Debug
 .\build\Debug\samplerboy.exe
 ```
 
-Hold **E** (simulated R1) and press **Left**, **Up**, or **Right** to open Soundmaker, Sequencer, or Effects / Mixer respectively. A recognized SDL gamepad can use its right shoulder and D-pad. Actual Brick mappings still need verification. Close the window or press Escape to exit.
+The Windows keyboard uses **W/A/S/D** for the D-pad, **J/K/L/;** for A/B/X/Y, and **U/I/O/P** for L1/L2/R2/R1. Y and R2 have no actions yet. Hold **P** (R1) and press **A**, **W**, **D**, or **S** to open Soundmaker, Sequencer, Effects / Mixer, or File Explorer respectively. In the explorer, use W/S to select, J to open a folder or show a WAV file's load menu, and K to go to the parent folder or cancel. The explorer starts in the working directory.
+
+On the soundmaker, use W/S to select a parameter and J to enter or finish editing. Use **U** (L1) to zoom out and **I** (L2) to zoom in around the selected start or end marker. When another parameter is selected, the waveform fits the start-to-end range with padding; selecting a marker restores the previous zoom. While editing a numeric parameter, A/D makes fine adjustments and W/S makes 10 times larger adjustments; the step size follows the visible waveform range, down to one frame when zoomed in. Holding a direction accelerates to a maximum speed. Start and end are nonnegative frame indices in the original WAV; start is inclusive and end is exclusive. Green S and red E markers show their positions on the waveform. Press **L** (X) to play; in gated mode, hold it to keep playing. One shot plays through the selected range after release. Loading a new WAV replaces the current soundmaker. A recognized SDL gamepad uses the right shoulder and D-pad, south for A, east for B, and west for X. Actual Brick mappings still need verification. Close the window or press Escape to exit.
 
 Run the headless simulator input tests with:
 
@@ -24,7 +26,19 @@ Run the headless simulator input tests with:
 ctest --test-dir build -C Debug --output-on-failure
 ```
 
-These commands build a Windows desktop executable; running on the Brick will require a separate ARM Linux cross-compilation and Knulli deployment setup.
+These commands build a Windows desktop executable.
+
+## Build for the TrimUI Brick
+
+Build on Linux (or in WSL) with CMake, Ninja, Task, and a relocated Buildroot SDK built for the same Knulli A133 firmware version as the Brick. The SDK must include the target graphics and audio development libraries needed by SDL, including KMSDRM, EGL/GLES, and ALSA. A generic ARM compiler alone does not provide the matching target sysroot. See the [Knulli build guide](https://knulli.org/development/building-knulli-with-docker/) and the [Buildroot SDK documentation](https://buildroot.org/downloads/manual/manual.html#_using_buildroot_during_development) for building and exporting an SDK (`make sdk`); run its `relocate-sdk.sh` after extracting it.
+
+From the project directory in Linux, point the task at the SDK's CMake toolchain file (use an absolute path):
+
+```sh
+task build-brick BRICK_TOOLCHAIN=/absolute/path/to/sdk/share/buildroot/toolchainfile.cmake
+```
+
+The executable is `build/brick/samplerboy`. The first configuration downloads SDL 3.2.10. Use a fresh `build/brick` directory when changing SDKs. Copying and launching the executable on Knulli, its runtime library dependencies, graphics/audio backends, and Brick controls have not yet been verified on hardware; this task does not create a launcher or deployment package.
 
 ## Development tasks
 

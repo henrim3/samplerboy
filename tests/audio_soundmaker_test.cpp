@@ -1,0 +1,96 @@
+#include "adjustment_ramp.h"
+#include "audio_soundmaker.h"
+#include "load_wav.h"
+#include "waveform_view.h"
+#include <cassert>
+#include <filesystem>
+#include <fstream>
+
+int main() {
+  WaveformView view;
+  view.reset( 31200 );
+  assert( view.scale( 1 ) == 25 && view.scale( -10 ) == -250 );
+  view.zoom( true, 15600 );
+  assert( view.length() == 15600 && view.begin() == 7800 &&
+          view.scale( 1 ) == 12 );
+  view.follow( 31200 );
+  assert( view.begin() == 15600 );
+  view.zoom( false, 31200 );
+  assert( view.begin() == 0 && view.length() == 31200 );
+  for ( int i = 0; i < 30; ++i )
+    view.zoom( true, 0 );
+  assert( view.length() == 1 && view.scale( 1 ) == 1 );
+  view.fit( 10000, 20000 );
+  assert( view.begin() == 9000 && view.length() == 12000 );
+  view.fit( 0, 31200 );
+  assert( view.begin() == 0 && view.length() == 31200 );
+  view.fit( 31200, 31200 );
+  assert( view.begin() == 31199 && view.length() == 1 );
+  view.fit( 0, 0 );
+  assert( view.begin() == 0 && view.length() == 1 );
+  AdjustmentRamp ramp;
+  ramp.press( 1, false, 100 );
+  assert( ramp.initial() == 1 && ramp.poll( 399 ) == 0 );
+  int slow = ramp.poll( 400 );
+  int fast = ramp.poll( 3100 );
+  assert( slow == 1 && fast > slow );
+  ramp.release();
+  assert( ramp.poll( 4000 ) == 0 );
+  ramp.press( -1, true, 5000 );
+  assert( ramp.initial() == -10 );
+  assert( ramp.poll( 5300 ) == -10 );
+  assert( ramp.poll( 9000 ) < -10 );
+  AudioSoundmaker sound;
+  sound.set_samples( { 1, -1, 2, -2, 3, -3 } );
+  assert( sound.start() == 0 && sound.end() == 3 );
+  sound.adjust_start( -1 );
+  sound.adjust_start( 1 );
+  sound.adjust_end( -1 );
+  float out[8];
+  sound.press();
+  sound.release();
+  sound.render( out, 4 );
+  assert( out[0] == 2 && out[1] == -2 && out[2] == 0 );
+  sound.toggle_gate();
+  sound.press();
+  sound.render( out, 1 );
+  assert( out[0] == 2 );
+  sound.release();
+  sound.render( out, 1 );
+  assert( out[0] == 0 );
+  sound.adjust_end( -1 );
+  sound.adjust_end( -1 );
+  assert( sound.end() == sound.start() );
+  sound.adjust_start( 1 );
+  assert( sound.start() == sound.end() );
+  sound.adjust_start( -100 );
+  sound.adjust_end( 100 );
+  assert( sound.start() == 0 && sound.end() == sound.frames() );
+  sound.adjust_start( 100 );
+  sound.adjust_end( -100 );
+  assert( sound.start() == sound.end() );
+  sound.press();
+  sound.render( out, 1 );
+  assert( out[0] == 0 );
+  const unsigned char wav[] = {
+    'R',  'I',  'F', 'F', 38,   0,    0, 0, 'W', 'A', 'V', 'E',
+    'f',  'm',  't', ' ', 16,   0,    0, 0, 1,   0,   1,   0,
+    0x40, 0x1f, 0,   0,   0x40, 0x1f, 0, 0, 1,   0,   8,   0,
+    'd',  'a',  't', 'a', 2,    0,    0, 0, 0,   255 };
+  auto path = std::filesystem::temp_directory_path() / "samplerboy_test.wav";
+  {
+    std::ofstream file( path, std::ios::binary );
+    file.write( reinterpret_cast<const char *>( wav ), sizeof wav );
+  }
+  std::vector<float> samples;
+  SDL_AudioSpec format{};
+  std::string error;
+  assert( load_wav( path, samples, format, error ) );
+  assert( format.freq == 8000 && samples.size() == 4 );
+  sound.set_samples( std::move( samples ) );
+  sound.press();
+  sound.render( out, 2 );
+  assert( out[0] < -0.9f && out[1] < -0.9f && out[2] > 0.9f );
+  std::filesystem::remove( path );
+  assert( !load_wav( path, samples, format, error ) );
+}

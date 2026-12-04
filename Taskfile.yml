@@ -20,6 +20,14 @@ tasks:
       - task: configure
       - cmake --build build --config {{.CONFIG}}
 
+  build-brick:
+    desc: Cross-compile for Knulli on the TrimUI Brick (Linux SDK required)
+    requires:
+      vars: [BRICK_TOOLCHAIN]
+    cmds:
+      - 'cmake -S . -B build/brick -G Ninja -DCMAKE_TOOLCHAIN_FILE="{{.BRICK_TOOLCHAIN}}" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF'
+      - cmake --build build/brick --target samplerboy
+
   test:
     desc: Build and run the headless tests
     cmds:

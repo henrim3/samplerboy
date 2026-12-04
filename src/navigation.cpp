@@ -9,15 +9,17 @@ void Navigation::handle( const SDL_Event & event ) {
   } else if ( event.type == SDL_EVENT_KEY_DOWN ||
               event.type == SDL_EVENT_KEY_UP ) {
     const bool down = event.type == SDL_EVENT_KEY_DOWN;
-    if ( event.key.key == SDLK_E ) {
+    if ( event.key.key == SDLK_P ) {
       _keyboard_r1 = down;
     } else if ( down && !event.key.repeat && _keyboard_r1 ) {
-      if ( event.key.key == SDLK_LEFT )
+      if ( event.key.key == SDLK_A )
         _page = Page::Soundmaker;
-      if ( event.key.key == SDLK_UP )
+      if ( event.key.key == SDLK_W )
         _page = Page::Sequencer;
-      if ( event.key.key == SDLK_RIGHT )
+      if ( event.key.key == SDLK_D )
         _page = Page::EffectsMixer;
+      if ( event.key.key == SDLK_S )
+        _page = Page::FileExplorer;
     }
   } else if ( event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ||
               event.type == SDL_EVENT_GAMEPAD_BUTTON_UP ) {
@@ -31,6 +33,8 @@ void Navigation::handle( const SDL_Event & event ) {
         _page = Page::Sequencer;
       if ( event.gbutton.button == SDL_GAMEPAD_BUTTON_DPAD_RIGHT )
         _page = Page::EffectsMixer;
+      if ( event.gbutton.button == SDL_GAMEPAD_BUTTON_DPAD_DOWN )
+        _page = Page::FileExplorer;
     }
   }
 }
@@ -43,6 +47,8 @@ const char * Navigation::title() const {
       return "Sequencer";
     case Page::EffectsMixer:
       return "Effects / Mixer";
+    case Page::FileExplorer:
+      return "File Explorer";
   }
   return "";
 }
