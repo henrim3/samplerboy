@@ -26,10 +26,10 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                            SamplerSoundmaker * sampler,
                            const ScreenState & state ) {
   const auto & [item, chop_count, menu_item, editing, popup, sampler_choice,
-                sound_menu, has_soundmaker, chop_edit, show_controls,
-                sequence_row, sequence_column, sequence_zoom, sequence_snap,
-                menu, sequence, save_name, save_error, save_char, mixer_item,
-                track_db, master_db, mixer_levels] = state;
+                sound_menu, has_soundmaker, chop_edit, sequencer_editing,
+                show_controls, sequence_row, sequence_column, sequence_zoom,
+                sequence_snap, menu, sequence, save_name, save_error, save_char,
+                mixer_item, track_db, master_db, mixer_levels] = state;
   auto decay = []( float old_value, float new_value ) {
     return std::max( new_value, old_value * 0.90f );
   };
@@ -346,15 +346,22 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
     } else {
       line( 70, std::string( navigation.title() ) + " menu" );
       if ( navigation.page() == Page::Sequencer ) {
-        line( 96, std::string( menu_item == 0 ? "> " : "  " ) +
-                    "Tempo: " + std::to_string( sequence.tempo ) + " BPM" );
-        line( 112, std::string( menu_item == 1 ? "> " : "  " ) +
-                     "Snap: " + snap_options[sequence_snap].label );
-        line( 128, std::string( menu_item == 2 ? "> " : "  " ) +
-                     "Length: " + std::to_string( sequence.bars ) +
-                     ( sequence.bars == 1 ? " bar" : " bars" ) );
+        line( 96,
+              std::string( menu_item == 0 ? ( sequencer_editing ? "* " : "> " )
+                                          : "  " ) +
+                "Tempo: " + std::to_string( sequence.tempo ) + " BPM" );
+        line( 112,
+              std::string( menu_item == 1 ? ( sequencer_editing ? "* " : "> " )
+                                          : "  " ) +
+                "Snap: " + snap_options[sequence_snap].label );
+        line( 128,
+              std::string( menu_item == 2 ? ( sequencer_editing ? "* " : "> " )
+                                          : "  " ) +
+                "Length: " + std::to_string( sequence.bars ) +
+                ( sequence.bars == 1 ? " bar" : " bars" ) );
         if ( show_controls )
-          line( 145, "Left/Right: Change" );
+          line( 145, sequencer_editing ? "A/B: Done  Left/Right: Change"
+                                       : "A: Edit  Up/Down: Select" );
       } else if ( navigation.page() == Page::Soundmaker && has_soundmaker ) {
         line( 96, std::string( menu_item == 0 ? "> " : "  " ) +
                     "Switch soundmaker" );

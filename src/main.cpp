@@ -60,6 +60,7 @@ int main( int, char ** ) {
   size_t sequence_row = 0, sequence_column = 0;
   size_t zoom_steps = 64;
   size_t snap_index = 0;
+  bool sequencer_editing = false;
   bool event_drag = false;
   size_t drag_row = 0, drag_start = 0;
   Menu menu = Menu::None;
@@ -163,6 +164,7 @@ int main( int, char ** ) {
         if ( chop_edit )
           chop_count = previous_chop_count;
         chop_edit = false;
+        sequencer_editing = false;
         menu_item = 0;
       }
       if ( event.type == SDL_EVENT_WINDOW_FOCUS_LOST ||
@@ -276,7 +278,10 @@ int main( int, char ** ) {
           chop_count = previous_chop_count;
           chop_edit = false;
           ramp.release();
+        } else if ( back && sequencer_editing ) {
+          sequencer_editing = false;
         } else if ( back ) {
+          sequencer_editing = false;
           if ( menu == Menu::Settings ) {
             menu = Menu::Global;
             menu_item = static_cast<int>( pages.size() );
@@ -305,22 +310,22 @@ int main( int, char ** ) {
           if ( confirm || left || right )
             settings.show_controls = !settings.show_controls;
         } else if ( navigation.page() == Page::Sequencer ) {
-          if ( up && menu_item > 0 )
-            --menu_item;
-          if ( down && menu_item < 2 )
-            ++menu_item;
-          if ( ( left || right ) && menu_item == 0 ) {
+          select_sequencer_menu_item( menu_item, sequencer_editing, up, down,
+                                      confirm );
+          if ( sequencer_editing && ( left || right ) && menu_item == 0 ) {
             lock();
             sound.adjust_tempo( right ? 1 : -1 );
             unlock();
-          } else if ( ( left || right ) && menu_item == 1 ) {
+          } else if ( sequencer_editing && ( left || right ) &&
+                      menu_item == 1 ) {
             if ( right && snap_index + 1 < snap_options.size() )
               ++snap_index;
             if ( left && snap_index > 0 )
               --snap_index;
             sequence_column = sequence_column / snap_options[snap_index].ticks *
                               snap_options[snap_index].ticks;
-          } else if ( ( left || right ) && menu_item == 2 ) {
+          } else if ( sequencer_editing && ( left || right ) &&
+                      menu_item == 2 ) {
             lock();
             sound.adjust_sequence_bars( right ? 1 : -1 );
             unlock();
@@ -628,6 +633,7 @@ int main( int, char ** ) {
       if ( chop_edit )
         chop_count = previous_chop_count;
       chop_edit = false;
+      sequencer_editing = false;
       menu_item = 0;
     }
     if ( navigation.page() == Page::Sequencer && menu == Menu::None &&
@@ -708,6 +714,7 @@ int main( int, char ** ) {
                               sound_menu,
                               has_soundmaker,
                               chop_edit,
+                              sequencer_editing,
                               settings.show_controls,
                               sequence_row,
                               sequence_column,

@@ -4,6 +4,19 @@
 #include <cassert>
 
 int main() {
+  int menu_item = 0;
+  bool menu_editing = false;
+  select_sequencer_menu_item( menu_item, menu_editing, false, true, false );
+  assert( menu_item == 1 && !menu_editing );
+  select_sequencer_menu_item( menu_item, menu_editing, false, false, true );
+  assert( menu_item == 1 && menu_editing );
+  select_sequencer_menu_item( menu_item, menu_editing, true, true, false );
+  assert( menu_item == 1 && menu_editing );
+  select_sequencer_menu_item( menu_item, menu_editing, false, false, true );
+  assert( menu_item == 1 && !menu_editing );
+  select_sequencer_menu_item( menu_item, menu_editing, true, false, false );
+  assert( menu_item == 0 && !menu_editing );
+
   AudioSoundmaker mode;
   mode.set_samples( { 1, 1, 2, 2, 3, 3, 4, 4 } );
   mode.set_sample_rate( 32 );

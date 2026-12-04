@@ -7,6 +7,16 @@ struct SnapOption {
   const char * label;
   size_t ticks;
 };
+
+inline void select_sequencer_menu_item( int & item, bool & editing, bool up,
+                                        bool down, bool confirm ) {
+  if ( !editing && up && item > 0 )
+    --item;
+  if ( !editing && down && item < 2 )
+    ++item;
+  if ( confirm )
+    editing = !editing;
+}
 inline constexpr std::array<SnapOption, 7> snap_options{ { { "Free", 1 },
                                                            { "1/32", 2 },
                                                            { "1/16", 4 },
