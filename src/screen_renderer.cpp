@@ -10,6 +10,27 @@ static void menu_box( SDL_Renderer * renderer, float y, float height ) {
   SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
 }
 
+static void settings_menu( SDL_Renderer * renderer,
+                           std::initializer_list<std::string> items,
+                           int selected, bool editing, bool show_controls ) {
+  const int first = std::max( 0, selected - 3 );
+  int index = 0;
+  for ( const auto & item : items ) {
+    if ( index >= first && index < first + 4 ) {
+      const std::string text =
+        std::string( index == selected ? ( editing ? "* " : "> " ) : "  " ) +
+        item;
+      SDL_RenderDebugText( renderer, 4, 96.0f + ( index - first ) * 16.0f,
+                           text.substr( 0, 39 ).c_str() );
+    }
+    ++index;
+  }
+  if ( show_controls )
+    SDL_RenderDebugText( renderer, 4, 164,
+                         editing ? "A/B: Done  Left/Right: Change"
+                                 : "A: Edit  Up/Down: Select" );
+}
+
 static void soundmaker_choices( SDL_Renderer * renderer, bool sampler_choice,
                                 const char * footer, bool show_controls ) {
   SDL_RenderDebugText( renderer, 24, 88,
@@ -330,12 +351,10 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
               "Save project" );
     } else if ( menu == Menu::Settings ) {
       line( 70, "Settings" );
-      line( 96, std::string( menu_editing ? "* Show controls: "
-                                          : "> Show controls: " ) +
-                  ( show_controls ? "On" : "Off" ) );
-      if ( show_controls )
-        line( 145, menu_editing ? "A/B: Done  Left/Right: Change"
-                                : "A: Edit  Up/Down: Select" );
+      settings_menu(
+        renderer,
+        { std::string( "Show controls: " ) + ( show_controls ? "On" : "Off" ) },
+        menu_item, menu_editing, show_controls );
     } else if ( menu == Menu::SaveProject ) {
       const std::string chars =
         "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 _-";
@@ -352,30 +371,21 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
       if ( navigation.page() == Page::FileExplorer ) {
         const char * names[] = { "Alphabetical", "Created", "Updated",
                                  "Random" };
-        line( 96, std::string( menu_item == 0 ? ( menu_editing ? "* " : "> " )
-                                              : "  " ) +
-                    "Sort: " + names[static_cast<int>( explorer.sort() )] );
-        line( 112, std::string( menu_item == 1 ? ( menu_editing ? "* " : "> " )
-                                               : "  " ) +
-                     "Direction: " +
-                     ( explorer.descending() ? "Descending" : "Ascending" ) );
-        if ( show_controls )
-          line( 145, menu_editing ? "A/B: Done  Left/Right: Change"
-                                  : "A: Edit  Up/Down: Select" );
+        settings_menu(
+          renderer,
+          { std::string( "Sort: " ) +
+              names[static_cast<int>( explorer.sort() )],
+            std::string( "Direction: " ) +
+              ( explorer.descending() ? "Descending" : "Ascending" ) },
+          menu_item, menu_editing, show_controls );
       } else if ( navigation.page() == Page::Sequencer ) {
-        line( 96, std::string( menu_item == 0 ? ( menu_editing ? "* " : "> " )
-                                              : "  " ) +
-                    "Tempo: " + std::to_string( sequence.tempo ) + " BPM" );
-        line( 112, std::string( menu_item == 1 ? ( menu_editing ? "* " : "> " )
-                                               : "  " ) +
-                     "Snap: " + snap_options[sequence_snap].label );
-        line( 128, std::string( menu_item == 2 ? ( menu_editing ? "* " : "> " )
-                                               : "  " ) +
-                     "Length: " + std::to_string( sequence.bars ) +
-                     ( sequence.bars == 1 ? " bar" : " bars" ) );
-        if ( show_controls )
-          line( 145, menu_editing ? "A/B: Done  Left/Right: Change"
-                                  : "A: Edit  Up/Down: Select" );
+        settings_menu(
+          renderer,
+          { "Tempo: " + std::to_string( sequence.tempo ) + " BPM",
+            std::string( "Snap: " ) + snap_options[sequence_snap].label,
+            "Length: " + std::to_string( sequence.bars ) +
+              ( sequence.bars == 1 ? " bar" : " bars" ) },
+          menu_item, menu_editing, show_controls );
       } else if ( navigation.page() == Page::Soundmaker && has_soundmaker ) {
         line( 96, std::string( menu_item == 0 ? "> " : "  " ) +
                     "Switch soundmaker" );

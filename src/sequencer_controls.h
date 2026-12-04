@@ -8,15 +8,6 @@ struct SnapOption {
   size_t ticks;
 };
 
-inline void select_menu_item( int & item, bool & editing, int last, bool up,
-                              bool down, bool confirm ) {
-  if ( !editing && up && item > 0 )
-    --item;
-  if ( !editing && down && item < last )
-    ++item;
-  if ( confirm )
-    editing = !editing;
-}
 inline constexpr std::array<SnapOption, 7> snap_options{ { { "Free", 1 },
                                                            { "1/32", 2 },
                                                            { "1/16", 4 },

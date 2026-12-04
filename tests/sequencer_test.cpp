@@ -1,4 +1,5 @@
 #include "adjustment_ramp.h"
+#include "controls.h"
 #include "sampler_soundmaker.h"
 #include "sequencer_controls.h"
 #include <cassert>

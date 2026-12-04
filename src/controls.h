@@ -10,6 +10,16 @@ struct Settings {
   bool show_controls = false;
 };
 
+inline void select_menu_item( int & item, bool & editing, int last, bool up,
+                              bool down, bool confirm ) {
+  if ( !editing && up && item > 0 )
+    --item;
+  if ( !editing && down && item < last )
+    ++item;
+  if ( confirm )
+    editing = !editing;
+}
+
 inline SDL_GamepadButton keyboard_system_button( SDL_Keycode key ) {
   if ( key == SDLK_COMMA )
     return SDL_GAMEPAD_BUTTON_BACK;
