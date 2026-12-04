@@ -1,6 +1,6 @@
 # Samplerboy
 
-A small SDL3 application, intended as a starting point for a TrimUI Brick sampler. It includes separate WAV Audio and Sampler soundmakers, a sequencer, and a placeholder Effects / Mixer page.
+A small SDL3 application, intended as a starting point for a TrimUI Brick sampler. It includes separate WAV Audio and Sampler soundmakers, a sequencer, and a mixer.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the planned application structure, screens, audio engine, simulation, and open design decisions.
 
@@ -34,7 +34,9 @@ Open the sequencer with R1 + Up. It loops one to four 4/4 bars on a 64th-note gr
 
 The sequencer menu also offers Snap: Free (64th-note resolution), 1/32, 1/16, 1/8, 1/4, 1/2, or one bar. Snap controls cursor movement and the start and length of new events; existing events are unchanged when the setting changes. Choose Free to reach events between coarser grid lines. The blue sequencer playhead marks the current step while playing; it is shown when the step is in the visible zoomed range.
 
-Hold Select and choose Save project in the global menu. New projects start with a random four-character name; loaded projects retain their name. Use Left/Right to choose a character, Up/Down to jump through the character list, A to append, B to erase, X to save, and Y to return. The name is limited to 32 letters, digits, spaces, hyphens, or underscores. Saving writes `projects/<name>.samplerboy` under the working directory and replaces a project with the same name. The save screen reports success or an error. Open a `.samplerboy` file in the file explorer to load it. New projects embed the decoded audio along with the current soundmaker type, sample range, pitch, playback mode, sampler chops, tempo, and events, so the original WAV is no longer needed. Embedded audio is limited to 1 GiB. Older projects still reference their original WAV; load and save them again to embed it. A missing or invalid WAV or project leaves the current soundmaker unchanged. Transport and interface settings are not saved.
+Open the Mixer with R1 + Right. Left/Right selects the current soundmaker track or master bus; Up/Down adjusts its gain from -60 to +12 dB. The stereo meters show peak levels after each gain stage. Samplerboy currently has one active soundmaker track, and the mixer has no effects.
+
+Hold Select and choose Save project in the global menu. New projects start with a random four-character name; loaded projects retain their name. Use Left/Right to choose a character, Up/Down to jump through the character list, A to append, B to erase, X to save, and Y to return. The name is limited to 32 letters, digits, spaces, hyphens, or underscores. Saving writes `projects/<name>.samplerboy` under the working directory and replaces a project with the same name. The save screen reports success or an error. Open a `.samplerboy` file in the file explorer to load it. New projects embed the decoded audio along with the current soundmaker type, sample range, pitch, playback mode, sampler chops, tempo, events, and mixer gains, so the original WAV is no longer needed. Embedded audio is limited to 1 GiB. Older projects still reference their original WAV; load and save them again to embed it. A missing or invalid WAV or project leaves the current soundmaker unchanged. Transport and interface settings are not saved.
 
 Run the headless simulator input tests with:
 

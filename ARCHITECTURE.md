@@ -1,6 +1,6 @@
 # Samplerboy architecture plan
 
-This document describes the proposed direction. The current program has Audio and Sampler WAV soundmakers, a file explorer, a basic looping sequencer, project save/load, and a placeholder Effects / Mixer page. Effects remain planned.
+This document describes the proposed direction. The current program has Audio and Sampler WAV soundmakers, a file explorer, a basic looping sequencer, project save/load, and a mixer with track and master gain. Effects remain planned.
 
 ## Goals
 

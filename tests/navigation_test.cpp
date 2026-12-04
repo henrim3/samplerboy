@@ -35,7 +35,7 @@ int main() {
   ok &= expect( Page::Sequencer, "Sequencer" );
   key( SDLK_D, true );
   pump();
-  ok &= expect( Page::EffectsMixer, "Effects / Mixer" );
+  ok &= expect( Page::EffectsMixer, "Mixer" );
   key( SDLK_S, true );
   pump();
   ok &= expect( Page::FileExplorer, "File Explorer" );
@@ -43,7 +43,7 @@ int main() {
   pump();
   key( SDLK_A, true, true );
   pump();
-  ok &= expect( Page::EffectsMixer, "Effects / Mixer" );
+  ok &= expect( Page::EffectsMixer, "Mixer" );
   key( SDLK_A, true );
   pump();
   ok &= expect( Page::Soundmaker, "Soundmaker" );

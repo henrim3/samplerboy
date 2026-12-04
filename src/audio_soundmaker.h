@@ -106,5 +106,5 @@ protected:
   size_t _sequence_step = 0;
   size_t _event_ticks = 0;
   unsigned long long _phase = 0;
-  int _sample_rate = 48000, _tempo = 120, _sequence_bars = 4;
+  int _sample_rate = 48000, _tempo = 8, _sequence_bars = 4;
 };

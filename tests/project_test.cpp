@@ -43,12 +43,15 @@ int main() {
   assert( original.place_event( 1, 12 ) );
   original.resize_event( 1, 12, 8 );
   Project project{ wav, true, original.state() };
+  project.track_db = -6;
+  project.master_db = 3;
   project.sample_rate = original.sample_rate();
   project.audio = original.samples();
   auto path = dir / "song.samplerboy";
   assert( save_project( path, project, error ) );
   Project read;
   assert( read_project( path, read, error ) );
+  assert( read.track_db == -6 && read.master_db == 3 );
   auto legacy_valid = dir / "old.samplerboy";
   {
     std::ofstream file( legacy_valid );
@@ -70,6 +73,15 @@ int main() {
   Project old_v2;
   assert( read_project( version2, old_v2, error ) &&
           old_v2.sound.sequence_bars == 4 );
+  assert( old_v2.track_db == 0 && old_v2.master_db == 0 );
+  auto version3 = dir / "v3.samplerboy";
+  {
+    std::ofstream file( version3, std::ios::binary );
+    file << "SAMPLERBOY 3\n\"\"\n0 0 0 0 120 0 2\n0\n0\nAUDIO 48000 0\n";
+  }
+  Project old_v3;
+  assert( read_project( version3, old_v3, error ) &&
+          old_v3.sound.sequence_bars == 2 && old_v3.master_db == 0 );
   auto truncated = dir / "truncated.samplerboy";
   fs::copy_file( path, truncated );
   fs::resize_file( truncated, fs::file_size( truncated ) - 1 );

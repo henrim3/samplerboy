@@ -28,7 +28,15 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
   const auto & [item, chop_count, menu_item, editing, popup, sampler_choice,
                 sound_menu, has_soundmaker, chop_edit, show_controls,
                 sequence_row, sequence_column, sequence_zoom, sequence_snap,
-                menu, sequence, save_name, save_error, save_char] = state;
+                menu, sequence, save_name, save_error, save_char, mixer_item,
+                track_db, master_db, mixer_levels] = state;
+  auto decay = []( float old_value, float new_value ) {
+    return std::max( new_value, old_value * 0.90f );
+  };
+  _meter.track_left = decay( _meter.track_left, mixer_levels.track_left );
+  _meter.track_right = decay( _meter.track_right, mixer_levels.track_right );
+  _meter.master_left = decay( _meter.master_left, mixer_levels.master_left );
+  _meter.master_right = decay( _meter.master_right, mixer_levels.master_right );
   WaveformView display_view = view;
   if ( sound.frames() && navigation.page() == Page::Soundmaker ) {
     if ( item < 2 )
@@ -255,6 +263,51 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
       line( 190, "Hold A + D-pad: Move/Length" );
       line( 204, "A: Place/Delete  L1/L2: Zoom" );
     }
+  } else if ( navigation.page() == Page::EffectsMixer ) {
+    line( 4, "Mixer" );
+    SDL_RenderDebugText( renderer, 36, 24,
+                         mixer_item == 0 ? "> TRACK" : "  TRACK" );
+    SDL_RenderDebugText( renderer, 180, 24,
+                         mixer_item == 1 ? "> MASTER" : "  MASTER" );
+    SDL_RenderDebugText( renderer, 36, 38,
+                         has_soundmaker ? ( sampler ? "Sampler" : "Audio" )
+                                        : "No track" );
+    auto draw_meter = [&]( float x, float value ) {
+      float db = value > 0 ? 20.0f * std::log10( value ) : -60.0f;
+      float level = std::clamp( ( db + 60.0f ) / 60.0f, 0.0f, 1.0f );
+      SDL_FRect background{ x, 55, 16, 120 };
+      SDL_SetRenderDrawColor( renderer, 45, 50, 58, 255 );
+      SDL_RenderFillRect( renderer, &background );
+      for ( int segment = 0; segment < 20; ++segment ) {
+        if ( level * 20 <= segment )
+          break;
+        SDL_SetRenderDrawColor( renderer,
+                                segment >= 18   ? 235
+                                : segment >= 15 ? 230
+                                                : 70,
+                                segment >= 18   ? 80
+                                : segment >= 15 ? 200
+                                                : 195,
+                                65, 255 );
+        SDL_FRect block{ x + 2, 169.0f - segment * 6, 12, 4 };
+        SDL_RenderFillRect( renderer, &block );
+      }
+    };
+    draw_meter( 52, _meter.track_left );
+    draw_meter( 72, _meter.track_right );
+    draw_meter( 196, _meter.master_left );
+    draw_meter( 216, _meter.master_right );
+    SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+    SDL_RenderDebugText( renderer, 56, 180, "L  R" );
+    SDL_RenderDebugText( renderer, 200, 180, "L  R" );
+    SDL_RenderDebugText(
+      renderer, 36, 194,
+      ( "Gain: " + std::to_string( track_db ) + " dB" ).c_str() );
+    SDL_RenderDebugText(
+      renderer, 180, 194,
+      ( "Gain: " + std::to_string( master_db ) + " dB" ).c_str() );
+    if ( show_controls )
+      line( 220, "Left/Right: Track  Up/Down: Gain" );
   } else
     line( 110, navigation.title() );
   if ( menu != Menu::None ) {

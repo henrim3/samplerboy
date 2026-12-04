@@ -27,8 +27,11 @@ int main( int, char ** ) {
   }
   AudioSoundmaker audio_sound;
   SamplerSoundmaker sampler_sound;
-  SDL_AudioStream * audio_stream = open_audio_output( audio_sound );
-  SDL_AudioStream * sampler_stream = open_audio_output( sampler_sound );
+  Mixer mixer;
+  AudioOutput audio_output{ audio_sound, mixer },
+    sampler_output{ sampler_sound, mixer };
+  SDL_AudioStream * audio_stream = open_audio_output( audio_output );
+  SDL_AudioStream * sampler_stream = open_audio_output( sampler_output );
   SDL_AudioStream * stream = audio_stream;
   std::string message =
     stream ? "" : std::string( "Audio unavailable: " ) + SDL_GetError();
@@ -53,6 +56,7 @@ int main( int, char ** ) {
   bool sampler = false, sampler_choice = false, r2_key = false, r2_pad = false;
   int chop_count = 2, previous_chop_count = 2;
   int item = 0;
+  int mixer_item = 0;
   size_t sequence_row = 0, sequence_column = 0;
   size_t zoom_steps = 64;
   size_t snap_index = 0;
@@ -247,6 +251,8 @@ int main( int, char ** ) {
             else {
               Project project;
               project.sampler = sampler && has_soundmaker;
+              project.track_db = mixer.track_db();
+              project.master_db = mixer.master_db();
               lock();
               project.sound = sound.state();
               unlock();
@@ -392,6 +398,18 @@ int main( int, char ** ) {
         if ( zoom_in )
           zoom_steps = sequence_zoom( zoom_steps, true );
         unlock();
+      } else if ( navigation.page() == Page::EffectsMixer ) {
+        if ( left )
+          mixer_item = 0;
+        if ( right )
+          mixer_item = 1;
+        if ( up || down ) {
+          int delta = up ? 1 : -1;
+          if ( mixer_item == 0 && has_soundmaker )
+            mixer.set_track_db( mixer.track_db() + delta );
+          if ( mixer_item == 1 )
+            mixer.set_master_db( mixer.master_db() + delta );
+        }
       } else if ( navigation.page() == Page::FileExplorer ) {
         event_drag = false;
         if ( popup ) {
@@ -409,8 +427,8 @@ int main( int, char ** ) {
             if ( load_sound( path, target, target_stream, message ) ) {
               if ( stream && stream != target_stream ) {
                 lock();
-                if ( sound.transport_playing() )
-                  sound.toggle_transport();
+                sound.stop();
+                SDL_ClearAudioStream( stream );
                 unlock();
               }
               has_soundmaker = true;
@@ -463,10 +481,14 @@ int main( int, char ** ) {
                   if ( stream != target_stream ) {
                     lock();
                     sound.stop();
+                    if ( stream )
+                      SDL_ClearAudioStream( stream );
                     unlock();
                   }
                   sampler = project.sampler;
                   stream = target_stream;
+                  mixer.set_track_db( project.track_db );
+                  mixer.set_master_db( project.master_db );
                   has_soundmaker = target.frames() > 0;
                   project_name = path.stem().string();
                   chop_count =
@@ -521,8 +543,9 @@ int main( int, char ** ) {
             if ( success ) {
               if ( sampler_choice != sampler ) {
                 lock();
-                if ( sound.transport_playing() )
-                  sound.toggle_transport();
+                sound.stop();
+                if ( stream )
+                  SDL_ClearAudioStream( stream );
                 unlock();
               }
               sampler = sampler_choice;
@@ -675,16 +698,30 @@ int main( int, char ** ) {
             static_cast<std::uint16_t>( sound.event_length( row, col ) );
       unlock();
     }
-    ScreenState screen_state{ item,         chop_count,
-                              menu_item,    editing,
-                              popup,        sampler_choice,
-                              sound_menu,   has_soundmaker,
-                              chop_edit,    settings.show_controls,
-                              sequence_row, sequence_column,
-                              zoom_steps,   snap_index,
-                              menu,         sequence,
-                              save_name,    save_error,
-                              save_char };
+    MixerLevels mixer_levels = mixer.take_levels();
+    ScreenState screen_state{ item,
+                              chop_count,
+                              menu_item,
+                              editing,
+                              popup,
+                              sampler_choice,
+                              sound_menu,
+                              has_soundmaker,
+                              chop_edit,
+                              settings.show_controls,
+                              sequence_row,
+                              sequence_column,
+                              zoom_steps,
+                              snap_index,
+                              menu,
+                              sequence,
+                              save_name,
+                              save_error,
+                              save_char,
+                              mixer_item,
+                              mixer.track_db(),
+                              mixer.master_db(),
+                              mixer_levels };
     screens.draw( renderer, navigation, explorer, sound, view, message,
                   sampler ? &sampler_sound : nullptr, screen_state );
     SDL_Delay( 16 );

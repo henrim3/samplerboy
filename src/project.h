@@ -10,6 +10,7 @@ struct Project {
   bool embedded = true;
   int sample_rate = 48000;
   std::vector<float> audio;
+  int track_db = 0, master_db = 0;
 };
 
 bool save_project( const std::filesystem::path & path, const Project & project,

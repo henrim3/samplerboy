@@ -2,6 +2,7 @@
 #include "audio_soundmaker.h"
 #include "controls.h"
 #include "file_explorer.h"
+#include "mixer.h"
 #include "navigation.h"
 #include "sampler_soundmaker.h"
 #include "waveform_view.h"
@@ -27,6 +28,8 @@ struct ScreenState {
   SequenceView sequence;
   std::string save_name, save_error;
   size_t save_char;
+  int mixer_item, track_db, master_db;
+  MixerLevels mixer_levels;
 };
 
 class ScreenRenderer {
@@ -42,4 +45,5 @@ public:
 private:
   std::vector<float> _peaks;
   size_t _peak_begin = 0, _peak_length = 0;
+  MixerLevels _meter;
 };

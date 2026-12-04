@@ -6,21 +6,22 @@
 
 static void SDLCALL audio_callback( void * data, SDL_AudioStream * stream,
                                     int additional, int ) {
-  auto & sound = *static_cast<AudioSoundmaker *>( data );
+  auto & output = *static_cast<AudioOutput *>( data );
   float buffer[1024];
   while ( additional > 0 ) {
     int frames = std::min( ( additional + 7 ) / 8, 512 );
-    sound.render( buffer, frames );
+    output.sound.render( buffer, frames );
+    output.mixer.process( buffer, frames );
     if ( !SDL_PutAudioStreamData( stream, buffer, frames * 8 ) )
       break;
     additional -= frames * 8;
   }
 }
 
-SDL_AudioStream * open_audio_output( AudioSoundmaker & sound ) {
-  SDL_AudioSpec output{ SDL_AUDIO_F32, 2, 48000 };
-  return SDL_OpenAudioDeviceStream( SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &output,
-                                    audio_callback, &sound );
+SDL_AudioStream * open_audio_output( AudioOutput & output ) {
+  SDL_AudioSpec format{ SDL_AUDIO_F32, 2, 48000 };
+  return SDL_OpenAudioDeviceStream( SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &format,
+                                    audio_callback, &output );
 }
 
 bool load_sound( const std::filesystem::path & path, AudioSoundmaker & sound,

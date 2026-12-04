@@ -46,7 +46,7 @@ const char * page_title( Page page ) {
     case Page::Sequencer:
       return "Sequencer";
     case Page::EffectsMixer:
-      return "Effects / Mixer";
+      return "Mixer";
     case Page::FileExplorer:
       return "File Explorer";
   }

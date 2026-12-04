@@ -57,7 +57,9 @@ bool save_project( const std::filesystem::path & path, const Project & project,
                    std::string & error ) {
   constexpr size_t max_samples = 1024ULL * 1024 * 1024 / sizeof( float );
   if ( project.audio.size() > max_samples || project.audio.size() % 2 ||
-       project.sample_rate < 1 || project.sample_rate > 384000 ) {
+       project.sample_rate < 1 || project.sample_rate > 384000 ||
+       project.track_db < -60 || project.track_db > 12 ||
+       project.master_db < -60 || project.master_db > 12 ) {
     error = "Invalid audio or audio exceeds 1 GiB";
     return false;
   }
@@ -84,10 +86,11 @@ bool save_project( const std::filesystem::path & path, const Project & project,
     return false;
   }
   const auto & s = project.sound;
-  out << "SAMPLERBOY 3\n"
+  out << "SAMPLERBOY 4\n"
       << std::quoted( std::string{} ) << '\n'
       << project.sampler << ' ' << s.start << ' ' << s.end << ' ' << s.pitch
-      << ' ' << s.tempo << ' ' << s.gated << ' ' << s.sequence_bars << '\n'
+      << ' ' << s.tempo << ' ' << s.gated << ' ' << s.sequence_bars << ' '
+      << project.track_db << ' ' << project.master_db << '\n'
       << s.chops.size() << '\n';
   for ( const auto & chop : s.chops )
     out << chop.first << ' ' << chop.second << '\n';
@@ -162,13 +165,18 @@ bool read_project( const std::filesystem::path & path, Project & project,
     return false;
   };
   if ( !( in >> magic >> version ) || magic != "SAMPLERBOY" ||
-       ( version != 1 && version != 2 && version != 3 ) ||
+       ( version != 1 && version != 2 && version != 3 && version != 4 ) ||
        !( in >> std::quoted( sample ) ) || sample.size() > 32768 ||
        !( in >> sampler >> candidate.sound.start >> candidate.sound.end >>
           candidate.sound.pitch >> candidate.sound.tempo >> gated ) ||
        ( sampler != 0 && sampler != 1 ) || ( gated != 0 && gated != 1 ) )
     return fail();
   if ( version >= 3 && !( in >> candidate.sound.sequence_bars ) )
+    return fail();
+  if ( version >= 4 && !( in >> candidate.track_db >> candidate.master_db ) )
+    return fail();
+  if ( candidate.track_db < -60 || candidate.track_db > 12 ||
+       candidate.master_db < -60 || candidate.master_db > 12 )
     return fail();
   if ( candidate.sound.sequence_bars < 1 || candidate.sound.sequence_bars > 4 ||
        !( in >> count ) || count > 64 )
