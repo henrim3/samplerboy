@@ -20,8 +20,13 @@ int main( int, char ** ) {
   }
   SDL_Window * window = nullptr;
   SDL_Renderer * renderer = nullptr;
-  if ( !SDL_CreateWindowAndRenderer( "Samplerboy", 640, 480, 0, &window,
-                                     &renderer ) ) {
+#ifdef __linux__
+  constexpr Uint32 window_flags = SDL_WINDOW_FULLSCREEN_DESKTOP;
+#else
+  constexpr Uint32 window_flags = 0;
+#endif
+  if ( !SDL_CreateWindowAndRenderer( "Samplerboy", 640, 480, window_flags,
+                                     &window, &renderer ) ) {
     SDL_Log( "Window creation failed: %s", SDL_GetError() );
     SDL_Quit();
     return 1;
@@ -55,6 +60,7 @@ int main( int, char ** ) {
     new_project_name( std::filesystem::current_path() / "projects" );
   std::string save_name, save_error;
   size_t save_char = 0;
+  bool quit_after_save = false;
   const std::string name_chars =
     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 _-";
   ScreenRenderer screens;
@@ -346,13 +352,17 @@ int main( int, char ** ) {
           if ( left || right || up || down || confirm || back )
             save_error.clear();
           if ( cancel_save ) {
-            menu = Menu::Global;
-            menu_item = static_cast<int>( pages.size() ) + 1;
+            menu = quit_after_save ? Menu::QuitProject : Menu::Global;
+            menu_item =
+              quit_after_save ? 0 : static_cast<int>( pages.size() ) + 1;
+            quit_after_save = false;
           } else if ( back && !save_name.empty() )
             save_name.pop_back();
           else if ( back ) {
-            menu = Menu::Global;
-            menu_item = static_cast<int>( pages.size() ) + 1;
+            menu = quit_after_save ? Menu::QuitProject : Menu::Global;
+            menu_item =
+              quit_after_save ? 0 : static_cast<int>( pages.size() ) + 1;
+            quit_after_save = false;
           } else if ( left )
             save_char =
               ( save_char + name_chars.size() - 1 ) % name_chars.size();
@@ -395,6 +405,10 @@ int main( int, char ** ) {
                 message = "Saved " + path.filename().string();
                 explorer.refresh();
                 save_error = "Project saved";
+                if ( quit_after_save ) {
+                  quit_after_save = false;
+                  running = false;
+                }
               }
             }
           }
@@ -416,21 +430,49 @@ int main( int, char ** ) {
         } else if ( menu == Menu::Global ) {
           if ( up && menu_item > 0 )
             --menu_item;
-          if ( down && menu_item < static_cast<int>( pages.size() ) + 1 )
+          if ( down && menu_item < static_cast<int>( pages.size() ) + 2 )
             ++menu_item;
           if ( confirm ) {
             if ( menu_item == static_cast<int>( pages.size() ) + 1 ) {
               menu = Menu::SaveProject;
+              quit_after_save = false;
               save_name = project_name;
               save_error.clear();
               save_char = 0;
             } else if ( menu_item == static_cast<int>( pages.size() ) ) {
               menu = Menu::Settings;
               menu_item = 0;
+            } else if ( menu_item == static_cast<int>( pages.size() ) + 2 ) {
+              menu = Menu::QuitProject;
+              menu_item = 0;
             } else {
               navigation.show( pages[menu_item] );
               popup = editing = sound_menu = false;
               menu = Menu::None;
+            }
+          }
+        } else if ( menu == Menu::QuitProject ) {
+          if ( back ) {
+            menu = Menu::Global;
+            menu_item = static_cast<int>( pages.size() ) + 2;
+          } else {
+            if ( up && menu_item > 0 )
+              --menu_item;
+            if ( down && menu_item < 2 )
+              ++menu_item;
+            if ( confirm ) {
+              if ( menu_item == 0 ) {
+                menu = Menu::SaveProject;
+                quit_after_save = true;
+                save_name = project_name;
+                save_error.clear();
+                save_char = 0;
+              } else if ( menu_item == 1 )
+                running = false;
+              else {
+                menu = Menu::Global;
+                menu_item = static_cast<int>( pages.size() ) + 2;
+              }
             }
           }
         } else if ( menu == Menu::Settings ) {

@@ -73,6 +73,12 @@ apt install -y cmake ninja-build libsdl2-dev libsdl2-gfx-dev
 Then build the ARM64 executable:
 
 ```sh
+task build-brick-arm64
+```
+
+or
+
+```sh
 cmake -S . -B build/brick-arm64-sdl2 -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
 cmake --build build/brick-arm64-sdl2 --target samplerboy
 readelf -d build/brick-arm64-sdl2/samplerboy | grep NEEDED

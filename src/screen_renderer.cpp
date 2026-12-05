@@ -181,7 +181,11 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
   SDL_SetRenderDrawColor( renderer, 25, 30, 40, 255 );
   SDL_RenderClear( renderer );
   SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
-  SDL_SetRenderScale( renderer, 2, 2 );
+  int output_width = 0, output_height = 0;
+  SDL_GetRendererOutputSize( renderer, &output_width, &output_height );
+  if ( output_width > 0 && output_height > 0 )
+    SDL_SetRenderScale( renderer, output_width / 320.0f,
+                        output_height / 240.0f );
   auto line = [&]( float y, const std::string & text ) {
     SDL_RenderDebugText( renderer, 4, y, text.substr( 0, 39 ).c_str() );
   };
@@ -622,6 +626,11 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                            ? "> "
                            : "  " ) +
               "Save project" );
+      line( 88.0f + ( pages.size() + 2 ) * 16.0f,
+            std::string( menu_item == static_cast<int>( pages.size() ) + 2
+                           ? "> "
+                           : "  " ) +
+              "Quit" );
     } else if ( menu == Menu::Settings ) {
       line( 70, "Settings" );
       settings_menu(
@@ -639,6 +648,15 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
         line( 126, "X: Save   Y: Cancel" );
       }
       line( 150, save_error );
+    } else if ( menu == Menu::QuitProject ) {
+      line( 70, "Quit Samplerboy?" );
+      const char * choices[] = { "Save and quit", "Quit without saving",
+                                 "Cancel" };
+      for ( int i = 0; i < 3; ++i )
+        line( 96.0f + i * 16.0f,
+              std::string( menu_item == i ? "> " : "  " ) + choices[i] );
+      if ( show_controls )
+        line( 150, "A: Select   B: Back" );
     } else {
       line( 70, std::string( navigation.title() ) + " menu" );
       if ( navigation.page() == Page::FileExplorer ) {
@@ -685,7 +703,8 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
       } else
         line( 96, "No options" );
     }
-    if ( show_controls && menu != Menu::SaveProject )
+    if ( show_controls && menu != Menu::SaveProject &&
+         menu != Menu::QuitProject )
       line( 184, navigation.page() == Page::Soundmaker &&
                      ( menu_item == 1 ||
                        ( sampler &&
