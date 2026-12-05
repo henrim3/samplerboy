@@ -56,7 +56,7 @@ bool valid_project_name( const std::string & name ) {
 
 static void write_single( std::ostream & out, const Project & project ) {
   const auto & s = project.sound;
-  out << "SAMPLERBOY 10\n"
+  out << "SAMPLERBOY 11\n"
       << std::quoted( std::string{} ) << '\n'
       << project.sampler << ' ' << s.start << ' ' << s.end << ' ' << s.pitch
       << ' ' << s.tempo << ' ' << s.gated << ' ' << s.sequence_bars << ' '
@@ -77,6 +77,23 @@ static void write_single( std::ostream & out, const Project & project ) {
     for ( size_t col = 0; col < s.events[row].size(); ++col )
       if ( s.events[row][col] )
         out << row << ' ' << col << ' ' << s.events[row][col] << '\n';
+  const size_t active = s.sequences.empty() ? 0 : s.active_sequence;
+  out << ( s.sequences.empty() ? 1 : s.sequences.size() ) << ' ' << active
+      << '\n';
+  for ( size_t sequence = 0; sequence < s.sequences.size(); ++sequence ) {
+    if ( sequence == active )
+      continue;
+    size_t sequence_count = 0;
+    for ( const auto & row : s.sequences[sequence] )
+      for ( auto length : row )
+        sequence_count += length != 0;
+    out << sequence_count << '\n';
+    for ( size_t row = 0; row < s.sequences[sequence].size(); ++row )
+      for ( size_t col = 0; col < s.sequences[sequence][row].size(); ++col )
+        if ( s.sequences[sequence][row][col] )
+          out << row << ' ' << col << ' ' << s.sequences[sequence][row][col]
+              << '\n';
+  }
   out << "AUDIO " << project.sample_rate << ' ' << project.audio.size() << '\n';
   static_assert( sizeof( float ) == 4, "Project audio requires 32-bit floats" );
   for ( float value : project.audio ) {
@@ -241,7 +258,7 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
     return true;
   }
   if ( ( version != 1 && version != 2 && version != 3 && version != 4 &&
-         version != 8 && version != 9 && version != 10 ) ||
+         version != 8 && version != 9 && version != 10 && version != 11 ) ||
        !( in >> std::quoted( sample ) ) || sample.size() > 32768 ||
        !( in >> sampler >> candidate.sound.start >> candidate.sound.end >>
           candidate.sound.pitch >> candidate.sound.tempo >> gated ) ||
@@ -308,6 +325,32 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
       return fail();
     candidate.sound.events[row].resize( col + 1 );
     candidate.sound.events[row][col] = static_cast<std::uint16_t>( len );
+  }
+  if ( version >= 11 ) {
+    size_t sequences, active;
+    if ( !( in >> sequences >> active ) || !sequences || sequences > 64 ||
+         active >= sequences )
+      return fail();
+    candidate.sound.sequences.resize( sequences );
+    candidate.sound.sequences[active] = candidate.sound.events;
+    candidate.sound.active_sequence = active;
+    for ( size_t sequence = 0; sequence < sequences; ++sequence ) {
+      if ( sequence == active )
+        continue;
+      if ( !( in >> count ) || count > 64 * AudioSoundmaker::sequence_length )
+        return fail();
+      for ( size_t i = 0; i < count; ++i ) {
+        size_t row, col, len;
+        auto & events = candidate.sound.sequences[sequence];
+        if ( !( in >> row >> col >> len ) || row >= 65 ||
+             col >= AudioSoundmaker::sequence_length || !len ||
+             len > AudioSoundmaker::sequence_length ||
+             ( col < events[row].size() && events[row][col] ) )
+          return fail();
+        events[row].resize( col + 1 );
+        events[row][col] = static_cast<std::uint16_t>( len );
+      }
+    }
   }
   candidate.embedded = version >= 2;
   if ( version == 1 ) {

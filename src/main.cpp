@@ -322,6 +322,20 @@ int main( int, char ** ) {
         navigation.handle( event );
       if ( navigation.modifier() )
         continue;
+      if ( navigation.page() == Page::Sequencer && has_soundmaker &&
+           ( r2_key || r2_pad ) && ( left || right ) && menu == Menu::None &&
+           !select_control.held() ) {
+        lock();
+        const bool changed = sound.change_sequence( right ? 1 : -1 );
+        unlock();
+        if ( changed ) {
+          event_drag = false;
+          sequence_row = sequence_column = 0;
+          ramp.release();
+          held_input = 0;
+          continue;
+        }
+      }
       if ( menu != Menu::None ) {
         explorer_ramp.release();
         explorer_input = 0;
@@ -435,7 +449,20 @@ int main( int, char ** ) {
               explorer.set_sort( explorer.sort(), !explorer.descending() );
           }
         } else if ( navigation.page() == Page::Sequencer ) {
-          select_menu_item( menu_item, menu_editing, 2, up, down, confirm );
+          if ( menu_item == 3 ) {
+            if ( !menu_editing && up && menu_item > 0 )
+              --menu_item;
+            if ( !menu_editing && down && menu_item < 3 )
+              ++menu_item;
+            if ( confirm && !menu_editing && has_soundmaker ) {
+              lock();
+              sound.create_sequence();
+              unlock();
+              sequence_row = sequence_column = 0;
+              event_drag = false;
+            }
+          } else
+            select_menu_item( menu_item, menu_editing, 3, up, down, confirm );
           if ( menu_editing && ( left || right || up || down ) &&
                ( menu_item == 0 || menu_item == 2 ) ) {
             const int direction = ( right || up ) ? 1 : -1;
@@ -1163,6 +1190,8 @@ int main( int, char ** ) {
       sequence.play_step = sound.play_step();
       sequence.tempo = sound.tempo();
       sequence.bars = sound.sequence_bars();
+      sequence.index = sound.sequence_index();
+      sequence.count = sound.sequence_count();
       sequence.rows = has_soundmaker ? sound.sequence_rows() : 0;
       if ( sequence.rows )
         sequence_row = std::min( sequence_row, sequence.rows - 1 );

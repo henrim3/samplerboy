@@ -456,9 +456,13 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                           show_controls );
     }
   } else if ( navigation.page() == Page::Sequencer ) {
-    line( 4, ( soundmaker_name.empty() ? "No soundmaker" : soundmaker_name ) +
-               "  " + ( sequence.playing ? "PLAY" : "STOP" ) + "  " +
-               std::to_string( sequence.tempo ) + " BPM" );
+    line( 4,
+          ( soundmaker_name.empty() ? "No soundmaker" : soundmaker_name ) +
+            "  " + ( sequence.playing ? "PLAY" : "STOP" ) + "  " +
+            std::to_string( sequence.tempo ) + " BPM" +
+            ( sequence.count ? "  Seq " + std::to_string( sequence.index + 1 ) +
+                                 "/" + std::to_string( sequence.count )
+                             : "" ) );
     size_t first_col = sequence_column / sequence_zoom * sequence_zoom;
     line( 20, "    Bar " + std::to_string( sequence_column / 64 + 1 ) +
                 "  Beat " +
@@ -542,6 +546,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
     SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
     if ( show_controls ) {
       line( 190, "Hold A + D-pad: Move/Length" );
+      line( 218, "R2 + Left/Right: Sequence" );
       line( 204, "A: Place/Delete  L1/L2: Zoom" );
     }
   } else if ( navigation.page() == Page::EffectsMixer ) {
@@ -652,7 +657,8 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
           { "Tempo: " + std::to_string( sequence.tempo ) + " BPM",
             std::string( "Snap: " ) + snap_options[sequence_snap].label,
             "Length: " + std::to_string( sequence.bars ) +
-              ( sequence.bars == 1 ? " bar" : " bars" ) },
+              ( sequence.bars == 1 ? " bar" : " bars" ),
+            "New sequence" },
           menu_item, menu_editing, show_controls, true );
       } else if ( navigation.page() == Page::Soundmaker && has_soundmaker ) {
         line( 96, std::string( menu_item == 0 ? "> " : "  " ) +

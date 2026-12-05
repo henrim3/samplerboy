@@ -14,6 +14,7 @@ struct SequenceView {
   bool playing;
   bool sample_playing;
   int tempo, bars;
+  size_t index, count;
   size_t rows, sample_position, play_step;
   std::array<std::vector<std::uint16_t>, 65> steps;
 };

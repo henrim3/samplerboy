@@ -79,7 +79,8 @@ void SamplerSoundmaker::chop( size_t count ) {
   if ( _chop_index != 0 || count == 0 || _end <= _start )
     return;
   count = std::min( count, _end - _start );
-  _steps = {};
+  _sequences = { SequenceEvents{} };
+  _active_sequence = 0;
   _chops.clear();
   for ( size_t i = 0; i < count; ++i )
     _chops.emplace_back( _start + ( _end - _start ) / count * i +
