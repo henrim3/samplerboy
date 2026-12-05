@@ -107,6 +107,7 @@ int main() {
   restored.render( output, 1 );
   assert( output[0] < -0.4f && output[0] > -0.6f );
   Project invalid = read;
+  invalid.sound.events[1].resize( 14 );
   invalid.sound.events[1][13] = 1;
   assert( !load_project_sound( invalid, restored, nullptr, error ) );
   assert( restored.pitch() == 7 && restored.chop_index() == 1 );

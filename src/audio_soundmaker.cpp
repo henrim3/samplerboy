@@ -18,7 +18,7 @@ SoundState AudioSoundmaker::state() const {
 bool AudioSoundmaker::apply_state( const SoundState & state ) {
   if ( state.start > state.end || state.end > frames() || state.pitch < -24 ||
        state.pitch > 24 || state.tempo < 40 || state.tempo > 240 ||
-       state.sequence_bars < 1 || state.sequence_bars > 4 )
+       state.sequence_bars < 1 || state.sequence_bars > 128 )
     return false;
   if ( state.cherry_regions.size() > 4096 )
     return false;
@@ -30,7 +30,9 @@ bool AudioSoundmaker::apply_state( const SoundState & state ) {
     return false;
   for ( size_t row = 0; row < state.events.size(); ++row ) {
     size_t end = 0;
-    for ( size_t col = 0; col < sequence_length; ++col ) {
+    if ( state.events[row].size() > sequence_length )
+      return false;
+    for ( size_t col = 0; col < state.events[row].size(); ++col ) {
       size_t length = state.events[row][col];
       if ( length &&
            ( row >= rows || col < end || length > sequence_length - col ) )
@@ -169,7 +171,7 @@ void AudioSoundmaker::sync_transport( const AudioSoundmaker & other ) {
 bool AudioSoundmaker::remove_event( size_t row, size_t step ) {
   if ( row >= sequence_rows() || step >= sequence_length )
     return false;
-  for ( size_t i = 0; i <= step; ++i )
+  for ( size_t i = 0; i <= step && i < _steps[row].size(); ++i )
     if ( _steps[row][i] && step < i + _steps[row][i] ) {
       _steps[row][i] = 0;
       return true;
@@ -181,30 +183,37 @@ bool AudioSoundmaker::place_event( size_t row, size_t step ) {
     return false;
   if ( remove_event( row, step ) )
     return false;
+  _steps[row].resize( std::max( _steps[row].size(), step + 1 ) );
   _steps[row][step] = 1;
   return true;
 }
 bool AudioSoundmaker::move_event( size_t row, size_t step,
                                   size_t destination ) {
   if ( row >= sequence_rows() || destination >= sequence_rows() ||
-       step >= sequence_length || !_steps[row][step] )
+       step >= sequence_length || !event_length( row, step ) )
     return false;
   if ( row == destination )
     return true;
-  const size_t end = step + _steps[row][step];
+  const size_t length = event_length( row, step );
+  const size_t end = step + length;
   for ( size_t i = 0; i < end; ++i )
-    if ( _steps[destination][i] && i + _steps[destination][i] > step )
+    if ( event_length( destination, i ) &&
+         i + event_length( destination, i ) > step )
       return false;
-  _steps[destination][step] = _steps[row][step];
+  _steps[destination].resize(
+    std::max( _steps[destination].size(), step + 1 ) );
+  _steps[destination][step] = static_cast<std::uint16_t>( length );
   _steps[row][step] = 0;
   return true;
 }
 void AudioSoundmaker::resize_event( size_t row, size_t step, size_t length ) {
-  if ( row >= sequence_rows() || step >= sequence_length || !_steps[row][step] )
+  if ( row >= sequence_rows() || step >= sequence_length ||
+       !event_length( row, step ) )
     return;
+  _steps[row].resize( std::max( _steps[row].size(), step + 1 ) );
   size_t end =
     std::min( sequence_length, step + std::min( length, sequence_length ) );
-  for ( size_t i = step + 1; i < end; ++i )
+  for ( size_t i = step + 1; i < end && i < _steps[row].size(); ++i )
     if ( _steps[row][i] ) {
       end = i;
       break;
@@ -216,8 +225,8 @@ void AudioSoundmaker::adjust_tempo( int delta ) {
   _tempo = std::clamp( _tempo + delta, 40, 240 );
 }
 void AudioSoundmaker::adjust_sequence_bars( int delta ) {
-  _sequence_bars = static_cast<int>(
-    std::clamp( static_cast<long long>( _sequence_bars ) + delta, 1LL, 4LL ) );
+  _sequence_bars = static_cast<int>( std::clamp(
+    static_cast<long long>( _sequence_bars ) + delta, 1LL, 128LL ) );
   if ( _sequence_step >= static_cast<size_t>( _sequence_bars ) * 64 ) {
     _sequence_step = 0;
     _phase = 0;
@@ -237,12 +246,12 @@ void AudioSoundmaker::render( float * output, size_t count, int output_rate ) {
       if ( _event_ticks && --_event_ticks == 0 )
         _playing = false;
       for ( size_t row = 0; row < sequence_rows(); ++row ) {
-        if ( _steps[row][_sequence_step] ) {
+        if ( event_length( row, _sequence_step ) ) {
           const auto range = sequence_range( row );
           _position = range.first;
           _play_end = range.second;
           _playing = _position < _play_end;
-          _event_ticks = _gated ? _steps[row][_sequence_step] : 0;
+          _event_ticks = _gated ? event_length( row, _sequence_step ) : 0;
         }
       }
     }

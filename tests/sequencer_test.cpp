@@ -87,7 +87,7 @@ int main() {
           rendered[130] == 0 );
   assert( loop.play_step() == 2 && loop.event_length( 0, 63 ) == 4 );
   loop.adjust_sequence_bars( 99 );
-  assert( loop.sequence_bars() == 4 );
+  assert( loop.sequence_bars() == 100 );
   assert( loop.place_event( 0, 200 ) );
   float more[140];
   loop.render( more, 70 );
@@ -98,7 +98,7 @@ int main() {
   assert( move_sequence_column( 0, 1, 4 ) == 4 );
   assert( move_sequence_column( 5, -1, 4 ) == 4 );
   assert( move_sequence_column( 5, 1, 4 ) == 8 );
-  assert( move_sequence_column( 252, 5, 4 ) == 252 );
+  assert( move_sequence_column( 8188, 5, 4 ) == 8188 );
   assert( move_sequence_column( 0, -2, 4 ) == 0 );
   AudioSoundmaker snapped;
   assert( place_snapped_event( snapped, 0, 4, 4 ) );

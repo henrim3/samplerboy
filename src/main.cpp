@@ -431,9 +431,17 @@ int main( int, char ** ) {
           }
         } else if ( navigation.page() == Page::Sequencer ) {
           select_menu_item( menu_item, menu_editing, 2, up, down, confirm );
-          if ( menu_editing && ( left || right ) && menu_item == 0 ) {
+          if ( menu_editing && ( left || right || up || down ) &&
+               ( menu_item == 0 || menu_item == 2 ) ) {
+            const int direction = ( right || up ) ? 1 : -1;
+            const bool coarse = up || down;
+            ramp.press( direction, coarse, SDL_GetTicks() );
+            held_input = input;
             lock();
-            tracks.adjust_tempo( right ? 1 : -1 );
+            if ( menu_item == 0 )
+              tracks.adjust_tempo( ramp.initial() );
+            else
+              tracks.adjust_sequence_bars( ramp.initial() );
             unlock();
           } else if ( menu_editing && ( left || right ) && menu_item == 1 ) {
             if ( right && snap_index + 1 < snap_options.size() )
@@ -442,10 +450,6 @@ int main( int, char ** ) {
               --snap_index;
             sequence_column = sequence_column / snap_options[snap_index].ticks *
                               snap_options[snap_index].ticks;
-          } else if ( menu_editing && ( left || right ) && menu_item == 2 ) {
-            lock();
-            tracks.adjust_sequence_bars( right ? 1 : -1 );
-            unlock();
           }
         } else if ( navigation.page() == Page::Soundmaker && has_soundmaker ) {
           if ( chop_edit ) {
@@ -1073,6 +1077,18 @@ int main( int, char ** ) {
       row_ramp.release();
       row_input = 0;
     }
+    if ( navigation.page() == Page::Sequencer && menu == Menu::Page &&
+         menu_editing && ( menu_item == 0 || menu_item == 2 ) ) {
+      int delta = ramp.poll( SDL_GetTicks() );
+      if ( delta ) {
+        lock();
+        if ( menu_item == 0 )
+          tracks.adjust_tempo( delta );
+        else
+          tracks.adjust_sequence_bars( delta );
+        unlock();
+      }
+    }
     if ( chop_edit && menu == Menu::Page ) {
       int delta = ramp.poll( SDL_GetTicks() );
       if ( delta )
@@ -1142,9 +1158,7 @@ int main( int, char ** ) {
       if ( sequence.rows )
         sequence_row = std::min( sequence_row, sequence.rows - 1 );
       for ( size_t row = 0; row < sequence.rows; ++row )
-        for ( size_t col = 0; col < AudioSoundmaker::sequence_length; ++col )
-          sequence.steps[row][col] =
-            static_cast<std::uint16_t>( sound.event_length( row, col ) );
+        sequence.steps[row] = sound.sequence_events( row );
       unlock();
     }
     MixerLevels mixer_levels = mixer.take_levels();

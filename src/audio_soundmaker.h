@@ -11,14 +11,14 @@ struct SoundState {
   size_t start = 0, end = 0;
   int pitch = 0, tempo = 88, sequence_bars = 4;
   bool gated = false, chop_link = false;
-  std::array<std::array<std::uint16_t, 256>, 65> events{};
+  std::array<std::vector<std::uint16_t>, 65> events{};
   std::vector<std::pair<size_t, size_t>> chops;
   std::vector<SampleRegion> cherry_regions;
 };
 
 class AudioSoundmaker {
 public:
-  static constexpr size_t sequence_length = 256;
+  static constexpr size_t sequence_length = 128 * 64;
   static constexpr size_t ticks_per_beat = 16;
   virtual ~AudioSoundmaker() = default;
   virtual void set_samples( std::vector<float> samples );
@@ -58,7 +58,11 @@ public:
   bool move_event( size_t row, size_t step, size_t destination );
   bool remove_event( size_t row, size_t step );
   size_t event_length( size_t row, size_t step ) const {
-    return _steps[row][step];
+    return row < _steps.size() && step < _steps[row].size() ? _steps[row][step]
+                                                            : 0;
+  }
+  const std::vector<std::uint16_t> & sequence_events( size_t row ) const {
+    return _steps[row];
   }
   bool transport_playing() const {
     return _transport;
@@ -120,7 +124,7 @@ protected:
   int _pitch = 0;
   bool _gated = false, _playing = false;
   size_t _play_end = 0;
-  std::array<std::array<std::uint16_t, sequence_length>, 65> _steps{};
+  std::array<std::vector<std::uint16_t>, 65> _steps{};
   std::vector<SampleRegion> _cherry_regions;
   bool _transport = false, _trigger_step = false;
   size_t _sequence_step = 0;

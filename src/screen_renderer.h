@@ -15,8 +15,7 @@ struct SequenceView {
   bool sample_playing;
   int tempo, bars;
   size_t rows, sample_position, play_step;
-  std::array<std::array<std::uint16_t, AudioSoundmaker::sequence_length>, 65>
-    steps;
+  std::array<std::vector<std::uint16_t>, 65> steps;
 };
 
 struct ScreenState {

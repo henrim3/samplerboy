@@ -85,7 +85,8 @@ static void menu_box( SDL_Renderer * renderer, float y, float height ) {
 
 static void settings_menu( SDL_Renderer * renderer,
                            std::initializer_list<std::string> items,
-                           int selected, bool editing, bool show_controls ) {
+                           int selected, bool editing, bool show_controls,
+                           bool coarse_edit = false ) {
   const int first = std::max( 0, selected - 3 );
   int index = 0;
   for ( const auto & item : items ) {
@@ -100,8 +101,10 @@ static void settings_menu( SDL_Renderer * renderer,
   }
   if ( show_controls )
     SDL_RenderDebugText( renderer, 4, 164,
-                         editing ? "A/B: Done  Left/Right: Change"
-                                 : "A: Edit  Up/Down: Select" );
+                         editing
+                           ? ( coarse_edit ? "A/B: Done  L/R: Fine  U/D: +/-10"
+                                           : "A/B: Done  Left/Right: Change" )
+                           : "A: Edit  Up/Down: Select" );
 }
 
 static void soundmaker_choices( SDL_Renderer * renderer, bool sampler_choice,
@@ -473,7 +476,10 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
       label +=
         sampler && sampler->chop_count() ? std::to_string( row + 1 ) : "A";
       line( 35.0f + static_cast<float>( row - first ) * 14, label );
-      for ( size_t col = 0; col < AudioSoundmaker::sequence_length; ++col ) {
+      for ( size_t col = first_col;
+            col <
+            std::min( first_col + sequence_zoom, sequence.steps[row].size() );
+            ++col ) {
         size_t length = sequence.steps[row][col];
         if ( !length || col >= first_col + sequence_zoom ||
              col + length <= first_col )
@@ -619,7 +625,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
             std::string( "Snap: " ) + snap_options[sequence_snap].label,
             "Length: " + std::to_string( sequence.bars ) +
               ( sequence.bars == 1 ? " bar" : " bars" ) },
-          menu_item, menu_editing, show_controls );
+          menu_item, menu_editing, show_controls, true );
       } else if ( navigation.page() == Page::Soundmaker && has_soundmaker ) {
         line( 96, std::string( menu_item == 0 ? "> " : "  " ) +
                     "Switch soundmaker" );

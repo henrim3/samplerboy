@@ -282,8 +282,8 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
   if ( candidate.track_db < -60 || candidate.track_db > 12 ||
        candidate.master_db < -60 || candidate.master_db > 12 )
     return fail();
-  if ( candidate.sound.sequence_bars < 1 || candidate.sound.sequence_bars > 4 ||
-       !( in >> count ) || count > 64 )
+  if ( candidate.sound.sequence_bars < 1 ||
+       candidate.sound.sequence_bars > 128 || !( in >> count ) || count > 64 )
     return fail();
   candidate.sampler = sampler != 0;
   candidate.sound.gated = gated != 0;
@@ -303,8 +303,10 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
     if ( !( in >> row >> col >> len ) || row >= 65 ||
          col >= AudioSoundmaker::sequence_length || !len ||
          len > AudioSoundmaker::sequence_length ||
-         candidate.sound.events[row][col] )
+         ( col < candidate.sound.events[row].size() &&
+           candidate.sound.events[row][col] ) )
       return fail();
+    candidate.sound.events[row].resize( col + 1 );
     candidate.sound.events[row][col] = static_cast<std::uint16_t>( len );
   }
   candidate.embedded = version >= 2;
