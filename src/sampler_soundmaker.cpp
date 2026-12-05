@@ -4,6 +4,7 @@
 
 SoundState SamplerSoundmaker::state() const {
   SoundState result = AudioSoundmaker::state();
+  result.chop_link = _chop_link;
   result.chops = _chops;
   if ( _chop_index ) {
     result.chops[_chop_index - 1] = { _start, _end };
@@ -19,10 +20,40 @@ bool SamplerSoundmaker::apply_state( const SoundState & state ) {
   if ( !AudioSoundmaker::apply_state( state ) )
     return false;
   _chops = state.chops;
+  _chop_link = state.chop_link;
   _chop_index = 0;
   _main_start = state.start;
   _main_end = state.end;
   return true;
+}
+
+void SamplerSoundmaker::adjust_start( int delta ) {
+  const size_t old = _start;
+  AudioSoundmaker::adjust_start( delta );
+  if ( _chop_link && _chop_index > 1 && _start != old ) {
+    auto & previous = _chops[_chop_index - 2];
+    if ( previous.first > _end ) {
+      _start = old;
+      return;
+    }
+    _start = std::max( _start, previous.first );
+    previous.second = _start;
+  }
+}
+
+void SamplerSoundmaker::adjust_end( int delta ) {
+  const size_t old = _end;
+  AudioSoundmaker::adjust_end( delta );
+  if ( _chop_link && _chop_index && _chop_index < _chops.size() &&
+       _end != old ) {
+    auto & next = _chops[_chop_index];
+    if ( next.second < _start ) {
+      _end = old;
+      return;
+    }
+    _end = std::min( _end, next.second );
+    next.first = _end;
+  }
 }
 
 std::pair<size_t, size_t>
@@ -36,6 +67,7 @@ void SamplerSoundmaker::set_samples( std::vector<float> samples ) {
   AudioSoundmaker::set_samples( std::move( samples ) );
   _chops.clear();
   _chop_index = 0;
+  _chop_link = false;
 }
 void SamplerSoundmaker::chop( size_t count ) {
   if ( _chop_index != 0 || count == 0 || _end <= _start )

@@ -31,6 +31,18 @@ int main() {
   sound.select_chop( -1 );
   sound.select_chop( -1 );
   assert( sound.start() == 0 && sound.end() == 5 );
+  sound.toggle_chop_link();
+  sound.select_chop( 1 );
+  sound.adjust_end( 1 );
+  assert( sound.end() == 3 && sound.sequence_range( 1 ).first == 3 );
+  sound.select_chop( 1 );
+  sound.adjust_start( -2 );
+  assert( sound.start() == 1 && sound.sequence_range( 0 ).second == 1 );
+  sound.adjust_end( 100 );
+  assert( sound.end() == 5 && sound.sequence_range( 2 ).first == 5 );
+  sound.toggle_chop_link();
+  sound.adjust_start( 1 );
+  assert( sound.start() == 2 && sound.sequence_range( 0 ).second == 1 );
   float audio_out[2];
   audio.press();
   audio.render( audio_out, 1 );

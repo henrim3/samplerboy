@@ -389,16 +389,17 @@ int main( int, char ** ) {
               adjust_chop_count( ramp.initial() );
             }
           } else {
-            const int last_item =
-              sampler && sampler_sound.chop_index() == 0 ? 2 : 1;
+            const bool main_sampler =
+              sampler && sampler_sound.chop_index() == 0;
+            const int link_item = main_sampler ? 3 : 2;
+            const int last_item = sampler ? link_item : 1;
             if ( !menu_editing && up && menu_item > 0 )
               --menu_item;
             if ( !menu_editing && down && menu_item < last_item )
               ++menu_item;
-            if ( menu_item == 1 && !menu_editing && confirm )
-              menu_editing = true;
-            else if ( menu_item == 1 && menu_editing && confirm )
-              menu_editing = false;
+            if ( confirm &&
+                 ( menu_item == 1 || ( sampler && menu_item == link_item ) ) )
+              menu_editing = !menu_editing;
             if ( menu_item == 1 && menu_editing && ( left || right ) ) {
               lock();
               current.track = ( current.track + tracks.tracks.size() +
@@ -410,9 +411,16 @@ int main( int, char ** ) {
               menu = Menu::None;
               sound_menu = true;
               sampler_choice = sampler;
-            } else if ( confirm && !menu_editing && menu_item == 2 ) {
+            } else if ( confirm && !menu_editing && main_sampler &&
+                        menu_item == 2 ) {
               previous_chop_count = chop_count;
               chop_edit = true;
+            }
+            if ( menu_editing && sampler && menu_item == link_item &&
+                 ( left || right ) ) {
+              lock();
+              sampler_sound.toggle_chop_link();
+              unlock();
             }
           }
         }

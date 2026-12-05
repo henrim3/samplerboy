@@ -8,7 +8,7 @@
 struct SoundState {
   size_t start = 0, end = 0;
   int pitch = 0, tempo = 88, sequence_bars = 4;
-  bool gated = false;
+  bool gated = false, chop_link = false;
   std::array<std::array<std::uint16_t, 256>, 65> events{};
   std::vector<std::pair<size_t, size_t>> chops;
 };
@@ -21,8 +21,8 @@ public:
   virtual void set_samples( std::vector<float> samples );
   virtual SoundState state() const;
   virtual bool apply_state( const SoundState & state );
-  void adjust_start( int delta );
-  void adjust_end( int delta );
+  virtual void adjust_start( int delta );
+  virtual void adjust_end( int delta );
   void adjust_pitch( int semitones );
   int pitch() const {
     return _pitch;

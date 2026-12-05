@@ -56,11 +56,12 @@ bool valid_project_name( const std::string & name ) {
 
 static void write_single( std::ostream & out, const Project & project ) {
   const auto & s = project.sound;
-  out << "SAMPLERBOY 4\n"
+  out << "SAMPLERBOY 8\n"
       << std::quoted( std::string{} ) << '\n'
       << project.sampler << ' ' << s.start << ' ' << s.end << ' ' << s.pitch
       << ' ' << s.tempo << ' ' << s.gated << ' ' << s.sequence_bars << ' '
-      << project.track_db << ' ' << project.master_db << '\n'
+      << project.track_db << ' ' << project.master_db << ' ' << s.chop_link
+      << '\n'
       << s.chops.size() << '\n';
   for ( const auto & chop : s.chops )
     out << chop.first << ' ' << chop.second << '\n';
@@ -186,7 +187,7 @@ bool save_project( const std::filesystem::path & path, const Project & project,
 static bool read_stream( std::istream & in, std::uintmax_t bytes,
                          Project & project, std::string & error ) {
   std::string magic, sample;
-  int version, sampler, gated;
+  int version, sampler, gated, chop_link = 0;
   size_t count;
   Project candidate;
   auto fail = [&] {
@@ -236,7 +237,8 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
     error.clear();
     return true;
   }
-  if ( ( version != 1 && version != 2 && version != 3 && version != 4 ) ||
+  if ( ( version != 1 && version != 2 && version != 3 && version != 4 &&
+         version != 8 ) ||
        !( in >> std::quoted( sample ) ) || sample.size() > 32768 ||
        !( in >> sampler >> candidate.sound.start >> candidate.sound.end >>
           candidate.sound.pitch >> candidate.sound.tempo >> gated ) ||
@@ -246,6 +248,10 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
     return fail();
   if ( version >= 4 && !( in >> candidate.track_db >> candidate.master_db ) )
     return fail();
+  if ( version >= 8 &&
+       ( !( in >> chop_link ) || ( chop_link != 0 && chop_link != 1 ) ) )
+    return fail();
+  candidate.sound.chop_link = chop_link != 0;
   if ( candidate.track_db < -60 || candidate.track_db > 12 ||
        candidate.master_db < -60 || candidate.master_db > 12 )
     return fail();

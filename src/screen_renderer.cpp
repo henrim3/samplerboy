@@ -128,7 +128,12 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
     if ( show_controls )
       line( 220, "Up/Down  A: Open  B: Back" );
   } else if ( navigation.page() == Page::Soundmaker ) {
-    line( 4, has_soundmaker ? soundmaker_name : "No soundmaker" );
+    line( 4, has_soundmaker
+               ? ( sampler && sampler->chop_index()
+                     ? "Chop " + std::to_string( sampler->chop_index() ) +
+                         ": " + soundmaker_name
+                     : soundmaker_name )
+               : "No soundmaker" );
     if ( sound.frames() ) {
       for ( size_t x = 0; x < _peaks.size(); ++x ) {
         float peak = std::min( _peaks[x], 1.0f );
@@ -406,11 +411,22 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                                                  : "  " ) +
                        "Chop: " + std::to_string( chop_count ) +
                        ( chop_edit && show_controls ? "  A: Apply" : "" ) );
+        if ( sampler ) {
+          const int link_item = sampler->chop_index() == 0 ? 3 : 2;
+          line( sampler->chop_index() == 0 ? 144 : 128,
+                std::string( menu_item == link_item
+                               ? ( menu_editing ? "* " : "> " )
+                               : "  " ) +
+                  "Link chops: " + ( sampler->chop_link() ? "On" : "Off" ) );
+        }
       } else
         line( 96, "No options" );
     }
     if ( show_controls && menu != Menu::SaveProject )
-      line( 184, navigation.page() == Page::Soundmaker && menu_item == 1
+      line( 184, navigation.page() == Page::Soundmaker &&
+                     ( menu_item == 1 ||
+                       ( sampler &&
+                         menu_item == ( sampler->chop_index() == 0 ? 3 : 2 ) ) )
                    ? ( menu_editing ? "A: Done  Left/Right: Change"
                                     : "A: Edit  Up/Down: Select" )
                    : "B: Back" );

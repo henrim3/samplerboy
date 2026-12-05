@@ -7,6 +7,14 @@ public:
   void set_samples( std::vector<float> samples ) override;
   SoundState state() const override;
   bool apply_state( const SoundState & state ) override;
+  void adjust_start( int delta ) override;
+  void adjust_end( int delta ) override;
+  bool chop_link() const {
+    return _chop_link;
+  }
+  void toggle_chop_link() {
+    _chop_link = !_chop_link;
+  }
   void chop( size_t count );
   void select_chop( int direction );
   size_t sequence_rows() const override {
@@ -26,4 +34,5 @@ public:
 private:
   std::vector<std::pair<size_t, size_t>> _chops;
   size_t _chop_index = 0, _main_start = 0, _main_end = 0;
+  bool _chop_link = false;
 };
