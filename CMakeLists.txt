@@ -1,19 +1,39 @@
 cmake_minimum_required(VERSION 3.20)
+if(POLICY CMP0091)
+    cmake_policy(SET CMP0091 NEW)
+endif()
 project(samplerboy LANGUAGES C CXX)
 
+if(MSVC AND VCPKG_TARGET_TRIPLET STREQUAL "x64-windows-static")
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
+
+if(POLICY CMP0135)
+    cmake_policy(SET CMP0135 NEW)
+endif()
+
 include(FetchContent)
-FetchContent_Declare(SDL3
-    URL https://github.com/libsdl-org/SDL/releases/download/release-3.2.10/SDL3-3.2.10.tar.gz
-    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
-)
-set(SDL_SHARED OFF CACHE BOOL "Build SDL as a shared library")
-set(SDL_STATIC ON CACHE BOOL "Build SDL as a static library")
-FetchContent_MakeAvailable(SDL3)
+find_package(SDL2 CONFIG QUIET)
+if(NOT TARGET SDL2::SDL2 AND NOT TARGET SDL2::SDL2-static)
+    FetchContent_Declare(SDL2
+        URL https://github.com/libsdl-org/SDL/releases/download/release-2.30.12/SDL2-2.30.12.tar.gz
+    )
+    set(SDL_SHARED OFF CACHE BOOL "Build SDL2 as a shared library")
+    set(SDL_STATIC ON CACHE BOOL "Build SDL2 as a static library")
+    FetchContent_MakeAvailable(SDL2)
+endif()
+if(TARGET SDL2::SDL2)
+    set(SAMPLERBOY_SDL_TARGET SDL2::SDL2)
+else()
+    set(SAMPLERBOY_SDL_TARGET SDL2::SDL2-static)
+endif()
+find_library(SDL2_GFX_LIBRARY NAMES SDL2_gfx SDL2_gfx-1.0 SDL2_gfx-static REQUIRED)
+find_path(SDL2_GFX_INCLUDE_DIR SDL2_gfxPrimitives.h PATH_SUFFIXES SDL2 REQUIRED)
 
 add_library(navigation src/navigation.cpp src/file_explorer.cpp src/audio_soundmaker.cpp src/sampler_soundmaker.cpp src/load_wav.cpp src/project.cpp src/mixer.cpp src/tracks.cpp)
 target_compile_features(navigation PUBLIC cxx_std_17)
-target_include_directories(navigation PUBLIC src)
-target_link_libraries(navigation PUBLIC SDL3::SDL3)
+target_include_directories(navigation PUBLIC src ${SDL2_GFX_INCLUDE_DIR})
+target_link_libraries(navigation PUBLIC ${SAMPLERBOY_SDL_TARGET} ${SDL2_GFX_LIBRARY})
 
 add_executable(samplerboy src/main.cpp src/audio_output.cpp src/screen_renderer.cpp)
 target_compile_features(samplerboy PRIVATE cxx_std_17)

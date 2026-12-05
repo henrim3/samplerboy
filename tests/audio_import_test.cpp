@@ -1,26 +1,14 @@
 #include "audio_output.h"
 #include "load_wav.h"
-#include <SDL3/SDL.h>
+#include "run_process.h"
+#include "sdl2_compat.h"
 #include <cassert>
 #include <filesystem>
 #include <string>
 #include <vector>
 
 static bool run_ffmpeg( const std::vector<std::string> & arguments ) {
-  std::vector<const char *> argv;
-  for ( const auto & argument : arguments )
-    argv.push_back( argument.c_str() );
-  argv.push_back( nullptr );
-  SDL_Process * process = SDL_CreateProcess( argv.data(), true );
-  if ( !process )
-    return false;
-  size_t output_size = 0;
-  int exit_code = -1;
-  void * output = SDL_ReadProcess( process, &output_size, &exit_code );
-  bool process_finished = output != nullptr;
-  SDL_free( output );
-  SDL_DestroyProcess( process );
-  return process_finished && exit_code == 0;
+  return run_process( arguments );
 }
 
 int main() {
@@ -29,7 +17,9 @@ int main() {
 
   const auto directory =
     std::filesystem::temp_directory_path() /
-    ( "samplerboy-audio-import-" + std::to_string( SDL_GetTicksNS() ) );
+    ( "samplerboy-audio-import-" +
+      std::to_string(
+        ( static_cast<Uint64>( SDL_GetTicks64() ) * 1000000ULL )) );
   assert( std::filesystem::create_directory( directory ) );
   for ( const auto & [extension, codec] :
         std::vector<std::pair<std::string, std::string>>{
@@ -51,7 +41,7 @@ int main() {
     assert( format.freq == 48000 && format.channels == 2 &&
             samples.size() >= 4800 );
     AudioSoundmaker preview;
-    assert( load_sound( path, preview, nullptr, error ) );
+    assert( load_sound( path, preview, 0, error ) );
     preview.press();
     float output[256]{};
     preview.render( output, 128 );
@@ -63,4 +53,5 @@ int main() {
   }
   std::error_code error;
   std::filesystem::remove_all( directory, error );
+  return 0;
 }

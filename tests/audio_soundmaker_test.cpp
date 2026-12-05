@@ -142,4 +142,5 @@ int main() {
   assert( out[0] == 1 && sound.play_position() == 2 );
   std::filesystem::remove( path );
   assert( !load_wav( path, samples, format, error ) );
+  return 0;
 }

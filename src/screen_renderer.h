@@ -5,8 +5,8 @@
 #include "mixer.h"
 #include "navigation.h"
 #include "sampler_soundmaker.h"
+#include "sdl2_compat.h"
 #include "waveform_view.h"
-#include <SDL3/SDL.h>
 #include <string>
 #include <vector>
 

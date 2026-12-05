@@ -32,7 +32,7 @@ int main() {
   }
   std::string error;
   SamplerSoundmaker original;
-  assert( load_sound( wav, original, nullptr, error ) );
+  assert( load_sound( wav, original, 0, error ) );
   original.chop( 2 );
   original.toggle_chop_link();
   original.select_chop( 1 );
@@ -64,7 +64,7 @@ int main() {
           !old_valid.embedded );
   old_valid.sample = dir / old_valid.sample;
   AudioSoundmaker legacy_sound;
-  assert( load_project_sound( old_valid, legacy_sound, nullptr, error ) );
+  assert( load_project_sound( old_valid, legacy_sound, 0, error ) );
   assert( legacy_sound.frames() == 4 );
   assert( legacy_sound.sequence_bars() == 4 );
   auto version2 = dir / "v2.samplerboy";
@@ -90,7 +90,7 @@ int main() {
   Project rejected;
   assert( !read_project( truncated, rejected, error ) );
   SamplerSoundmaker restored;
-  assert( load_project_sound( read, restored, nullptr, error ) );
+  assert( load_project_sound( read, restored, 0, error ) );
   assert( restored.start() == 0 && restored.end() == 4 );
   assert( restored.pitch() == 7 && restored.tempo() == 105 &&
           restored.gated() );
@@ -109,7 +109,7 @@ int main() {
   Project invalid = read;
   invalid.sound.events[1].resize( 14 );
   invalid.sound.events[1][13] = 1;
-  assert( !load_project_sound( invalid, restored, nullptr, error ) );
+  assert( !load_project_sound( invalid, restored, 0, error ) );
   assert( restored.pitch() == 7 && restored.chop_index() == 1 );
   project.sound.tempo = 150;
   assert( save_project( path, project, error ) );
@@ -122,17 +122,17 @@ int main() {
   Project empty_read;
   assert( read_project( empty_path, empty_read, error ) );
   AudioSoundmaker empty_sound;
-  assert( load_project_sound( empty_read, empty_sound, nullptr, error ) );
+  assert( load_project_sound( empty_read, empty_sound, 0, error ) );
   assert( empty_sound.frames() == 0 );
   fs::remove( wav );
   SamplerSoundmaker after_delete;
-  assert( load_project_sound( read, after_delete, nullptr, error ) );
+  assert( load_project_sound( read, after_delete, 0, error ) );
   after_delete.select_chop( 1 );
   after_delete.press();
   after_delete.render( output, 1 );
   assert( output[0] < -0.4f && output[0] > -0.6f );
   AudioSoundmaker switched;
-  assert( copy_sound( after_delete, switched, nullptr, error ) );
+  assert( copy_sound( after_delete, switched, 0, error ) );
   assert( switched.frames() == 4 && switched.sample_rate() == 8000 );
   Project again{ {}, false, switched.state() };
   again.sample_rate = switched.sample_rate();
@@ -150,7 +150,7 @@ int main() {
   Project old;
   assert( read_project( legacy, old, error ) && !old.embedded );
   old.sample = dir / old.sample;
-  assert( !load_project_sound( old, restored, nullptr, error ) );
+  assert( !load_project_sound( old, restored, 0, error ) );
   assert( restored.pitch() == 7 && restored.chop_index() == 1 );
   auto temp = path;
   temp += ".tmp";
@@ -172,4 +172,5 @@ int main() {
   assert( valid_project_name( "My Song-1" ) && !valid_project_name( "../x" ) &&
           !valid_project_name( "CON" ) );
   fs::remove_all( dir );
+  return 0;
 }

@@ -1,6 +1,6 @@
 #pragma once
 
-#include <SDL3/SDL.h>
+#include "sdl2_compat.h"
 #include <array>
 
 enum class Page { Soundmaker, Sequencer, EffectsMixer, FileExplorer };

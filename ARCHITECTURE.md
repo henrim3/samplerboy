@@ -4,7 +4,7 @@ This document describes the proposed direction. The current program has Audio an
 
 ## Goals
 
-- Build a self-contained sampler and music-making application for the TrimUI Brick running Knulli, using C++, SDL3, and CMake.
+- Build a self-contained sampler and music-making application for the TrimUI Brick running Knulli, using C++, SDL2, and CMake.
 - Provide a minimal interface made of screens that are easy to add and change by hand. Use concise comments where they clarify intent or a non-obvious constraint.
 - Support projects, multiple kinds of sound-producing objects, reorderable effect chains, and a sequencer organized by sound producer, inspired by FL Studio's arrangement view.
 - Support desktop development, an interactive simulator, and headless integration tests. Validate latency, hardware input, and compatibility on the Brick.

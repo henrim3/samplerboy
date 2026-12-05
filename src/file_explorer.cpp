@@ -1,5 +1,4 @@
 #include "file_explorer.h"
-#include <SDL3/SDL_filesystem.h>
 #include <algorithm>
 #include <fstream>
 #include <random>
@@ -60,18 +59,17 @@ void FileExplorer::sort_entries() {
   struct Item {
     std::filesystem::directory_entry entry;
     bool directory;
-    SDL_Time time;
+    std::filesystem::file_time_type time{};
   };
   std::vector<Item> items;
   for ( const auto & entry : _entries ) {
     std::error_code error;
     bool directory = entry.is_directory( error );
-    SDL_PathInfo info{};
+    auto time = std::filesystem::file_time_type{};
     if ( _sort == FileSort::Created || _sort == FileSort::Updated )
-      SDL_GetPathInfo( entry.path().u8string().c_str(), &info );
+      time = entry.last_write_time( error );
     items.push_back(
-      { entry, directory,
-        _sort == FileSort::Created ? info.create_time : info.modify_time } );
+      { entry, directory, error ? std::filesystem::file_time_type{} : time } );
   }
   if ( _sort == FileSort::Random ) {
     std::mt19937 rng( std::random_device{}() );
@@ -84,8 +82,9 @@ void FileExplorer::sort_entries() {
                  if ( a.directory != b.directory )
                    return a.directory;
                  if ( _sort != FileSort::Alphabetical && a.time != b.time ) {
-                   if ( !a.time || !b.time )
-                     return a.time != 0;
+                   if ( a.time == std::filesystem::file_time_type{} ||
+                        b.time == std::filesystem::file_time_type{} )
+                     return a.time != std::filesystem::file_time_type{};
                    return _descending ? a.time > b.time : a.time < b.time;
                  }
                  return _descending ? a.entry.path().filename().native() >

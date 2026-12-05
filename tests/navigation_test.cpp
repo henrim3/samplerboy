@@ -3,13 +3,14 @@
 #include <cstring>
 
 int main() {
-  if ( !SDL_Init( SDL_INIT_EVENTS ) )
+  SDL_SetMainReady();
+  if ( SDL_Init( SDL_INIT_EVENTS ) != 0 )
     return 1;
   Navigation navigation;
   auto key = [&]( SDL_Keycode code, bool down, bool repeat = false ) {
     SDL_Event event{};
     event.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
-    event.key.key = code;
+    event.key.keysym.sym = code;
     event.key.repeat = repeat;
     SDL_PushEvent( &event );
   };
@@ -53,21 +54,22 @@ int main() {
   ok &= expect( Page::Soundmaker, "Soundmaker" );
   SDL_Event event{};
   event.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN;
-  event.gbutton.button = SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER;
+  event.cbutton.button = SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER;
   SDL_PushEvent( &event );
-  event.gbutton.button = SDL_GAMEPAD_BUTTON_DPAD_UP;
+  event.cbutton.button = SDL_GAMEPAD_BUTTON_DPAD_UP;
   SDL_PushEvent( &event );
   pump();
   ok &= expect( Page::Sequencer, "Sequencer" );
-  event.gbutton.button = SDL_GAMEPAD_BUTTON_DPAD_DOWN;
+  event.cbutton.button = SDL_GAMEPAD_BUTTON_DPAD_DOWN;
   SDL_PushEvent( &event );
   pump();
   ok &= expect( Page::FileExplorer, "File Explorer" );
   event = {};
-  event.type = SDL_EVENT_WINDOW_FOCUS_LOST;
+  event.type = SDL_WINDOWEVENT;
+  event.window.event = SDL_WINDOWEVENT_FOCUS_LOST;
   SDL_PushEvent( &event );
   event.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN;
-  event.gbutton.button = SDL_GAMEPAD_BUTTON_DPAD_RIGHT;
+  event.cbutton.button = SDL_GAMEPAD_BUTTON_DPAD_RIGHT;
   SDL_PushEvent( &event );
   pump();
   ok &= expect( Page::FileExplorer, "File Explorer" );

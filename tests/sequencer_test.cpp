@@ -185,4 +185,5 @@ int main() {
   assert( second[0] == 1 && second[2] == 0 && second[4] == 1 );
   audio.set_samples( { 2, 2 } );
   assert( !audio.transport_playing() && !audio.event_length( 0, 0 ) );
+  return 0;
 }

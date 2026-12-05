@@ -10,3 +10,13 @@
 - per chop mute group
 - apply to multiple chops
 - multiple sequences
+- add home screen
+- add option to make new project
+- add project loading bar
+- add logging to a log file
+- add ability to view logs from global menu
+- add samplerate setting
+- add undo
+- combine sampler chops in sequencer
+- switch file playback to play/pause + seek + show waveform
+- add to skill file to make it clear when a change will break previously saved projects

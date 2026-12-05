@@ -1,5 +1,5 @@
 #pragma once
-#include <SDL3/SDL.h>
+#include "sdl2_compat.h"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>

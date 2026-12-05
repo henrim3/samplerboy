@@ -31,4 +31,5 @@ int main() {
   assert( zoom == 16 && sequence_zoom( zoom, true ) == 16 );
   assert( sequence_zoom( sequence_zoom( zoom, false ), false ) == 64 );
   assert( sequence_zoom( 256, false ) == 256 );
+  return 0;
 }

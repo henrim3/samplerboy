@@ -5,15 +5,16 @@
 #include "navigation.h"
 #include "sampler_soundmaker.h"
 #include "screen_renderer.h"
+#include "sdl2_compat.h"
 #include "sequencer_controls.h"
 #include "waveform_view.h"
-#include <SDL3/SDL_main.h>
 #include <algorithm>
 #include <cctype>
 #include <vector>
 
 int main( int, char ** ) {
-  if ( !SDL_Init( SDL_INIT_VIDEO | SDL_INIT_GAMEPAD | SDL_INIT_AUDIO ) ) {
+  SDL_SetMainReady();
+  if ( SDL_Init( SDL_INIT_VIDEO | SDL_INIT_GAMEPAD | SDL_INIT_AUDIO ) != 0 ) {
     SDL_Log( "SDL initialization failed: %s", SDL_GetError() );
     return 1;
   }
@@ -32,14 +33,14 @@ int main( int, char ** ) {
     tracks.tracks.push_back( std::make_unique<Mixer>() );
   Mixer preview_mixer;
   AudioOutput preview_output{ preview_sound, preview_mixer };
-  SDL_AudioStream * stream = open_audio_output( tracks );
-  SDL_AudioStream * preview_stream = open_audio_output( preview_output );
+  SDL_AudioDeviceID stream = open_audio_output( tracks );
+  SDL_AudioDeviceID preview_stream = open_audio_output( preview_output );
   std::string message =
     stream ? "" : std::string( "Audio unavailable: " ) + SDL_GetError();
   if ( stream )
-    SDL_ResumeAudioStreamDevice( stream );
+    SDL_PauseAudioDevice( stream, 0 );
   if ( preview_stream )
-    SDL_ResumeAudioStreamDevice( preview_stream );
+    SDL_PauseAudioDevice( preview_stream, 0 );
   std::vector<SDL_Gamepad *> gamepads;
   Navigation navigation;
   FileExplorer explorer( std::filesystem::current_path() );
@@ -85,11 +86,11 @@ int main( int, char ** ) {
   size_t cherry_seek_cursor = 0, cherry_cursor = 0, cherry_play_start = 0;
   auto lock = [&] {
     if ( stream )
-      SDL_LockAudioStream( stream );
+      SDL_LockAudioDevice( stream );
   };
   auto unlock = [&] {
     if ( stream )
-      SDL_UnlockAudioStream( stream );
+      SDL_UnlockAudioDevice( stream );
   };
   auto audition_boundary = [&]( AudioSoundmaker & target, bool start ) {
     const size_t begin = target.start(), end = target.end();
@@ -149,23 +150,23 @@ int main( int, char ** ) {
       if ( event.type == SDL_EVENT_QUIT )
         running = false;
       if ( event.type == SDL_EVENT_GAMEPAD_ADDED ) {
-        if ( auto * gamepad = SDL_OpenGamepad( event.gdevice.which ) )
+        if ( auto * gamepad = SDL_OpenGamepad( event.cdevice.which ) )
           gamepads.push_back( gamepad );
       }
       bool keydown = event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat;
       bool buttondown = event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
       std::uint64_t input = 0;
       if ( event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP )
-        input = static_cast<std::uint64_t>( event.key.key );
+        input = static_cast<std::uint64_t>( event.key.keysym.sym );
       else if ( event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ||
                 event.type == SDL_EVENT_GAMEPAD_BUTTON_UP )
         input = 0x100000000ULL +
-                static_cast<std::uint64_t>( event.gbutton.which ) * 256 +
-                event.gbutton.button;
+                static_cast<std::uint64_t>( event.cbutton.which ) * 256 +
+                event.cbutton.button;
       if ( ( input && input == held_input &&
              ( event.type == SDL_EVENT_KEY_UP ||
                event.type == SDL_EVENT_GAMEPAD_BUTTON_UP ) ) ||
-           event.type == SDL_EVENT_WINDOW_FOCUS_LOST ||
+           sdl_window_focus_lost( event ) ||
            event.type == SDL_EVENT_GAMEPAD_REMOVED ) {
         ramp.release();
         held_input = 0;
@@ -173,7 +174,7 @@ int main( int, char ** ) {
       if ( ( input && input == row_input &&
              ( event.type == SDL_EVENT_KEY_UP ||
                event.type == SDL_EVENT_GAMEPAD_BUTTON_UP ) ) ||
-           event.type == SDL_EVENT_WINDOW_FOCUS_LOST ||
+           sdl_window_focus_lost( event ) ||
            event.type == SDL_EVENT_GAMEPAD_REMOVED ) {
         row_ramp.release();
         row_input = 0;
@@ -181,7 +182,7 @@ int main( int, char ** ) {
       if ( ( input && input == cherry_seek_input &&
              ( event.type == SDL_EVENT_KEY_UP ||
                event.type == SDL_EVENT_GAMEPAD_BUTTON_UP ) ) ||
-           event.type == SDL_EVENT_WINDOW_FOCUS_LOST ||
+           sdl_window_focus_lost( event ) ||
            event.type == SDL_EVENT_GAMEPAD_REMOVED ) {
         cherry_seek_ramp.release();
         cherry_seek_input = 0;
@@ -194,16 +195,16 @@ int main( int, char ** ) {
       if ( ( input && input == explorer_input &&
              ( event.type == SDL_EVENT_KEY_UP ||
                event.type == SDL_EVENT_GAMEPAD_BUTTON_UP ) ) ||
-           event.type == SDL_EVENT_WINDOW_FOCUS_LOST ||
+           sdl_window_focus_lost( event ) ||
            event.type == SDL_EVENT_GAMEPAD_REMOVED ) {
         explorer_ramp.release();
         explorer_input = 0;
       }
       auto action = [&]( SDL_Keycode key, Uint8 button ) {
-        return ( keydown &&
-                 ( event.key.key == key ||
-                   keyboard_system_button( event.key.key ) == button ) ) ||
-               ( buttondown && event.gbutton.button == button );
+        return ( keydown && ( event.key.keysym.sym == key ||
+                              keyboard_system_button( event.key.keysym.sym ) ==
+                                button ) ) ||
+               ( buttondown && event.cbutton.button == button );
       };
       bool up = action( SDLK_W, SDL_GAMEPAD_BUTTON_DPAD_UP );
       bool down = action( SDLK_S, SDL_GAMEPAD_BUTTON_DPAD_DOWN );
@@ -211,10 +212,10 @@ int main( int, char ** ) {
       bool right = action( SDLK_D, SDL_GAMEPAD_BUTTON_DPAD_RIGHT );
       bool confirm = action( SDLK_J, SDL_GAMEPAD_BUTTON_SOUTH );
       bool confirm_up =
-        ( event.type == SDL_EVENT_KEY_UP && event.key.key == SDLK_J ) ||
+        ( event.type == SDL_EVENT_KEY_UP && event.key.keysym.sym == SDLK_J ) ||
         ( event.type == SDL_EVENT_GAMEPAD_BUTTON_UP &&
-          event.gbutton.button == SDL_GAMEPAD_BUTTON_SOUTH );
-      if ( confirm_up || event.type == SDL_EVENT_WINDOW_FOCUS_LOST ||
+          event.cbutton.button == SDL_GAMEPAD_BUTTON_SOUTH );
+      if ( confirm_up || sdl_window_focus_lost( event ) ||
            event.type == SDL_EVENT_GAMEPAD_REMOVED ) {
         if ( event_drag )
           ramp.release();
@@ -225,10 +226,10 @@ int main( int, char ** ) {
       bool cancel_save = action( SDLK_SEMICOLON, SDL_GAMEPAD_BUTTON_NORTH );
       bool start = action( SDLK_UNKNOWN, SDL_GAMEPAD_BUTTON_START );
       bool select = action( SDLK_UNKNOWN, SDL_GAMEPAD_BUTTON_BACK );
-      bool select_up =
-        ( event.type == SDL_EVENT_KEY_UP && event.key.key == SDLK_COMMA ) ||
-        ( event.type == SDL_EVENT_GAMEPAD_BUTTON_UP &&
-          event.gbutton.button == SDL_GAMEPAD_BUTTON_BACK );
+      bool select_up = ( event.type == SDL_EVENT_KEY_UP &&
+                         event.key.keysym.sym == SDLK_COMMA ) ||
+                       ( event.type == SDL_EVENT_GAMEPAD_BUTTON_UP &&
+                         event.cbutton.button == SDL_GAMEPAD_BUTTON_BACK );
       if ( select && !select_control.held() ) {
         select_control.press( SDL_GetTicks() );
         ramp.release();
@@ -247,7 +248,7 @@ int main( int, char ** ) {
         cherry_menu_editing = false;
         cherry_menu_item = 0;
       }
-      if ( event.type == SDL_EVENT_WINDOW_FOCUS_LOST ||
+      if ( sdl_window_focus_lost( event ) ||
            event.type == SDL_EVENT_GAMEPAD_REMOVED )
         select_control.cancel();
       if ( start ) {
@@ -256,37 +257,36 @@ int main( int, char ** ) {
         unlock();
       }
       bool zoom_out = action( SDLK_U, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER );
-      bool zoom_in = keydown && event.key.key == SDLK_I;
+      bool zoom_in = keydown && event.key.keysym.sym == SDLK_I;
       if ( event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP )
-        if ( event.key.key == SDLK_O )
+        if ( event.key.keysym.sym == SDLK_O )
           r2_key = event.type == SDL_EVENT_KEY_DOWN;
       if ( event.type == SDL_EVENT_GAMEPAD_AXIS_MOTION &&
-           event.gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER )
-        r2_pad = event.gaxis.value > 16000;
+           event.caxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER )
+        r2_pad = event.caxis.value > 16000;
       if ( event.type == SDL_EVENT_GAMEPAD_AXIS_MOTION &&
-           event.gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER ) {
-        bool pressed = event.gaxis.value > 16000;
+           event.caxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER ) {
+        bool pressed = event.caxis.value > 16000;
         zoom_in = pressed && !zoom_trigger_held;
         zoom_trigger_held = pressed;
       }
       if ( event.type == SDL_EVENT_GAMEPAD_REMOVED ||
-           event.type == SDL_EVENT_WINDOW_FOCUS_LOST )
+           sdl_window_focus_lost( event ) )
         zoom_trigger_held = r2_key = r2_pad = false;
       bool release =
-        ( event.type == SDL_EVENT_KEY_UP && event.key.key == SDLK_L ) ||
+        ( event.type == SDL_EVENT_KEY_UP && event.key.keysym.sym == SDLK_L ) ||
         ( event.type == SDL_EVENT_GAMEPAD_BUTTON_UP &&
-          event.gbutton.button == SDL_GAMEPAD_BUTTON_WEST ) ||
-        event.type == SDL_EVENT_WINDOW_FOCUS_LOST ||
+          event.cbutton.button == SDL_GAMEPAD_BUTTON_WEST ) ||
+        sdl_window_focus_lost( event ) ||
         event.type == SDL_EVENT_GAMEPAD_REMOVED;
       if ( release ) {
         if ( preview_stream ) {
-          SDL_LockAudioStream( preview_stream );
+          SDL_LockAudioDevice( preview_stream );
           preview_sound.stop();
-          SDL_ClearAudioStream( preview_stream );
-          SDL_UnlockAudioStream( preview_stream );
+          SDL_UnlockAudioDevice( preview_stream );
         }
         lock();
-        if ( event.type == SDL_EVENT_WINDOW_FOCUS_LOST ||
+        if ( sdl_window_focus_lost( event ) ||
              event.type == SDL_EVENT_GAMEPAD_REMOVED ||
              navigation.page() != Page::Soundmaker )
           for ( auto & maker : tracks.soundmakers )
@@ -317,7 +317,7 @@ int main( int, char ** ) {
         navigation.handle( event );
       else if ( event.type == SDL_EVENT_KEY_UP ||
                 event.type == SDL_EVENT_GAMEPAD_BUTTON_UP ||
-                event.type == SDL_EVENT_WINDOW_FOCUS_LOST ||
+                sdl_window_focus_lost( event ) ||
                 event.type == SDL_EVENT_GAMEPAD_REMOVED )
         navigation.handle( event );
       if ( navigation.modifier() )
@@ -561,9 +561,9 @@ int main( int, char ** ) {
                               event_drag, drag_row, drag_start );
         }
         bool repeat_left = event.type == SDL_EVENT_KEY_DOWN &&
-                           event.key.repeat && event.key.key == SDLK_A;
+                           event.key.repeat && event.key.keysym.sym == SDLK_A;
         bool repeat_right = event.type == SDL_EVENT_KEY_DOWN &&
-                            event.key.repeat && event.key.key == SDLK_D;
+                            event.key.repeat && event.key.keysym.sym == SDLK_D;
         const size_t snap = snap_options[snap_index].ticks;
         if ( left || repeat_left )
           sequence_column =
@@ -621,7 +621,7 @@ int main( int, char ** ) {
             const auto path = explorer.entries()[explorer.selected()].path();
             auto added = std::make_unique<Soundmaker>();
             added->is_sampler = sampler_choice;
-            if ( load_sound( path, added->sound(), nullptr, message ) ) {
+            if ( load_sound( path, added->sound(), 0, message ) ) {
               size_t frames = added->sound().frames();
               lock();
               tracks.add_soundmaker( std::move( added ) );
@@ -658,9 +658,9 @@ int main( int, char ** ) {
                 message = "Audio output unavailable";
               else if ( load_sound( entry.path(), preview_sound, preview_stream,
                                     message ) ) {
-                SDL_LockAudioStream( preview_stream );
+                SDL_LockAudioDevice( preview_stream );
                 preview_sound.press();
-                SDL_UnlockAudioStream( preview_stream );
+                SDL_UnlockAudioDevice( preview_stream );
               }
             }
           }
@@ -698,7 +698,7 @@ int main( int, char ** ) {
                       maker->is_sampler = saved.sampler;
                       maker->track = saved.route;
                       maker->filename = saved.filename;
-                      if ( !load_project_sound( saved, maker->sound(), nullptr,
+                      if ( !load_project_sound( saved, maker->sound(), 0,
                                                 message ) ) {
                         ok = false;
                         break;
@@ -709,7 +709,7 @@ int main( int, char ** ) {
                     auto maker = std::make_unique<Soundmaker>();
                     maker->is_sampler = project.sampler;
                     maker->filename = project.sample.filename().u8string();
-                    if ( load_project_sound( project, maker->sound(), nullptr,
+                    if ( load_project_sound( project, maker->sound(), 0,
                                              message ) )
                       restored.push_back( std::move( maker ) );
                     else
@@ -964,7 +964,7 @@ int main( int, char ** ) {
                              : audio_sound;
             if ( sampler_choice != sampler ) {
               if ( has_soundmaker )
-                success = copy_sound( sound, target, nullptr, message );
+                success = copy_sound( sound, target, 0, message );
               if ( success && sampler_choice )
                 chop_count = 2;
             }
@@ -1253,9 +1253,9 @@ int main( int, char ** ) {
     SDL_Delay( 16 );
   }
   if ( stream )
-    SDL_DestroyAudioStream( stream );
+    SDL_CloseAudioDevice( stream );
   if ( preview_stream )
-    SDL_DestroyAudioStream( preview_stream );
+    SDL_CloseAudioDevice( preview_stream );
   for ( auto * gamepad : gamepads )
     SDL_CloseGamepad( gamepad );
   SDL_DestroyRenderer( renderer );
