@@ -54,7 +54,24 @@ bool AudioSoundmaker::apply_state( const SoundState & state ) {
 }
 
 void AudioSoundmaker::set_samples( std::vector<float> samples ) {
-  _samples = std::move( samples );
+  _samples = std::make_shared<std::vector<float>>( std::move( samples ) );
+  _steps = {};
+  _cherry_regions.clear();
+  _transport = false;
+  _phase = 0;
+  _trigger_step = false;
+  _sequence_step = 0;
+  _event_ticks = 0;
+  _start = 0;
+  _end = frames();
+  _position = 0;
+  _playing = false;
+  _pitch = 0;
+  _pitch_rate = 1;
+  _playback_rate = 1;
+}
+void AudioSoundmaker::share_samples( const AudioSoundmaker & other ) {
+  _samples = other._samples;
   _steps = {};
   _cherry_regions.clear();
   _transport = false;
@@ -239,8 +256,8 @@ void AudioSoundmaker::render( float * output, size_t count, int output_rate ) {
         const float fraction = static_cast<float>( _position - frame );
         for ( size_t channel = 0; channel < 2; ++channel )
           output[2 * i + channel] =
-            _samples[2 * frame + channel] * ( 1 - fraction ) +
-            _samples[2 * next + channel] * fraction;
+            ( *_samples )[2 * frame + channel] * ( 1 - fraction ) +
+            ( *_samples )[2 * next + channel] * fraction;
         _position += _pitch_rate * _playback_rate * _sample_rate / output_rate;
         if ( _position >= _play_end || _position >= frames() )
           _playing = false;

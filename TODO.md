@@ -1,1 +1,11 @@
 - split up main
+- make play in soundmaker play/pause
+- move chopping to a separate page with different options (lazy chop, region, transient, etc)
+- better cherry pick menu
+- highlight selected region in soundmaker similar to cherrypick
+- samplers share same file
+- unlimited sequence length
+- snap default to 16th
+- show horizontal grid lines in sequencer
+- switch out bar and beat counters for bar/beat numbers on vertical lines
+- delete a soundmaker

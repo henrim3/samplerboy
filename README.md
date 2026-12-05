@@ -66,6 +66,12 @@ The executable is `build/brick/samplerboy`. The first configuration downloads SD
 
 Compressed audio import also needs an FFmpeg executable on the device's `PATH`. The build task does not package FFmpeg; its availability on Knulli needs to be checked on the Brick.
 
+### Experimental Zig cross-build
+
+On Linux or WSL, install Zig, CMake, Ninja, and Task, then run `task build-brick-zig`. This uses `zig cc` and `zig c++` with the `aarch64-linux-gnu.2.17` target, like BrickSampler's native library build. It cross-compiles on the development computer; it does not compile on the Brick. The output is `build/brick-zig/samplerboy`.
+
+Zig supplies the compiler and C/C++ runtime, but SDL also needs target graphics and audio headers and libraries. The toolchain disables SDL's X11/Wayland requirement for console targets; this does not enable a device video backend. Without target dependencies, SDL can configure without usable KMSDRM or ALSA support, so a successful build alone is not a deployable device build. To try a matching target sysroot, configure a fresh build directory with `-DBRICK_SYSROOT=/absolute/path/to/sysroot` in addition to the arguments in the task. The sysroot must provide compatible KMSDRM, EGL/GLES, and ALSA development files and their dependencies. Check SDL's configuration summary and the executable's runtime dependencies, then test graphics, audio, and controls on the Brick. This experimental path and its ABI compatibility have not yet been verified; it does not create a launcher or package FFmpeg.
+
 ## Development tasks
 
 With [Task](https://taskfile.dev/) installed, run `task` to list the available commands. Use `task build`, `task test`, or `task run` to configure and build as needed; `task clean` removes generated build outputs through CMake, and `task rebuild` cleans and builds again. The tasks default to the Windows Visual Studio Debug configuration; pass `CONFIG=Release` (for example, `task test CONFIG=Release`) to use another configuration. The run task uses the Visual Studio build output layout.

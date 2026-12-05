@@ -69,6 +69,12 @@ void SamplerSoundmaker::set_samples( std::vector<float> samples ) {
   _chop_index = 0;
   _chop_link = false;
 }
+void SamplerSoundmaker::share_samples( const AudioSoundmaker & other ) {
+  AudioSoundmaker::share_samples( other );
+  _chops.clear();
+  _chop_index = 0;
+  _chop_link = false;
+}
 void SamplerSoundmaker::chop( size_t count ) {
   if ( _chop_index != 0 || count == 0 || _end <= _start )
     return;

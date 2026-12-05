@@ -28,6 +28,12 @@ tasks:
       - 'cmake -S . -B build/brick -G Ninja -DCMAKE_TOOLCHAIN_FILE="{{.BRICK_TOOLCHAIN}}" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF'
       - cmake --build build/brick --target samplerboy
 
+  build-brick-zig:
+    desc: Experimental Zig cross-build for the Brick (Linux or WSL)
+    cmds:
+      - 'cmake -S . -B build/brick-zig -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/zig-brick.cmake -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF'
+      - cmake --build build/brick-zig --target samplerboy
+
   test:
     desc: Build and run the headless tests
     cmds:

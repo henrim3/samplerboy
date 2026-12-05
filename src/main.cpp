@@ -785,7 +785,7 @@ int main( int, char ** ) {
                   maker->track = current.track;
                   maker->name = "Sampler " + std::to_string( sampler_number++ );
                   maker->filename = current.filename;
-                  maker->sampler.set_samples( sound.samples() );
+                  maker->sampler.share_samples( sound );
                   maker->sampler.set_sample_rate( sound.sample_rate() );
                   SoundState state = maker->sampler.state();
                   state.start = region.first;

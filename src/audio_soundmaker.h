@@ -2,6 +2,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <utility>
 #include <vector>
 
@@ -21,6 +22,7 @@ public:
   static constexpr size_t ticks_per_beat = 16;
   virtual ~AudioSoundmaker() = default;
   virtual void set_samples( std::vector<float> samples );
+  virtual void share_samples( const AudioSoundmaker & other );
   virtual SoundState state() const;
   virtual bool apply_state( const SoundState & state );
   virtual void adjust_start( int delta );
@@ -83,7 +85,7 @@ public:
   }
   virtual std::pair<size_t, size_t> sequence_range( size_t row ) const;
   size_t frames() const {
-    return _samples.size() / 2;
+    return _samples->size() / 2;
   }
   size_t start() const {
     return _start;
@@ -95,7 +97,7 @@ public:
     return _gated;
   }
   const std::vector<float> & samples() const {
-    return _samples;
+    return *_samples;
   }
   const std::vector<SampleRegion> & cherry_regions() const {
     return _cherry_regions;
@@ -104,11 +106,14 @@ public:
     _cherry_regions = std::move( regions );
   }
   std::vector<float> take_samples() {
-    return std::move( _samples );
+    if ( _samples.unique() )
+      return std::move( *_samples );
+    return *_samples;
   }
 
 protected:
-  std::vector<float> _samples;
+  std::shared_ptr<std::vector<float>> _samples =
+    std::make_shared<std::vector<float>>();
   size_t _start = 0, _end = 0;
   double _position = 0, _pitch_rate = 1;
   double _playback_rate = 1;

@@ -109,7 +109,6 @@ bool load_project_sound( const Project & project, AudioSoundmaker & sound,
 
 bool copy_sound( const AudioSoundmaker & source, AudioSoundmaker & target,
                  SDL_AudioStream * stream, std::string & message ) {
-  auto samples = source.samples();
   SDL_AudioSpec format{ SDL_AUDIO_F32, 2, source.sample_rate() };
   if ( stream ) {
     SDL_LockAudioStream( stream );
@@ -120,7 +119,7 @@ bool copy_sound( const AudioSoundmaker & source, AudioSoundmaker & target,
     }
     SDL_ClearAudioStream( stream );
   }
-  target.set_samples( std::move( samples ) );
+  target.share_samples( source );
   target.set_sample_rate( format.freq );
   if ( stream )
     SDL_UnlockAudioStream( stream );
