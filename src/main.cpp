@@ -45,6 +45,11 @@ int main( int, char ** ) {
   FileExplorer explorer( std::filesystem::current_path() );
   bool running = true, popup = false, editing = false, sound_menu = false;
   bool has_soundmaker = false;
+  bool cherry_pick = false, cherry_pending = false, cherry_exit = false;
+  bool cherry_menu = false, cherry_menu_editing = false;
+  size_t cherry_menu_item = 0;
+  size_t cherry_start = 0, cherry_selected = 0;
+  std::vector<SampleRegion> cherry_regions;
   std::string project_name =
     new_project_name( std::filesystem::current_path() / "projects" );
   std::string save_name, save_error;
@@ -70,9 +75,14 @@ int main( int, char ** ) {
   bool chop_edit = false;
   SelectControl select_control;
   AdjustmentRamp ramp;
+  AdjustmentRamp cherry_seek_ramp;
+  AdjustmentRamp explorer_ramp;
   AdjustmentRamp row_ramp;
   std::uint64_t held_input = 0;
   std::uint64_t row_input = 0;
+  std::uint64_t cherry_seek_input = 0;
+  std::uint64_t explorer_input = 0;
+  size_t cherry_seek_cursor = 0, cherry_cursor = 0, cherry_play_start = 0;
   auto lock = [&] {
     if ( stream )
       SDL_LockAudioStream( stream );
@@ -80,6 +90,40 @@ int main( int, char ** ) {
   auto unlock = [&] {
     if ( stream )
       SDL_UnlockAudioStream( stream );
+  };
+  auto audition_boundary = [&]( AudioSoundmaker & target, bool start ) {
+    const size_t begin = target.start(), end = target.end();
+    const size_t length = std::max<size_t>( 1, target.sample_rate() / 10 );
+    if ( begin < end ) {
+      lock();
+      target.scrub(
+        start ? begin
+              : ( end > length ? std::max( begin, end - length ) : begin ),
+        start ? std::min( end, begin + length ) : end );
+      unlock();
+    }
+  };
+  auto adjust_region_boundary = [&]( AudioSoundmaker & target,
+                                     SampleRegion & region,
+                                     const SampleRegion & parent, bool start,
+                                     int delta ) {
+    size_t & boundary = start ? region.first : region.second;
+    const size_t low = start ? parent.first : region.first + 1;
+    const size_t high = start ? region.second - 1 : parent.second;
+    boundary = static_cast<size_t>( std::clamp<long long>(
+      static_cast<long long>( boundary ) + view.scale( delta ), low, high ) );
+    cherry_cursor = boundary;
+    target.set_cherry_regions( cherry_regions );
+    const size_t length = std::max<size_t>( 1, target.sample_rate() / 10 );
+    lock();
+    target.scrub( start ? region.first
+                        : ( region.second > length
+                              ? std::max( region.first, region.second - length )
+                              : region.first ),
+                  start ? std::min( region.second, region.first + length )
+                        : region.second );
+    unlock();
+    return boundary;
   };
   auto adjust_chop_count = [&]( int delta ) {
     auto & sampler_sound = tracks.soundmakers.empty()
@@ -134,6 +178,27 @@ int main( int, char ** ) {
         row_ramp.release();
         row_input = 0;
       }
+      if ( ( input && input == cherry_seek_input &&
+             ( event.type == SDL_EVENT_KEY_UP ||
+               event.type == SDL_EVENT_GAMEPAD_BUTTON_UP ) ) ||
+           event.type == SDL_EVENT_WINDOW_FOCUS_LOST ||
+           event.type == SDL_EVENT_GAMEPAD_REMOVED ) {
+        cherry_seek_ramp.release();
+        cherry_seek_input = 0;
+        if ( cherry_pick ) {
+          lock();
+          sound.seek( cherry_cursor );
+          unlock();
+        }
+      }
+      if ( ( input && input == explorer_input &&
+             ( event.type == SDL_EVENT_KEY_UP ||
+               event.type == SDL_EVENT_GAMEPAD_BUTTON_UP ) ) ||
+           event.type == SDL_EVENT_WINDOW_FOCUS_LOST ||
+           event.type == SDL_EVENT_GAMEPAD_REMOVED ) {
+        explorer_ramp.release();
+        explorer_input = 0;
+      }
       auto action = [&]( SDL_Keycode key, Uint8 button ) {
         return ( keydown &&
                  ( event.key.key == key ||
@@ -175,6 +240,12 @@ int main( int, char ** ) {
         chop_edit = false;
         menu_editing = false;
         menu_item = 0;
+      }
+      if ( select_up && cherry_pick ) {
+        menu = Menu::None;
+        cherry_menu = true;
+        cherry_menu_editing = false;
+        cherry_menu_item = 0;
       }
       if ( event.type == SDL_EVENT_WINDOW_FOCUS_LOST ||
            event.type == SDL_EVENT_GAMEPAD_REMOVED )
@@ -219,8 +290,9 @@ int main( int, char ** ) {
           maker->sound().release();
         unlock();
       }
-      if ( ( r2_key || r2_pad ) && ( up || down ) && menu == Menu::None &&
-           !popup && !sound_menu && !select_control.held() ) {
+      if ( !cherry_pick && ( r2_key || r2_pad ) && ( up || down ) &&
+           menu == Menu::None && !popup && !sound_menu &&
+           !select_control.held() ) {
         lock();
         bool changed = tracks.select_soundmaker( down ? 1 : -1 );
         unlock();
@@ -246,6 +318,8 @@ int main( int, char ** ) {
       if ( navigation.modifier() )
         continue;
       if ( menu != Menu::None ) {
+        explorer_ramp.release();
+        explorer_input = 0;
         row_ramp.release();
         row_input = 0;
         event_drag = false;
@@ -392,7 +466,8 @@ int main( int, char ** ) {
             const bool main_sampler =
               sampler && sampler_sound.chop_index() == 0;
             const int link_item = main_sampler ? 3 : 2;
-            const int last_item = sampler ? link_item : 1;
+            const int cherry_item = sampler ? 4 : 2;
+            const int last_item = cherry_item;
             if ( !menu_editing && up && menu_item > 0 )
               --menu_item;
             if ( !menu_editing && down && menu_item < last_item )
@@ -415,6 +490,18 @@ int main( int, char ** ) {
                         menu_item == 2 ) {
               previous_chop_count = chop_count;
               chop_edit = true;
+            } else if ( confirm && !menu_editing && menu_item == cherry_item ) {
+              cherry_pick = true;
+              cherry_pending = cherry_exit = false;
+              cherry_regions = sound.cherry_regions();
+              cherry_selected = 0;
+              cherry_cursor = 0;
+              cherry_play_start = 0;
+              menu = Menu::None;
+              view.reset( sound.frames() );
+              lock();
+              sound.seek( 0 );
+              unlock();
             }
             if ( menu_editing && sampler && menu_item == link_item &&
                  ( left || right ) ) {
@@ -541,10 +628,11 @@ int main( int, char ** ) {
               }
             }
           }
-          if ( up )
-            explorer.move( -1 );
-          if ( down )
-            explorer.move( 1 );
+          if ( up || down ) {
+            explorer_ramp.press( down ? 1 : -1, false, SDL_GetTicks() );
+            explorer_input = input;
+            explorer.move( explorer_ramp.initial() );
+          }
           if ( back )
             explorer.back();
           if ( confirm && !explorer.entries().empty() ) {
@@ -651,6 +739,179 @@ int main( int, char ** ) {
         }
       } else if ( navigation.page() == Page::Soundmaker ) {
         event_drag = false;
+        if ( cherry_pick ) {
+          if ( cherry_exit ) {
+            if ( confirm ) {
+              cherry_pick = cherry_exit = cherry_pending = false;
+              cherry_menu = cherry_menu_editing = false;
+              lock();
+              sound.seek( sound.play_position() );
+              unlock();
+            } else if ( back ) {
+              cherry_exit = false;
+              cherry_menu = true;
+            }
+            continue;
+          }
+          if ( cherry_menu ) {
+            const size_t create_item = cherry_regions.size() * 2;
+            const size_t exit_item = create_item + 1;
+            if ( back ) {
+              if ( cherry_menu_editing )
+                cherry_menu_editing = false;
+              else
+                cherry_menu = false;
+              ramp.release();
+              held_input = 0;
+            } else if ( cherry_menu_editing && cherry_menu_item < create_item &&
+                        ( left || right ) ) {
+              ramp.press( right ? 1 : -1, false, SDL_GetTicks() );
+              held_input = input;
+              auto & region = cherry_regions[cherry_menu_item / 2];
+              const bool start = cherry_menu_item % 2 == 0;
+              adjust_region_boundary( sound, region, { 0, sound.frames() },
+                                      start, ramp.initial() );
+            } else if ( confirm ) {
+              if ( cherry_menu_item == create_item &&
+                   !cherry_regions.empty() ) {
+                std::vector<std::unique_ptr<Soundmaker>> created;
+                size_t sampler_number = 1;
+                for ( const auto & maker : tracks.soundmakers )
+                  if ( maker->is_sampler )
+                    ++sampler_number;
+                for ( const auto & region : cherry_regions ) {
+                  auto maker = std::make_unique<Soundmaker>();
+                  maker->is_sampler = true;
+                  maker->track = current.track;
+                  maker->name = "Sampler " + std::to_string( sampler_number++ );
+                  maker->filename = current.filename;
+                  maker->sampler.set_samples( sound.samples() );
+                  maker->sampler.set_sample_rate( sound.sample_rate() );
+                  SoundState state = maker->sampler.state();
+                  state.start = region.first;
+                  state.end = region.second;
+                  if ( !maker->sampler.apply_state( state ) ) {
+                    created.clear();
+                    break;
+                  }
+                  created.push_back( std::move( maker ) );
+                }
+                if ( !created.empty() ) {
+                  lock();
+                  for ( auto & maker : created )
+                    tracks.add_soundmaker( std::move( maker ) );
+                  unlock();
+                  cherry_pick = cherry_menu = cherry_menu_editing = false;
+                  sampler = has_soundmaker = true;
+                  item = 0;
+                  auto & selected = *tracks.soundmakers[tracks.selected];
+                  view.reset( selected.sound().frames() );
+                  view.fit( selected.sound().start(), selected.sound().end() );
+                  screens.reset();
+                } else
+                  message = "No regions to create";
+              } else if ( cherry_menu_item == create_item ) {
+                message = "No regions to create";
+              } else if ( cherry_menu_item == exit_item ) {
+                cherry_menu = false;
+                cherry_exit = true;
+              } else
+                cherry_menu_editing = !cherry_menu_editing;
+            } else if ( !cherry_menu_editing && up && cherry_menu_item > 0 )
+              --cherry_menu_item;
+            else if ( !cherry_menu_editing && down &&
+                      cherry_menu_item < exit_item )
+              ++cherry_menu_item;
+            if ( cherry_menu_item < create_item )
+              cherry_selected = cherry_menu_item / 2;
+            continue;
+          }
+          if ( back ) {
+            lock();
+            sound.seek( cherry_play_start );
+            unlock();
+            cherry_cursor = cherry_play_start;
+          } else if ( confirm && sound.frames() ) {
+            size_t position;
+            lock();
+            position = cherry_cursor;
+            unlock();
+            if ( !cherry_pending ) {
+              cherry_start = position;
+              cherry_pending = true;
+            } else {
+              if ( position > cherry_start ) {
+                cherry_regions.emplace_back( cherry_start, position );
+                std::sort( cherry_regions.begin(), cherry_regions.end() );
+                cherry_selected = static_cast<size_t>(
+                  std::lower_bound(
+                    cherry_regions.begin(), cherry_regions.end(),
+                    std::pair<size_t, size_t>{ cherry_start, position } ) -
+                  cherry_regions.begin() );
+              }
+              cherry_pending = false;
+              sound.set_cherry_regions( cherry_regions );
+            }
+          }
+          if ( !cherry_exit && !cherry_pending && ( r2_key || r2_pad ) &&
+               trigger && !cherry_regions.empty() ) {
+            cherry_regions.erase( cherry_regions.begin() + cherry_selected );
+            if ( cherry_regions.empty() )
+              cherry_selected = 0;
+            else
+              cherry_selected =
+                std::min( cherry_selected, cherry_regions.size() - 1 );
+            sound.set_cherry_regions( cherry_regions );
+            continue;
+          }
+          if ( trigger && sound.frames() ) {
+            lock();
+            if ( sound.sample_playing() )
+              sound.toggle_preview();
+            else {
+              cherry_play_start = cherry_cursor;
+              sound.preview( cherry_cursor, sound.frames() );
+            }
+            unlock();
+          }
+          if ( ( r2_key || r2_pad ) && ( left || right ) &&
+               !cherry_regions.empty() ) {
+            cherry_selected =
+              right ? std::min( cherry_selected + 1, cherry_regions.size() - 1 )
+                    : ( cherry_selected ? cherry_selected - 1 : 0 );
+            lock();
+            sound.preview( cherry_regions[cherry_selected].first,
+                           cherry_regions[cherry_selected].second );
+            unlock();
+            cherry_cursor = cherry_regions[cherry_selected].first;
+            cherry_play_start = cherry_cursor;
+          } else if ( ( left || right || up || down ) &&
+                      !( r2_key || r2_pad ) ) {
+            int direction = ( right || up ) ? 1 : -1;
+            cherry_seek_ramp.press( direction, up || down, SDL_GetTicks() );
+            cherry_seek_input = input;
+            int amount = cherry_seek_ramp.initial();
+            size_t position;
+            lock();
+            position = cherry_cursor;
+            unlock();
+            int step = std::max( 1, static_cast<int>( view.length() / 312 ) );
+            size_t target = static_cast<size_t>( std::clamp<long long>(
+              static_cast<long long>( position ) + amount * step, 0,
+              sound.frames() ) );
+            cherry_seek_cursor = target;
+            cherry_cursor = target;
+            lock();
+            sound.scrub( target,
+                         std::min( sound.frames(),
+                                   target + std::max<size_t>(
+                                              1, sound.sample_rate() / 10 ) ) );
+            unlock();
+          }
+          if ( ( zoom_in || zoom_out ) && sound.frames() )
+            view.zoom( zoom_in, cherry_cursor );
+          continue;
+        }
         if ( sound_menu ) {
           if ( up || down )
             sampler_choice = !sampler_choice;
@@ -742,6 +1003,7 @@ int main( int, char ** ) {
             if ( item == 1 )
               sound.adjust_end( view.scale( ramp.initial() ) );
             unlock();
+            audition_boundary( sound, item == 0 );
           } else if ( item == 2 && ( left || right ) ) {
             lock();
             sound.toggle_gate();
@@ -764,7 +1026,34 @@ int main( int, char ** ) {
     auto & mixer = *tracks.tracks[0];
     AudioSoundmaker & sound =
       sampler ? static_cast<AudioSoundmaker &>( sampler_sound ) : audio_sound;
-    if ( select_control.update( SDL_GetTicks(), menu ) ) {
+    if ( navigation.page() == Page::FileExplorer && !popup &&
+         menu == Menu::None && !select_control.held() &&
+         !navigation.modifier() ) {
+      int delta = explorer_ramp.poll( SDL_GetTicks() );
+      if ( delta )
+        explorer.move( delta );
+    } else {
+      explorer_ramp.release();
+      explorer_input = 0;
+    }
+    if ( cherry_pick && !( r2_key || r2_pad ) ) {
+      int delta = cherry_seek_ramp.poll( SDL_GetTicks() );
+      if ( delta ) {
+        int step = std::max( 1, static_cast<int>( view.length() / 312 ) );
+        size_t target = static_cast<size_t>( std::clamp<long long>(
+          static_cast<long long>( cherry_seek_cursor ) + delta * step, 0,
+          sound.frames() ) );
+        cherry_seek_cursor = target;
+        cherry_cursor = target;
+        lock();
+        sound.scrub( target,
+                     std::min( sound.frames(),
+                               target + std::max<size_t>(
+                                          1, sound.sample_rate() / 10 ) ) );
+        unlock();
+      }
+    }
+    if ( !cherry_pick && select_control.update( SDL_GetTicks(), menu ) ) {
       if ( chop_edit )
         chop_count = previous_chop_count;
       chop_edit = false;
@@ -802,6 +1091,15 @@ int main( int, char ** ) {
         unlock();
       }
     }
+    if ( cherry_pick && cherry_menu && cherry_menu_editing &&
+         cherry_menu_item < cherry_regions.size() * 2 ) {
+      int delta = ramp.poll( SDL_GetTicks() );
+      if ( delta ) {
+        auto & region = cherry_regions[cherry_menu_item / 2];
+        adjust_region_boundary( sound, region, { 0, sound.frames() },
+                                cherry_menu_item % 2 == 0, delta );
+      }
+    }
     if ( editing && ( item < 2 || item == 3 ) &&
          navigation.page() == Page::Soundmaker ) {
       int delta = ramp.poll( SDL_GetTicks() );
@@ -814,6 +1112,8 @@ int main( int, char ** ) {
         else
           sound.adjust_pitch( delta );
         unlock();
+        if ( item < 2 )
+          audition_boundary( sound, item == 0 );
       }
     }
     SequenceView sequence{};
@@ -823,6 +1123,14 @@ int main( int, char ** ) {
       sequence.sample_playing = sound.sample_playing();
       sequence.sample_position = sound.play_position();
       unlock();
+      if ( cherry_pick ) {
+        if ( cherry_seek_input )
+          sequence.sample_position = cherry_cursor;
+        else
+          cherry_cursor = sequence.sample_position;
+      }
+      if ( cherry_pick )
+        view.anchor( sequence.sample_position, 25 );
     }
     if ( navigation.page() == Page::Sequencer ) {
       lock();
@@ -877,6 +1185,17 @@ int main( int, char ** ) {
     screen_state.routed_track = current.track;
     screen_state.soundmaker_name = current.name;
     screen_state.sample_filename = current.filename;
+    screen_state.cherry_pick = cherry_pick;
+    screen_state.cherry_pending = cherry_pending;
+    screen_state.cherry_exit = cherry_exit;
+    screen_state.cherry_menu = cherry_menu;
+    screen_state.cherry_menu_editing = cherry_menu_editing;
+    screen_state.cherry_menu_item = cherry_menu_item;
+    screen_state.cherry_start = cherry_start;
+    screen_state.cherry_position = sequence.sample_position;
+    screen_state.cherry_selected = cherry_selected;
+    if ( cherry_pick )
+      screen_state.cherry_regions = cherry_regions;
     screens.draw( renderer, navigation, explorer, sound, view, message,
                   sampler ? &sampler_sound : nullptr, screen_state );
     SDL_Delay( 16 );

@@ -36,6 +36,10 @@ int main() {
   assert( view.begin() == 31199 && view.length() == 1 );
   view.fit( 0, 0 );
   assert( view.begin() == 0 && view.length() == 1 );
+  view.reset( 1000 );
+  view.zoom( true, 500 );
+  view.anchor( 500, 25 );
+  assert( view.begin() == 375 && view.length() == 500 );
   AdjustmentRamp ramp;
   ramp.press( 1, false, 100 );
   assert( ramp.initial() == 1 && ramp.poll( 399 ) == 0 );
@@ -128,6 +132,14 @@ int main() {
   sound.press();
   sound.render( out, 2 );
   assert( out[0] < -0.9f && out[1] < -0.9f && out[2] > 0.9f );
+  sound.preview( 1, 2 );
+  sound.render( out, 1 );
+  assert( out[0] > 0.9f && !sound.sample_playing() );
+  sound.set_samples( { 1, 1, 2, 2, 3, 3, 4, 4 } );
+  sound.set_sample_rate( 2 );
+  sound.scrub( 0, 4, 2.0 );
+  sound.render( out, 1 );
+  assert( out[0] == 1 && sound.play_position() == 2 );
   std::filesystem::remove( path );
   assert( !load_wav( path, samples, format, error ) );
 }

@@ -43,6 +43,13 @@ int main() {
   sound.toggle_chop_link();
   sound.adjust_start( 1 );
   assert( sound.start() == 2 && sound.sequence_range( 0 ).second == 1 );
+  sound.toggle_chop_link();
+  sound.select_chop( -1 );
+  sound.select_chop( -1 );
+  assert( sound.place_event( 0, 8 ) );
+  assert( sound.add_chops( { { 1, 3 }, { 4, 5 } } ) );
+  assert( sound.chop_count() == 5 && sound.event_length( 0, 8 ) == 1 );
+  assert(( sound.chops()[3] == std::pair<size_t, size_t>( 1, 3 ) ));
   float audio_out[2];
   audio.press();
   audio.render( audio_out, 1 );

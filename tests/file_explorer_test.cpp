@@ -12,6 +12,10 @@ int main() {
   std::ofstream( root / fs::u8path( u8"\u8a66\u9a13.wav" ) ) << "sample";
   FileExplorer explorer( root );
   assert( explorer.entries().size() == 3 );
+  explorer.move( 100 );
+  assert( explorer.selected() == 2 );
+  explorer.move( -100 );
+  assert( explorer.selected() == 0 );
   explorer.set_sort( FileSort::Alphabetical, true );
   assert( explorer.entries()[0].path().filename() == "folder" );
   assert( explorer.entries()[2].path().filename() == "sample.wav" );

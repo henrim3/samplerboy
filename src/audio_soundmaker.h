@@ -5,12 +5,14 @@
 #include <utility>
 #include <vector>
 
+using SampleRegion = std::pair<size_t, size_t>;
 struct SoundState {
   size_t start = 0, end = 0;
   int pitch = 0, tempo = 88, sequence_bars = 4;
   bool gated = false, chop_link = false;
   std::array<std::array<std::uint16_t, 256>, 65> events{};
   std::vector<std::pair<size_t, size_t>> chops;
+  std::vector<SampleRegion> cherry_regions;
 };
 
 class AudioSoundmaker {
@@ -37,6 +39,10 @@ public:
     _gated = !_gated;
   }
   void press( bool preview_end = false );
+  void seek( size_t frame );
+  void preview( size_t start, size_t end );
+  void scrub( size_t start, size_t end, double rate = 2.0 );
+  void toggle_preview();
   void release();
   void render( float * output, size_t frames, int output_rate = 0 );
   void toggle_transport();
@@ -91,6 +97,12 @@ public:
   const std::vector<float> & samples() const {
     return _samples;
   }
+  const std::vector<SampleRegion> & cherry_regions() const {
+    return _cherry_regions;
+  }
+  void set_cherry_regions( std::vector<SampleRegion> regions ) {
+    _cherry_regions = std::move( regions );
+  }
   std::vector<float> take_samples() {
     return std::move( _samples );
   }
@@ -99,10 +111,12 @@ protected:
   std::vector<float> _samples;
   size_t _start = 0, _end = 0;
   double _position = 0, _pitch_rate = 1;
+  double _playback_rate = 1;
   int _pitch = 0;
   bool _gated = false, _playing = false;
   size_t _play_end = 0;
   std::array<std::array<std::uint16_t, sequence_length>, 65> _steps{};
+  std::vector<SampleRegion> _cherry_regions;
   bool _transport = false, _trigger_step = false;
   size_t _sequence_step = 0;
   size_t _event_ticks = 0;

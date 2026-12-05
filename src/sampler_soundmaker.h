@@ -16,6 +16,7 @@ public:
     _chop_link = !_chop_link;
   }
   void chop( size_t count );
+  bool add_chops( const std::vector<std::pair<size_t, size_t>> & regions );
   void select_chop( int direction );
   size_t sequence_rows() const override {
     return _chops.empty() ? 1 : _chops.size();

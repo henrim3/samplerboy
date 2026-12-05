@@ -56,13 +56,16 @@ bool valid_project_name( const std::string & name ) {
 
 static void write_single( std::ostream & out, const Project & project ) {
   const auto & s = project.sound;
-  out << "SAMPLERBOY 8\n"
+  out << "SAMPLERBOY 10\n"
       << std::quoted( std::string{} ) << '\n'
       << project.sampler << ' ' << s.start << ' ' << s.end << ' ' << s.pitch
       << ' ' << s.tempo << ' ' << s.gated << ' ' << s.sequence_bars << ' '
       << project.track_db << ' ' << project.master_db << ' ' << s.chop_link
       << '\n'
-      << s.chops.size() << '\n';
+      << s.cherry_regions.size() << '\n';
+  for ( const auto & region : s.cherry_regions )
+    out << region.first << ' ' << region.second << '\n';
+  out << s.chops.size() << '\n';
   for ( const auto & chop : s.chops )
     out << chop.first << ' ' << chop.second << '\n';
   size_t count = 0;
@@ -238,7 +241,7 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
     return true;
   }
   if ( ( version != 1 && version != 2 && version != 3 && version != 4 &&
-         version != 8 ) ||
+         version != 8 && version != 9 && version != 10 ) ||
        !( in >> std::quoted( sample ) ) || sample.size() > 32768 ||
        !( in >> sampler >> candidate.sound.start >> candidate.sound.end >>
           candidate.sound.pitch >> candidate.sound.tempo >> gated ) ||
@@ -252,6 +255,30 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
        ( !( in >> chop_link ) || ( chop_link != 0 && chop_link != 1 ) ) )
     return fail();
   candidate.sound.chop_link = chop_link != 0;
+  if ( version == 9 ) {
+    if ( !( in >> count ) || count > 1024 )
+      return fail();
+    for ( size_t i = 0; i < count; ++i ) {
+      size_t parent_start, parent_end;
+      size_t regions;
+      if ( !( in >> parent_start >> parent_end >> regions ) || regions > 4096 )
+        return fail();
+      for ( size_t region_index = 0; region_index < regions; ++region_index ) {
+        SampleRegion region;
+        if ( !( in >> region.first >> region.second ) )
+          return fail();
+        if ( i == 0 )
+          candidate.sound.cherry_regions.push_back( region );
+      }
+    }
+  } else if ( version >= 10 ) {
+    if ( !( in >> count ) || count > 4096 )
+      return fail();
+    candidate.sound.cherry_regions.resize( count );
+    for ( auto & region : candidate.sound.cherry_regions )
+      if ( !( in >> region.first >> region.second ) )
+        return fail();
+  }
   if ( candidate.track_db < -60 || candidate.track_db > 12 ||
        candidate.master_db < -60 || candidate.master_db > 12 )
     return fail();

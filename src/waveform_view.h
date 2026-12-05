@@ -25,6 +25,13 @@ public:
     else if ( frame > _begin + _length )
       _begin = frame - _length;
   }
+  void anchor( size_t frame, size_t percent = 25 ) {
+    if ( !_total )
+      return;
+    frame = std::min( frame, _total );
+    const size_t offset = _length * std::min<size_t>( percent, 100 ) / 100;
+    _begin = std::min( frame > offset ? frame - offset : 0, _total - _length );
+  }
   void fit( size_t start, size_t end ) {
     if ( !_total )
       return;

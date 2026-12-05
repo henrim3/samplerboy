@@ -35,6 +35,11 @@ struct ScreenState {
   size_t selected_soundmaker, soundmaker_count, routed_track;
   std::string soundmaker_name;
   std::string sample_filename;
+  bool cherry_pick = false, cherry_pending = false, cherry_exit = false;
+  bool cherry_menu = false, cherry_menu_editing = false;
+  size_t cherry_menu_item = 0;
+  size_t cherry_start = 0, cherry_position = 0, cherry_selected = 0;
+  std::vector<std::pair<size_t, size_t>> cherry_regions;
 };
 
 class ScreenRenderer {

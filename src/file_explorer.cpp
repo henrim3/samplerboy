@@ -98,10 +98,12 @@ void FileExplorer::sort_entries() {
     _entries[i] = std::move( items[i].entry );
 }
 void FileExplorer::move( int direction ) {
-  if ( direction < 0 && _selected > 0 )
-    --_selected;
-  if ( direction > 0 && _selected + 1 < _entries.size() )
-    ++_selected;
+  if ( direction < 0 )
+    _selected -= std::min(
+      _selected, static_cast<size_t>( -static_cast<long long>( direction ) ) );
+  else if ( direction > 0 && !_entries.empty() )
+    _selected += std::min( _entries.size() - 1 - _selected,
+                           static_cast<size_t>( direction ) );
 }
 void FileExplorer::open() {
   if ( _entries.empty() )

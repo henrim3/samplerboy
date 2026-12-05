@@ -81,6 +81,16 @@ void SamplerSoundmaker::chop( size_t count ) {
                          _start + ( _end - _start ) / count * ( i + 1 ) +
                            std::min( i + 1, ( _end - _start ) % count ) );
 }
+bool SamplerSoundmaker::add_chops(
+  const std::vector<std::pair<size_t, size_t>> & regions ) {
+  if ( _chop_index || regions.empty() || regions.size() > 64 - _chops.size() )
+    return false;
+  for ( const auto & region : regions )
+    if ( region.first >= region.second || region.second > frames() )
+      return false;
+  _chops.insert( _chops.end(), regions.begin(), regions.end() );
+  return true;
+}
 void SamplerSoundmaker::select_chop( int direction ) {
   size_t next = _chop_index;
   if ( direction < 0 && next > 0 )

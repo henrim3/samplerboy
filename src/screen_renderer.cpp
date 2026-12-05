@@ -125,7 +125,10 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                 sequence_snap, menu, sequence, save_name, save_error, save_char,
                 mixer_item, track_db, master_db, mixer_levels, track_gains,
                 track_levels, selected_soundmaker, soundmaker_count,
-                routed_track, soundmaker_name, sample_filename] = state;
+                routed_track, soundmaker_name, sample_filename, cherry_pick,
+                cherry_pending, cherry_exit, cherry_menu, cherry_menu_editing,
+                cherry_menu_item, cherry_start, cherry_position,
+                cherry_selected, cherry_regions] = state;
   auto decay = []( float old_value, float new_value ) {
     return std::max( new_value, old_value * 0.90f );
   };
@@ -139,11 +142,16 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
   _meter.master_left = decay( _meter.master_left, mixer_levels.master_left );
   _meter.master_right = decay( _meter.master_right, mixer_levels.master_right );
   WaveformView display_view = view;
+  if ( state.cherry_pick )
+    display_view.follow( state.cherry_position );
   if ( sound.frames() && navigation.page() == Page::Soundmaker ) {
-    if ( item < 2 )
+    if ( state.cherry_pick )
+      display_view = view;
+    else if ( item < 2 )
       view.follow( item == 0 ? sound.start() : sound.end() );
-    display_view = view;
-    if ( item >= 2 )
+    if ( !state.cherry_pick )
+      display_view = view;
+    if ( item >= 2 && !state.cherry_pick )
       display_view.fit( sound.start(), sound.end() );
     if ( display_view.begin() != _peak_begin ||
          display_view.length() != _peak_length ) {
@@ -208,10 +216,62 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                      : soundmaker_name )
                : "No soundmaker" );
     if ( sound.frames() ) {
+      const float wave_top = 20;
+      const float wave_bottom = 114;
+      const float wave_center = ( wave_top + wave_bottom ) / 2;
+      const float wave_amplitude = 45;
       for ( size_t x = 0; x < _peaks.size(); ++x ) {
         float peak = std::min( _peaks[x], 1.0f );
-        SDL_RenderLine( renderer, static_cast<float>( x + 4 ), 67 - peak * 45,
-                        static_cast<float>( x + 4 ), 67 + peak * 45 );
+        SDL_RenderLine( renderer, static_cast<float>( x + 4 ),
+                        wave_center - peak * wave_amplitude,
+                        static_cast<float>( x + 4 ),
+                        wave_center + peak * wave_amplitude );
+      }
+      if ( state.cherry_pick ) {
+        SDL_SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_BLEND );
+        for ( size_t index = 0; index < state.cherry_regions.size(); ++index ) {
+          const auto & region = state.cherry_regions[index];
+          size_t begin = std::max( region.first, display_view.begin() );
+          size_t end = std::min( region.second,
+                                 display_view.begin() + display_view.length() );
+          if ( begin >= end )
+            continue;
+          float x =
+            4.0f + 311.0f * static_cast<float>( begin - display_view.begin() ) /
+                     static_cast<float>( display_view.length() );
+          float right =
+            4.0f + 311.0f * static_cast<float>( end - display_view.begin() ) /
+                     static_cast<float>( display_view.length() );
+          SDL_SetRenderDrawColor(
+            renderer, index == state.cherry_selected ? 255 : 90,
+            index == state.cherry_selected ? 190 : 180, 55,
+            index == state.cherry_selected ? 90 : 45 );
+          SDL_FRect tint{ x, wave_top - 2, right - x,
+                          wave_bottom - wave_top + 4 };
+          SDL_RenderFillRect( renderer, &tint );
+        }
+        if ( state.cherry_pending ) {
+          const size_t begin =
+            std::max( std::min( state.cherry_start, state.cherry_position ),
+                      display_view.begin() );
+          const size_t end =
+            std::min( std::max( state.cherry_start, state.cherry_position ),
+                      display_view.begin() + display_view.length() );
+          if ( begin < end ) {
+            float x =
+              4.0f + 311.0f *
+                       static_cast<float>( begin - display_view.begin() ) /
+                       static_cast<float>( display_view.length() );
+            float right =
+              4.0f + 311.0f * static_cast<float>( end - display_view.begin() ) /
+                       static_cast<float>( display_view.length() );
+            SDL_SetRenderDrawColor( renderer, 70, 245, 125, 85 );
+            SDL_FRect tint{ x, wave_top - 2, right - x,
+                            wave_bottom - wave_top + 4 };
+            SDL_RenderFillRect( renderer, &tint );
+          }
+        }
+        SDL_SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_NONE );
       }
       if ( sampler && sampler->chop_index() == 0 ) {
         SDL_SetRenderDrawColor( renderer, 255, 210, 70, 255 );
@@ -224,7 +284,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
               4.0f + 311.0f *
                        static_cast<float>( frame - display_view.begin() ) /
                        static_cast<float>( display_view.length() );
-            SDL_RenderLine( renderer, x, 20, x, 114 );
+            SDL_RenderLine( renderer, x, wave_top, x, wave_bottom );
           }
         }
       }
@@ -237,14 +297,97 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                            static_cast<float>( display_view.length() );
         SDL_SetRenderDrawColor( renderer, start ? 80 : 255, start ? 240 : 120,
                                 start ? 120 : 100, 255 );
-        SDL_RenderLine( renderer, x, 20, x, 114 );
+        SDL_RenderLine( renderer, x, wave_top, x, wave_bottom );
         SDL_RenderDebugText(
           renderer, start ? std::min( x, 307.0f ) : std::max( 4.0f, x - 8.0f ),
-          start ? 20 : 106, start ? "S" : "E" );
+          start ? wave_top : wave_bottom - 8, start ? "S" : "E" );
       };
       marker( sound.start(), true );
       marker( sound.end(), false );
-      if ( sequence.sample_playing &&
+      if ( state.cherry_pick ) {
+        for ( size_t index = 0; index < state.cherry_regions.size(); ++index ) {
+          const auto & region = state.cherry_regions[index];
+          SDL_SetRenderDrawColor(
+            renderer, index == state.cherry_selected ? 255 : 220,
+            index == state.cherry_selected ? 230 : 160, 60, 255 );
+          for ( size_t frame : { region.first, region.second } )
+            if ( frame >= display_view.begin() &&
+                 frame <= display_view.begin() + display_view.length() ) {
+              float x =
+                4.0f + 311.0f *
+                         static_cast<float>( frame - display_view.begin() ) /
+                         static_cast<float>( display_view.length() );
+              SDL_RenderLine( renderer, x, wave_top - 2, x, wave_bottom + 2 );
+            }
+        }
+        if ( state.cherry_pending ) {
+          SDL_SetRenderDrawColor( renderer, 80, 240, 120, 255 );
+          if ( state.cherry_start >= display_view.begin() &&
+               state.cherry_start <=
+                 display_view.begin() + display_view.length() ) {
+            float x = 4.0f + 311.0f *
+                               static_cast<float>( state.cherry_start -
+                                                   display_view.begin() ) /
+                               static_cast<float>( display_view.length() );
+            SDL_RenderLine( renderer, x, wave_top - 2, x, wave_bottom + 2 );
+            SDL_RenderDebugText( renderer, std::min( x, 294.0f ), wave_top,
+                                 "START" );
+          }
+        }
+        SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+        if ( state.cherry_menu ) {
+          menu_box( renderer, 120, 104 );
+          line( 126, "Cherry Pick regions" );
+          const size_t create_item = state.cherry_regions.size() * 2;
+          const size_t exit_item = create_item + 1;
+          const size_t first =
+            state.cherry_menu_item > 3 ? state.cherry_menu_item - 3 : 0;
+          for ( size_t row = 0; row < 4 && first + row <= exit_item; ++row ) {
+            const size_t index = first + row;
+            std::string label;
+            if ( index == create_item )
+              label = state.cherry_regions.empty() ? "No regions to create"
+                                                   : "Create Samplers";
+            else if ( index == exit_item )
+              label = "Exit Cherry Pick";
+            else {
+              const auto & region = state.cherry_regions[index / 2];
+              label =
+                "Region " + std::to_string( index / 2 + 1 ) +
+                ( index % 2 ? " End: " + std::to_string( region.second )
+                            : " Start: " + std::to_string( region.first ) );
+            }
+            line( 146.0f + row * 16,
+                  std::string( index == state.cherry_menu_item
+                                 ? ( state.cherry_menu_editing ? "* " : "> " )
+                                 : "  " ) +
+                    label );
+          }
+          if ( show_controls )
+            line( 210, state.cherry_menu_editing
+                         ? "Left/Right: Adjust  A/B: Done"
+                         : "Up/Down: Select  A: Edit  B: Deselect" );
+        } else {
+          line( 126, "CHERRY PICK  " +
+                       std::to_string( state.cherry_regions.size() ) +
+                       " regions" );
+        }
+        if ( !state.cherry_menu && show_controls ) {
+          line( 146, state.cherry_pending ? "START SET  A: End  B: Stop"
+                                          : "A: Mark  X: Play/Pause" );
+          line( 162, "L/R: Seek  Up/Down: Fast seek" );
+          line( 178, "R2+L/R: Select  R2+X: Delete" );
+          line( 194, "Select: Region menu" );
+          line( 210, "B: Stop  Select: Menu" );
+        }
+        if ( state.cherry_exit ) {
+          menu_box( renderer, 78, 52 );
+          line( 88, "Exit Cherry Pick?" );
+          if ( show_controls )
+            line( 106, "A: Exit   B: Continue" );
+        }
+      }
+      if ( ( sequence.sample_playing || state.cherry_pick ) &&
            sequence.sample_position >= display_view.begin() &&
            sequence.sample_position <=
              display_view.begin() + display_view.length() ) {
@@ -253,20 +396,24 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                                                display_view.begin() ) /
                            static_cast<float>( display_view.length() );
         SDL_SetRenderDrawColor( renderer, 100, 200, 255, 255 );
-        SDL_RenderLine( renderer, x, 20, x, 114 );
+        SDL_RenderLine( renderer, x, wave_top, x, wave_bottom );
       }
       SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
-      line( 126, sample_filename.empty() ? "Embedded audio" : sample_filename );
-      line( 146, std::string( item == 0 ? ( editing ? "* " : "> " ) : "  " ) +
-                   "Start: " + std::to_string( sound.start() ) );
-      line( 162, std::string( item == 1 ? ( editing ? "* " : "> " ) : "  " ) +
-                   "End:   " + std::to_string( sound.end() ) );
-      line( 178, std::string( item == 2 ? ( editing ? "* " : "> " ) : "  " ) +
-                   "Mode:  " + ( sound.gated() ? "Gated" : "One shot" ) );
-      line( 194, std::string( item == 3 ? ( editing ? "* " : "> " ) : "  " ) +
-                   "Pitch: " + std::to_string( sound.pitch() ) + " semitones" );
-      if ( show_controls )
-        line( 220, "A: Edit  X: Play" );
+      if ( !state.cherry_pick ) {
+        line( 126,
+              sample_filename.empty() ? "Embedded audio" : sample_filename );
+        line( 146, std::string( item == 0 ? ( editing ? "* " : "> " ) : "  " ) +
+                     "Start: " + std::to_string( sound.start() ) );
+        line( 162, std::string( item == 1 ? ( editing ? "* " : "> " ) : "  " ) +
+                     "End:   " + std::to_string( sound.end() ) );
+        line( 178, std::string( item == 2 ? ( editing ? "* " : "> " ) : "  " ) +
+                     "Mode:  " + ( sound.gated() ? "Gated" : "One shot" ) );
+        line( 194, std::string( item == 3 ? ( editing ? "* " : "> " ) : "  " ) +
+                     "Pitch: " + std::to_string( sound.pitch() ) +
+                     " semitones" );
+        if ( show_controls )
+          line( 220, "A: Edit  X: Play" );
+      }
     } else {
       line( 120, "Load audio in File Explorer" );
     }
@@ -492,6 +639,9 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                                : "  " ) +
                   "Link chops: " + ( sampler->chop_link() ? "On" : "Off" ) );
         }
+        line( 160,
+              std::string( menu_item == ( sampler ? 4 : 2 ) ? "> " : "  " ) +
+                "Cherry Pick" );
       } else
         line( 96, "No options" );
     }

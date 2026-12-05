@@ -12,6 +12,7 @@ SoundState AudioSoundmaker::state() const {
   result.sequence_bars = _sequence_bars;
   result.gated = _gated;
   result.events = _steps;
+  result.cherry_regions = _cherry_regions;
   return result;
 }
 bool AudioSoundmaker::apply_state( const SoundState & state ) {
@@ -19,6 +20,11 @@ bool AudioSoundmaker::apply_state( const SoundState & state ) {
        state.pitch > 24 || state.tempo < 40 || state.tempo > 240 ||
        state.sequence_bars < 1 || state.sequence_bars > 4 )
     return false;
+  if ( state.cherry_regions.size() > 4096 )
+    return false;
+  for ( const auto & region : state.cherry_regions )
+    if ( region.first >= region.second || region.second > frames() )
+      return false;
   const size_t rows = state.chops.empty() ? 1 : state.chops.size();
   if ( rows > 64 )
     return false;
@@ -41,6 +47,7 @@ bool AudioSoundmaker::apply_state( const SoundState & state ) {
   _sequence_bars = state.sequence_bars;
   _gated = state.gated;
   _steps = state.events;
+  _cherry_regions = state.cherry_regions;
   _transport = _playing = _trigger_step = false;
   _event_ticks = _phase = _sequence_step = 0;
   return true;
@@ -49,6 +56,7 @@ bool AudioSoundmaker::apply_state( const SoundState & state ) {
 void AudioSoundmaker::set_samples( std::vector<float> samples ) {
   _samples = std::move( samples );
   _steps = {};
+  _cherry_regions.clear();
   _transport = false;
   _phase = 0;
   _trigger_step = false;
@@ -60,6 +68,7 @@ void AudioSoundmaker::set_samples( std::vector<float> samples ) {
   _playing = false;
   _pitch = 0;
   _pitch_rate = 1;
+  _playback_rate = 1;
 }
 void AudioSoundmaker::adjust_pitch( int semitones ) {
   _pitch = std::clamp( _pitch + semitones, -24, 24 );
@@ -80,6 +89,7 @@ void AudioSoundmaker::adjust_end( int delta ) {
     _end += std::min( frames() - _end, static_cast<size_t>( delta ) );
 }
 void AudioSoundmaker::press( bool preview_end ) {
+  _playback_rate = 1;
   _event_ticks = 0;
   _position =
     preview_end
@@ -87,6 +97,31 @@ void AudioSoundmaker::press( bool preview_end ) {
       : _start;
   _play_end = _end;
   _playing = _start < _end;
+}
+void AudioSoundmaker::seek( size_t frame ) {
+  _playback_rate = 1;
+  _position = std::min( frame, frames() );
+  _play_end = frames();
+  _playing = false;
+}
+void AudioSoundmaker::preview( size_t start, size_t end ) {
+  _playback_rate = 1;
+  _position = std::min( start, frames() );
+  _play_end = std::min( end, frames() );
+  _playing = _position < _play_end;
+}
+void AudioSoundmaker::scrub( size_t start, size_t end, double rate ) {
+  preview( start, end );
+  _playback_rate = std::max( 0.25, rate );
+}
+void AudioSoundmaker::toggle_preview() {
+  if ( _playing )
+    _playing = false;
+  else if ( _position < frames() ) {
+    if ( _play_end > frames() )
+      _play_end = frames();
+    _playing = true;
+  }
 }
 void AudioSoundmaker::release() {
   if ( _gated )
@@ -206,7 +241,7 @@ void AudioSoundmaker::render( float * output, size_t count, int output_rate ) {
           output[2 * i + channel] =
             _samples[2 * frame + channel] * ( 1 - fraction ) +
             _samples[2 * next + channel] * fraction;
-        _position += _pitch_rate * _sample_rate / output_rate;
+        _position += _pitch_rate * _playback_rate * _sample_rate / output_rate;
         if ( _position >= _play_end || _position >= frames() )
           _playing = false;
       }
