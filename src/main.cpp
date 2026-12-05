@@ -286,8 +286,11 @@ int main( int, char ** ) {
           SDL_UnlockAudioStream( preview_stream );
         }
         lock();
-        for ( auto & maker : tracks.soundmakers )
-          maker->sound().release();
+        if ( event.type == SDL_EVENT_WINDOW_FOCUS_LOST ||
+             event.type == SDL_EVENT_GAMEPAD_REMOVED ||
+             navigation.page() != Page::Soundmaker )
+          for ( auto & maker : tracks.soundmakers )
+            maker->sound().release();
         unlock();
       }
       if ( !cherry_pick && ( r2_key || r2_pad ) && ( up || down ) &&
@@ -303,6 +306,8 @@ int main( int, char ** ) {
           item = 0;
           sequence_row = 0;
           view.reset( selected.sound().frames() );
+          if ( sampler )
+            view.fit( selected.sound().start(), selected.sound().end() );
           screens.reset();
         }
         continue;
@@ -727,6 +732,10 @@ int main( int, char ** ) {
                     has_soundmaker
                       ? tracks.soundmakers[tracks.selected]->sound().frames()
                       : 0 );
+                  if ( sampler && has_soundmaker )
+                    view.fit(
+                      tracks.soundmakers[tracks.selected]->sound().start(),
+                      tracks.soundmakers[tracks.selected]->sound().end() );
                   screens.reset();
                   navigation.show_soundmaker();
                 }
@@ -969,7 +978,7 @@ int main( int, char ** ) {
             held_input = 0;
             if ( previous_chop != sampler_sound.chop_index() ) {
               view.reset( sound.frames() );
-              if ( sampler_sound.chop_index() )
+              if ( sampler )
                 view.fit( sound.start(), sound.end() );
             }
           }
@@ -979,7 +988,7 @@ int main( int, char ** ) {
           view.zoom( zoom_in, item == 1 ? sound.end() : sound.start() );
         if ( trigger && sound.frames() ) {
           lock();
-          sound.press( item == 1 );
+          sound.toggle_playback( item == 1 );
           unlock();
         }
         if ( !editing && !sound.frames() ) {

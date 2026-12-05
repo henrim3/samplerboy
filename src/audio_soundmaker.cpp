@@ -142,6 +142,17 @@ void AudioSoundmaker::toggle_preview() {
     _playing = true;
   }
 }
+void AudioSoundmaker::toggle_playback( bool preview_end ) {
+  if ( _playing ) {
+    _playing = false;
+  } else if ( _position < _start || _position >= _end ||
+              _position >= _play_end ) {
+    press( preview_end );
+  } else {
+    _play_end = _end;
+    _playing = true;
+  }
+}
 void AudioSoundmaker::release() {
   if ( _gated )
     _playing = false;

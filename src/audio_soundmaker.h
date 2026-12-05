@@ -45,6 +45,7 @@ public:
   void preview( size_t start, size_t end );
   void scrub( size_t start, size_t end, double rate = 2.0 );
   void toggle_preview();
+  void toggle_playback( bool preview_end = false );
   void release();
   void render( float * output, size_t frames, int output_rate = 0 );
   void toggle_transport();

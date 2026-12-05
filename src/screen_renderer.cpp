@@ -150,11 +150,13 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
   if ( sound.frames() && navigation.page() == Page::Soundmaker ) {
     if ( state.cherry_pick )
       display_view = view;
+    else if ( state.sequence.sample_playing )
+      view.anchor( state.sequence.sample_position, 25 );
     else if ( item < 2 )
       view.follow( item == 0 ? sound.start() : sound.end() );
     if ( !state.cherry_pick )
       display_view = view;
-    if ( item >= 2 && !state.cherry_pick )
+    if ( item >= 2 && !state.cherry_pick && !state.sequence.sample_playing )
       display_view.fit( sound.start(), sound.end() );
     if ( display_view.begin() != _peak_begin ||
          display_view.length() != _peak_length ) {
@@ -229,6 +231,32 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                         wave_center - peak * wave_amplitude,
                         static_cast<float>( x + 4 ),
                         wave_center + peak * wave_amplitude );
+      }
+      if ( !state.cherry_pick ) {
+        const size_t visible_begin = display_view.begin();
+        const size_t visible_end = visible_begin + display_view.length();
+        const size_t selected_begin =
+          std::clamp( sound.start(), visible_begin, visible_end );
+        const size_t selected_end =
+          std::clamp( sound.end(), visible_begin, visible_end );
+        auto x_for_frame = [&]( size_t frame ) {
+          return 4.0f + 311.0f * static_cast<float>( frame - visible_begin ) /
+                          static_cast<float>( display_view.length() );
+        };
+        SDL_SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_BLEND );
+        SDL_SetRenderDrawColor( renderer, 0, 0, 0, 145 );
+        if ( selected_begin > visible_begin ) {
+          SDL_FRect dim{ 4, wave_top - 2, x_for_frame( selected_begin ) - 4,
+                         wave_bottom - wave_top + 4 };
+          SDL_RenderFillRect( renderer, &dim );
+        }
+        if ( selected_end < visible_end ) {
+          SDL_FRect dim{ x_for_frame( selected_end ), wave_top - 2,
+                         315 - x_for_frame( selected_end ),
+                         wave_bottom - wave_top + 4 };
+          SDL_RenderFillRect( renderer, &dim );
+        }
+        SDL_SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_NONE );
       }
       if ( state.cherry_pick ) {
         SDL_SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_BLEND );
@@ -415,7 +443,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                      "Pitch: " + std::to_string( sound.pitch() ) +
                      " semitones" );
         if ( show_controls )
-          line( 220, "A: Edit  X: Play" );
+          line( 220, "A: Edit  X: Play/Pause" );
       }
     } else {
       line( 120, "Load audio in File Explorer" );
