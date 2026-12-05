@@ -2,6 +2,79 @@
 #include "sequencer_controls.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#elif defined( __linux__ )
+#include <fstream>
+#include <sstream>
+#endif
+
+static std::string system_usage() {
+  static Uint64 last_update = 0;
+  static std::uint64_t previous_total = 0, previous_idle = 0;
+  static std::string cpu = "--", ram = "--";
+  const Uint64 now = SDL_GetTicks();
+  if ( last_update && now - last_update < 1000 )
+    return "CPU " + cpu + "%  RAM " + ram + "%";
+  last_update = now ? now : 1;
+  std::uint64_t total = 0, idle = 0;
+#ifdef _WIN32
+  FILETIME idle_time, kernel_time, user_time;
+  auto value = []( FILETIME time ) {
+    return ( static_cast<std::uint64_t>( time.dwHighDateTime ) << 32 ) |
+           time.dwLowDateTime;
+  };
+  if ( GetSystemTimes( &idle_time, &kernel_time, &user_time ) ) {
+    idle = value( idle_time );
+    total = value( kernel_time ) + value( user_time );
+  }
+  MEMORYSTATUSEX memory{};
+  memory.dwLength = sizeof( memory );
+  ram = GlobalMemoryStatusEx( &memory ) ? std::to_string( memory.dwMemoryLoad )
+                                        : "--";
+#elif defined( __linux__ )
+  std::ifstream stat( "/proc/stat" );
+  std::string line, label;
+  if ( std::getline( stat, line ) ) {
+    std::istringstream values( line );
+    std::uint64_t user, nice, system, idle_time, iowait, irq, softirq, steal;
+    if ( values >> label >> user >> nice >> system >> idle_time >> iowait >>
+           irq >> softirq >> steal &&
+         label == "cpu" ) {
+      idle = idle_time + iowait;
+      total = user + nice + system + idle + irq + softirq + steal;
+    }
+  }
+  std::ifstream meminfo( "/proc/meminfo" );
+  std::uint64_t memory_total = 0, available = 0, amount;
+  bool have_available = false;
+  while ( std::getline( meminfo, line ) ) {
+    std::istringstream values( line );
+    if ( values >> label >> amount ) {
+      if ( label == "MemTotal:" )
+        memory_total = amount;
+      else if ( label == "MemAvailable:" ) {
+        available = amount;
+        have_available = true;
+      }
+    }
+  }
+  ram = memory_total && have_available && available <= memory_total
+          ? std::to_string( ( memory_total - available ) * 100 / memory_total )
+          : "--";
+#endif
+  cpu = "--";
+  if ( previous_total && total > previous_total && idle >= previous_idle &&
+       idle - previous_idle <= total - previous_total )
+    cpu = std::to_string( 100 - ( idle - previous_idle ) * 100 /
+                                  ( total - previous_total ) );
+  previous_total = total;
+  previous_idle = idle;
+  return "CPU " + cpu + "%  RAM " + ram + "%";
+}
 
 static void menu_box( SDL_Renderer * renderer, float y, float height ) {
   SDL_FRect box{ 16, y, 288, height };
@@ -348,7 +421,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
   if ( menu != Menu::None ) {
     menu_box( renderer, 50, 150 );
     if ( menu == Menu::Global ) {
-      line( 70, "Global menu" );
+      line( 70, "Global menu  " + system_usage() );
       for ( size_t i = 0; i < pages.size(); ++i )
         line(
           88.0f + i * 16.0f,
