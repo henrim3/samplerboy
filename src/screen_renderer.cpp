@@ -50,10 +50,17 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                 sound_menu, has_soundmaker, chop_edit, menu_editing,
                 show_controls, sequence_row, sequence_column, sequence_zoom,
                 sequence_snap, menu, sequence, save_name, save_error, save_char,
-                mixer_item, track_db, master_db, mixer_levels] = state;
+                mixer_item, track_db, master_db, mixer_levels, track_gains,
+                track_levels, selected_soundmaker, soundmaker_count,
+                routed_track, soundmaker_name, sample_filename] = state;
   auto decay = []( float old_value, float new_value ) {
     return std::max( new_value, old_value * 0.90f );
   };
+  if ( soundmaker_count && navigation.page() != Page::FileExplorer )
+    SDL_RenderDebugText( renderer, 216, 4,
+                         ( std::to_string( selected_soundmaker + 1 ) + "/" +
+                           std::to_string( soundmaker_count ) )
+                           .c_str() );
   _meter.track_left = decay( _meter.track_left, mixer_levels.track_left );
   _meter.track_right = decay( _meter.track_right, mixer_levels.track_right );
   _meter.master_left = decay( _meter.master_left, mixer_levels.master_left );
@@ -121,13 +128,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
     if ( show_controls )
       line( 220, "Up/Down  A: Open  B: Back" );
   } else if ( navigation.page() == Page::Soundmaker ) {
-    line( 4, !has_soundmaker ? "No soundmaker"
-             : sampler ? ( sampler->chop_index()
-                             ? "Sampler - Chop " +
-                                 std::to_string( sampler->chop_index() ) + "/" +
-                                 std::to_string( sampler->chop_count() )
-                             : "Sampler - Main" )
-                       : "Audio Soundmaker" );
+    line( 4, has_soundmaker ? soundmaker_name : "No soundmaker" );
     if ( sound.frames() ) {
       for ( size_t x = 0; x < _peaks.size(); ++x ) {
         float peak = std::min( _peaks[x], 1.0f );
@@ -177,7 +178,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
         SDL_RenderLine( renderer, x, 20, x, 114 );
       }
       SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
-      line( 126, message );
+      line( 126, sample_filename.empty() ? "Embedded audio" : sample_filename );
       line( 146, std::string( item == 0 ? ( editing ? "* " : "> " ) : "  " ) +
                    "Start: " + std::to_string( sound.start() ) );
       line( 162, std::string( item == 1 ? ( editing ? "* " : "> " ) : "  " ) +
@@ -199,8 +200,8 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                           show_controls );
     }
   } else if ( navigation.page() == Page::Sequencer ) {
-    line( 4, std::string( "Sequencer " ) +
-               ( sequence.playing ? "PLAY" : "STOP" ) + "  " +
+    line( 4, ( soundmaker_name.empty() ? "No soundmaker" : soundmaker_name ) +
+               "  " + ( sequence.playing ? "PLAY" : "STOP" ) + "  " +
                std::to_string( sequence.tempo ) + " BPM" );
     size_t first_col = sequence_column / sequence_zoom * sequence_zoom;
     line( 20, "    Bar " + std::to_string( sequence_column / 64 + 1 ) +
@@ -285,14 +286,8 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
       line( 204, "A: Place/Delete  L1/L2: Zoom" );
     }
   } else if ( navigation.page() == Page::EffectsMixer ) {
+    SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
     line( 4, "Mixer" );
-    SDL_RenderDebugText( renderer, 36, 24,
-                         mixer_item == 0 ? "> TRACK" : "  TRACK" );
-    SDL_RenderDebugText( renderer, 180, 24,
-                         mixer_item == 1 ? "> MASTER" : "  MASTER" );
-    SDL_RenderDebugText( renderer, 36, 38,
-                         has_soundmaker ? ( sampler ? "Sampler" : "Audio" )
-                                        : "No track" );
     auto draw_meter = [&]( float x, float value ) {
       float db = value > 0 ? 20.0f * std::log10( value ) : -60.0f;
       float level = std::clamp( ( db + 60.0f ) / 60.0f, 0.0f, 1.0f );
@@ -314,21 +309,35 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
         SDL_RenderFillRect( renderer, &block );
       }
     };
-    draw_meter( 52, _meter.track_left );
-    draw_meter( 72, _meter.track_right );
-    draw_meter( 196, _meter.master_left );
-    draw_meter( 216, _meter.master_right );
+    for ( size_t i = 0; i < track_gains.size(); ++i ) {
+      float x = 4.0f + static_cast<float>( i ) * 61;
+      std::string label =
+        std::string( mixer_item == static_cast<int>( i ) ? ">" : " " ) + "T" +
+        std::to_string( i + 1 );
+      SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+      SDL_RenderDebugText( renderer, x, 24, label.c_str() );
+      if ( has_soundmaker && routed_track == i ) {
+        SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+        SDL_RenderDebugText( renderer, x, 38, "ROUTE" );
+      }
+      draw_meter( x, track_levels[i].track_left );
+      draw_meter( x + 19, track_levels[i].track_right );
+      SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+      SDL_RenderDebugText( renderer, x, 194,
+                           std::to_string( track_gains[i] ).c_str() );
+    }
+    float master_x = 4.0f + static_cast<float>( track_gains.size() ) * 61;
     SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
-    SDL_RenderDebugText( renderer, 56, 180, "L  R" );
-    SDL_RenderDebugText( renderer, 200, 180, "L  R" );
     SDL_RenderDebugText(
-      renderer, 36, 194,
-      ( "Gain: " + std::to_string( track_db ) + " dB" ).c_str() );
-    SDL_RenderDebugText(
-      renderer, 180, 194,
-      ( "Gain: " + std::to_string( master_db ) + " dB" ).c_str() );
+      renderer, master_x, 24,
+      mixer_item == static_cast<int>( track_gains.size() ) ? ">M" : " M" );
+    draw_meter( master_x, _meter.master_left );
+    draw_meter( master_x + 19, _meter.master_right );
+    SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+    SDL_RenderDebugText( renderer, master_x, 194,
+                         std::to_string( master_db ).c_str() );
     if ( show_controls )
-      line( 220, "Left/Right: Track  Up/Down: Gain" );
+      line( 220, "Left/Right: Track  A: Route" );
   } else
     line( 110, navigation.title() );
   if ( menu != Menu::None ) {
@@ -389,8 +398,11 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
       } else if ( navigation.page() == Page::Soundmaker && has_soundmaker ) {
         line( 96, std::string( menu_item == 0 ? "> " : "  " ) +
                     "Switch soundmaker" );
+        line( 112, std::string( menu_item == 1 ? ( menu_editing ? "* " : "> " )
+                                               : "  " ) +
+                     "Track: " + std::to_string( routed_track + 1 ) );
         if ( sampler && sampler->chop_index() == 0 )
-          line( 112, std::string( menu_item == 1 ? ( chop_edit ? "* " : "> " )
+          line( 128, std::string( menu_item == 2 ? ( chop_edit ? "* " : "> " )
                                                  : "  " ) +
                        "Chop: " + std::to_string( chop_count ) +
                        ( chop_edit && show_controls ? "  A: Apply" : "" ) );
@@ -398,7 +410,10 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
         line( 96, "No options" );
     }
     if ( show_controls && menu != Menu::SaveProject )
-      line( 184, "B: Back" );
+      line( 184, navigation.page() == Page::Soundmaker && menu_item == 1
+                   ? ( menu_editing ? "A: Done  Left/Right: Change"
+                                    : "A: Edit  Up/Down: Select" )
+                   : "B: Back" );
   }
   if ( show_controls )
     line( 231, "Keys: WASD J/K/L/; U/I/O/P ,/." );

@@ -2,6 +2,7 @@
 #include "audio_soundmaker.h"
 #include <filesystem>
 #include <string>
+#include <vector>
 
 struct Project {
   std::filesystem::path sample;
@@ -11,6 +12,12 @@ struct Project {
   int sample_rate = 48000;
   std::vector<float> audio;
   int track_db = 0, master_db = 0;
+  bool multi = false;
+  size_t selected = 0, route = 0;
+  std::vector<int> track_gains;
+  std::vector<Project> soundmakers;
+  std::string name;
+  std::string filename;
 };
 
 bool save_project( const std::filesystem::path & path, const Project & project,

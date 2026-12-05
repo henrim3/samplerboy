@@ -1,9 +1,72 @@
 #include "audio_soundmaker.h"
 #include "mixer.h"
+#include "tracks.h"
 #include <cassert>
 #include <cmath>
 
 int main() {
+  Tracks tracks;
+  tracks.tracks.push_back( std::make_unique<Mixer>() );
+  tracks.tracks.push_back( std::make_unique<Mixer>() );
+  tracks.soundmakers.push_back( std::make_unique<Soundmaker>() );
+  tracks.soundmakers.push_back( std::make_unique<Soundmaker>() );
+  assert( !tracks.select_soundmaker( -1 ) );
+  assert( tracks.select_soundmaker( 1 ) && tracks.selected == 1 );
+  assert( !tracks.select_soundmaker( 1 ) );
+  assert( !tracks.route_selected( 2 ) );
+  assert( tracks.route_selected( 1 ) );
+  assert( tracks.soundmakers[1]->track == 1 );
+  assert( tracks.route_selected( 0 ) );
+  assert( tracks.select_soundmaker( -1 ) && tracks.selected == 0 );
+  tracks.soundmakers[0]->audio.set_samples( { 0.25f, 0.25f, 0.25f, 0.25f } );
+  tracks.soundmakers[1]->audio.set_samples( { 0.5f, 0.5f, 0.5f, 0.5f } );
+  tracks.soundmakers[0]->audio.press();
+  tracks.soundmakers[1]->audio.press();
+  float sum[4];
+  tracks.render( sum, 2, 48000 );
+  assert( std::abs( sum[0] - 0.75f ) < 0.001f );
+  assert( std::abs( tracks.tracks[0]->take_levels().track_left - 0.75f ) <
+          0.001f );
+  assert( tracks.tracks[1]->take_levels().track_left == 0 );
+  assert( std::abs( tracks.master.take_levels().master_left - 0.75f ) <
+          0.001f );
+  tracks.soundmakers[1]->track = 1;
+  tracks.tracks[1]->set_track_db( -6 );
+  tracks.soundmakers[0]->audio.press();
+  tracks.soundmakers[1]->audio.press();
+  tracks.render( sum, 2, 48000 );
+  assert( std::abs( sum[0] - 0.5006f ) < 0.001f );
+  assert( std::abs( tracks.tracks[0]->take_levels().track_left - 0.25f ) <
+          0.001f );
+  tracks.soundmakers[0]->audio.place_event( 0, 0 );
+  tracks.soundmakers[1]->audio.place_event( 0, 0 );
+  tracks.adjust_tempo( 12 );
+  tracks.adjust_sequence_bars( -1 );
+  tracks.toggle_transport();
+  tracks.render( sum, 2, 48000 );
+  assert( std::abs( sum[0] - 0.5006f ) < 0.001f );
+  assert( tracks.soundmakers[0]->audio.tempo() == 100 );
+  assert( tracks.soundmakers[1]->audio.tempo() == 100 );
+  assert( tracks.soundmakers[0]->audio.sequence_bars() == 3 );
+  assert( tracks.soundmakers[1]->audio.sequence_bars() == 3 );
+  tracks.toggle_transport();
+  assert( !tracks.soundmakers[0]->audio.transport_playing() );
+  assert( !tracks.soundmakers[1]->audio.transport_playing() );
+  tracks.toggle_transport();
+  float elapsed[2000];
+  tracks.render( elapsed, 1000, 48000 );
+  auto added = std::make_unique<Soundmaker>();
+  added->audio.set_samples( { 0.1f, 0.1f } );
+  tracks.add_soundmaker( std::move( added ) );
+  assert( tracks.selected == 2 );
+  assert( tracks.soundmakers[2]->audio.transport_playing() );
+  assert( tracks.soundmakers[2]->audio.tempo() == 100 );
+  assert( tracks.soundmakers[2]->audio.sequence_bars() == 3 );
+  assert( tracks.soundmakers[2]->audio.play_step() ==
+          tracks.soundmakers[0]->audio.play_step() );
+  tracks.render( elapsed, 1000, 48000 );
+  assert( tracks.soundmakers[2]->audio.play_step() ==
+          tracks.soundmakers[0]->audio.play_step() );
   Mixer mixer;
   mixer.set_track_db( -6 );
   mixer.set_master_db( 6 );

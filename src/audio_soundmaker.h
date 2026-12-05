@@ -38,8 +38,9 @@ public:
   }
   void press( bool preview_end = false );
   void release();
-  void render( float * output, size_t frames );
+  void render( float * output, size_t frames, int output_rate = 0 );
   void toggle_transport();
+  void sync_transport( const AudioSoundmaker & other );
   void stop() {
     _playing = _transport = _trigger_step = false;
     _event_ticks = 0;

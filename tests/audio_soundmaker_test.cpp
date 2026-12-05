@@ -7,6 +7,14 @@
 #include <fstream>
 
 int main() {
+  AudioSoundmaker resampled;
+  resampled.set_samples( { 0, 0, 1, 1, 0, 0 } );
+  resampled.set_sample_rate( 2 );
+  resampled.press();
+  float resampled_audio[8];
+  resampled.render( resampled_audio, 4, 4 );
+  assert( resampled_audio[0] == 0 && resampled_audio[2] == 0.5f &&
+          resampled_audio[4] == 1 && resampled_audio[6] == 0.5f );
   WaveformView view;
   view.reset( 31200 );
   assert( view.scale( 1 ) == 25 && view.scale( -10 ) == -250 );

@@ -10,7 +10,7 @@ set(SDL_SHARED OFF CACHE BOOL "Build SDL as a shared library")
 set(SDL_STATIC ON CACHE BOOL "Build SDL as a static library")
 FetchContent_MakeAvailable(SDL3)
 
-add_library(navigation src/navigation.cpp src/file_explorer.cpp src/audio_soundmaker.cpp src/sampler_soundmaker.cpp src/load_wav.cpp src/project.cpp src/mixer.cpp)
+add_library(navigation src/navigation.cpp src/file_explorer.cpp src/audio_soundmaker.cpp src/sampler_soundmaker.cpp src/load_wav.cpp src/project.cpp src/mixer.cpp src/tracks.cpp)
 target_compile_features(navigation PUBLIC cxx_std_17)
 target_include_directories(navigation PUBLIC src)
 target_link_libraries(navigation PUBLIC SDL3::SDL3)

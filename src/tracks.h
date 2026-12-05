@@ -1,0 +1,35 @@
+#pragma once
+#include "audio_soundmaker.h"
+#include "mixer.h"
+#include "sampler_soundmaker.h"
+#include <memory>
+#include <string>
+#include <vector>
+
+struct Soundmaker {
+  AudioSoundmaker audio;
+  SamplerSoundmaker sampler;
+  bool is_sampler = false;
+  size_t track = 0;
+  std::string name;
+  std::string filename;
+
+  AudioSoundmaker & sound() {
+    return is_sampler ? static_cast<AudioSoundmaker &>( sampler ) : audio;
+  }
+};
+
+class Tracks {
+public:
+  std::vector<std::unique_ptr<Soundmaker>> soundmakers;
+  std::vector<std::unique_ptr<Mixer>> tracks;
+  Mixer master;
+  size_t selected = 0;
+  void add_soundmaker( std::unique_ptr<Soundmaker> soundmaker );
+  bool select_soundmaker( int direction );
+  bool route_selected( size_t track );
+  void render( float * output, size_t frames, int rate );
+  void toggle_transport();
+  void adjust_tempo( int delta );
+  void adjust_sequence_bars( int delta );
+};

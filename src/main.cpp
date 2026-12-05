@@ -25,23 +25,19 @@ int main( int, char ** ) {
     SDL_Quit();
     return 1;
   }
-  AudioSoundmaker audio_sound;
   AudioSoundmaker preview_sound;
-  SamplerSoundmaker sampler_sound;
-  Mixer mixer;
-  AudioOutput audio_output{ audio_sound, mixer },
-    sampler_output{ sampler_sound, mixer },
-    preview_output{ preview_sound, mixer };
-  SDL_AudioStream * audio_stream = open_audio_output( audio_output );
-  SDL_AudioStream * sampler_stream = open_audio_output( sampler_output );
+  Soundmaker empty_soundmaker;
+  Tracks tracks;
+  for ( int i = 0; i < 4; ++i )
+    tracks.tracks.push_back( std::make_unique<Mixer>() );
+  Mixer preview_mixer;
+  AudioOutput preview_output{ preview_sound, preview_mixer };
+  SDL_AudioStream * stream = open_audio_output( tracks );
   SDL_AudioStream * preview_stream = open_audio_output( preview_output );
-  SDL_AudioStream * stream = audio_stream;
   std::string message =
     stream ? "" : std::string( "Audio unavailable: " ) + SDL_GetError();
   if ( stream )
     SDL_ResumeAudioStreamDevice( stream );
-  if ( sampler_stream )
-    SDL_ResumeAudioStreamDevice( sampler_stream );
   if ( preview_stream )
     SDL_ResumeAudioStreamDevice( preview_stream );
   std::vector<SDL_Gamepad *> gamepads;
@@ -86,6 +82,9 @@ int main( int, char ** ) {
       SDL_UnlockAudioStream( stream );
   };
   auto adjust_chop_count = [&]( int delta ) {
+    auto & sampler_sound = tracks.soundmakers.empty()
+                             ? empty_soundmaker.sampler
+                             : tracks.soundmakers[tracks.selected]->sampler;
     chop_count =
       std::clamp( chop_count + delta, 1,
                   static_cast<int>( std::min<size_t>(
@@ -95,10 +94,15 @@ int main( int, char ** ) {
   while ( running ) {
     SDL_Event event;
     while ( SDL_PollEvent( &event ) ) {
+      Soundmaker & current = tracks.soundmakers.empty()
+                               ? empty_soundmaker
+                               : *tracks.soundmakers[tracks.selected];
+      auto & audio_sound = current.audio;
+      auto & sampler_sound = current.sampler;
+      auto & mixer = *tracks.tracks[0];
       AudioSoundmaker & sound =
         sampler ? static_cast<AudioSoundmaker &>( sampler_sound ) : audio_sound;
-      if ( event.type == SDL_EVENT_QUIT || ( event.type == SDL_EVENT_KEY_DOWN &&
-                                             event.key.key == SDLK_ESCAPE ) )
+      if ( event.type == SDL_EVENT_QUIT )
         running = false;
       if ( event.type == SDL_EVENT_GAMEPAD_ADDED ) {
         if ( auto * gamepad = SDL_OpenGamepad( event.gdevice.which ) )
@@ -177,7 +181,7 @@ int main( int, char ** ) {
         select_control.cancel();
       if ( start ) {
         lock();
-        sound.toggle_transport();
+        tracks.toggle_transport();
         unlock();
       }
       bool zoom_out = action( SDLK_U, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER );
@@ -210,16 +214,26 @@ int main( int, char ** ) {
           SDL_ClearAudioStream( preview_stream );
           SDL_UnlockAudioStream( preview_stream );
         }
-        if ( audio_stream )
-          SDL_LockAudioStream( audio_stream );
-        audio_sound.release();
-        if ( audio_stream )
-          SDL_UnlockAudioStream( audio_stream );
-        if ( sampler_stream )
-          SDL_LockAudioStream( sampler_stream );
-        sampler_sound.release();
-        if ( sampler_stream )
-          SDL_UnlockAudioStream( sampler_stream );
+        lock();
+        for ( auto & maker : tracks.soundmakers )
+          maker->sound().release();
+        unlock();
+      }
+      if ( ( r2_key || r2_pad ) && ( up || down ) && menu == Menu::None &&
+           !popup && !sound_menu && !select_control.held() ) {
+        lock();
+        bool changed = tracks.select_soundmaker( down ? 1 : -1 );
+        unlock();
+        if ( changed ) {
+          auto & selected = *tracks.soundmakers[tracks.selected];
+          sampler = selected.is_sampler;
+          editing = event_drag = false;
+          item = 0;
+          sequence_row = 0;
+          view.reset( selected.sound().frames() );
+          screens.reset();
+        }
+        continue;
       }
       if ( !popup && !editing && !sound_menu && menu == Menu::None &&
            !select_control.held() )
@@ -263,16 +277,24 @@ int main( int, char ** ) {
               save_error = "Invalid project name";
             else {
               Project project;
-              project.sampler = sampler && has_soundmaker;
-              project.track_db = mixer.track_db();
-              project.master_db = mixer.master_db();
+              project.multi = true;
+              project.selected = tracks.selected;
+              project.master_db = tracks.master.master_db();
+              for ( const auto & bus : tracks.tracks )
+                project.track_gains.push_back( bus->track_db() );
               lock();
-              project.sound = sound.state();
-              unlock();
-              if ( has_soundmaker ) {
-                project.sample_rate = sound.sample_rate();
-                project.audio = sound.samples();
+              for ( const auto & maker : tracks.soundmakers ) {
+                Project saved;
+                saved.sampler = maker->is_sampler;
+                saved.route = maker->track;
+                saved.name = maker->name;
+                saved.filename = maker->filename;
+                saved.sound = maker->sound().state();
+                saved.sample_rate = maker->sound().sample_rate();
+                saved.audio = maker->sound().samples();
+                project.soundmakers.push_back( std::move( saved ) );
               }
+              unlock();
               auto path = std::filesystem::current_path() / "projects" /
                           ( save_name + ".samplerboy" );
               if ( save_project( path, project, save_error ) ) {
@@ -337,7 +359,7 @@ int main( int, char ** ) {
           select_menu_item( menu_item, menu_editing, 2, up, down, confirm );
           if ( menu_editing && ( left || right ) && menu_item == 0 ) {
             lock();
-            sound.adjust_tempo( right ? 1 : -1 );
+            tracks.adjust_tempo( right ? 1 : -1 );
             unlock();
           } else if ( menu_editing && ( left || right ) && menu_item == 1 ) {
             if ( right && snap_index + 1 < snap_options.size() )
@@ -348,7 +370,7 @@ int main( int, char ** ) {
                               snap_options[snap_index].ticks;
           } else if ( menu_editing && ( left || right ) && menu_item == 2 ) {
             lock();
-            sound.adjust_sequence_bars( right ? 1 : -1 );
+            tracks.adjust_sequence_bars( right ? 1 : -1 );
             unlock();
           }
         } else if ( navigation.page() == Page::Soundmaker && has_soundmaker ) {
@@ -367,15 +389,28 @@ int main( int, char ** ) {
               adjust_chop_count( ramp.initial() );
             }
           } else {
-            if ( up )
-              menu_item = 0;
-            if ( down && sampler && sampler_sound.chop_index() == 0 )
-              menu_item = 1;
-            if ( confirm && menu_item == 0 ) {
+            const int last_item =
+              sampler && sampler_sound.chop_index() == 0 ? 2 : 1;
+            if ( !menu_editing && up && menu_item > 0 )
+              --menu_item;
+            if ( !menu_editing && down && menu_item < last_item )
+              ++menu_item;
+            if ( menu_item == 1 && !menu_editing && confirm )
+              menu_editing = true;
+            else if ( menu_item == 1 && menu_editing && confirm )
+              menu_editing = false;
+            if ( menu_item == 1 && menu_editing && ( left || right ) ) {
+              lock();
+              current.track = ( current.track + tracks.tracks.size() +
+                                ( right ? 1 : tracks.tracks.size() - 1 ) ) %
+                              tracks.tracks.size();
+              unlock();
+            }
+            if ( confirm && !menu_editing && menu_item == 0 ) {
               menu = Menu::None;
               sound_menu = true;
               sampler_choice = sampler;
-            } else if ( confirm && menu_item == 1 ) {
+            } else if ( confirm && !menu_editing && menu_item == 2 ) {
               previous_chop_count = chop_count;
               chop_edit = true;
             }
@@ -426,15 +461,23 @@ int main( int, char ** ) {
         unlock();
       } else if ( navigation.page() == Page::EffectsMixer ) {
         if ( left )
-          mixer_item = 0;
+          mixer_item = std::max( 0, mixer_item - 1 );
         if ( right )
-          mixer_item = 1;
+          mixer_item = std::min( static_cast<int>( tracks.tracks.size() ),
+                                 mixer_item + 1 );
+        if ( confirm && has_soundmaker &&
+             mixer_item < static_cast<int>( tracks.tracks.size() ) ) {
+          lock();
+          tracks.route_selected( static_cast<size_t>( mixer_item ) );
+          unlock();
+        }
         if ( up || down ) {
           int delta = up ? 1 : -1;
-          if ( mixer_item == 0 && has_soundmaker )
-            mixer.set_track_db( mixer.track_db() + delta );
-          if ( mixer_item == 1 )
-            mixer.set_master_db( mixer.master_db() + delta );
+          if ( mixer_item < static_cast<int>( tracks.tracks.size() ) ) {
+            auto & bus = *tracks.tracks[mixer_item];
+            bus.set_track_db( bus.track_db() + delta );
+          } else
+            tracks.master.set_master_db( tracks.master.master_db() + delta );
         }
       } else if ( navigation.page() == Page::FileExplorer ) {
         event_drag = false;
@@ -445,25 +488,30 @@ int main( int, char ** ) {
             popup = false;
           if ( confirm ) {
             const auto path = explorer.entries()[explorer.selected()].path();
-            AudioSoundmaker & target =
-              sampler_choice ? static_cast<AudioSoundmaker &>( sampler_sound )
-                             : audio_sound;
-            SDL_AudioStream * target_stream =
-              sampler_choice ? sampler_stream : audio_stream;
-            if ( load_sound( path, target, target_stream, message ) ) {
-              if ( stream && stream != target_stream ) {
-                lock();
-                sound.stop();
-                SDL_ClearAudioStream( stream );
-                unlock();
-              }
+            auto added = std::make_unique<Soundmaker>();
+            added->is_sampler = sampler_choice;
+            if ( load_sound( path, added->sound(), nullptr, message ) ) {
+              size_t frames = added->sound().frames();
+              lock();
+              tracks.add_soundmaker( std::move( added ) );
+              size_t instance = 1;
+              for ( const auto & maker : tracks.soundmakers )
+                if ( maker->is_sampler == sampler_choice &&
+                     maker.get() != tracks.soundmakers[tracks.selected].get() )
+                  ++instance;
+              tracks.soundmakers[tracks.selected]->name =
+                std::string( sampler_choice ? "Sampler " : "Audio " ) +
+                std::to_string( instance );
+              tracks.soundmakers[tracks.selected]->filename =
+                path.filename().u8string();
+              unlock();
               has_soundmaker = true;
               sampler = sampler_choice;
-              stream = target_stream;
               if ( sampler )
                 chop_count = 2;
               item = 0;
-              view.reset( target.frames() );
+              view.reset( frames );
+              message = path.filename().u8string();
               screens.reset();
               popup = false;
               editing = false;
@@ -510,35 +558,75 @@ int main( int, char ** ) {
                 if ( ok && !project.sample.empty() &&
                      project.sample.is_relative() )
                   project.sample = path.parent_path() / project.sample;
-                AudioSoundmaker & target =
-                  project.sampler
-                    ? static_cast<AudioSoundmaker &>( sampler_sound )
-                    : audio_sound;
-                SDL_AudioStream * target_stream =
-                  project.sampler ? sampler_stream : audio_stream;
-                if ( ok && load_project_sound( project, target, target_stream,
-                                               message ) ) {
-                  if ( stream != target_stream ) {
-                    lock();
-                    sound.stop();
-                    if ( stream )
-                      SDL_ClearAudioStream( stream );
-                    unlock();
+                std::vector<std::unique_ptr<Soundmaker>> restored;
+                if ( ok ) {
+                  if ( project.multi ) {
+                    for ( auto & saved : project.soundmakers ) {
+                      auto maker = std::make_unique<Soundmaker>();
+                      maker->is_sampler = saved.sampler;
+                      maker->track = saved.route;
+                      maker->filename = saved.filename;
+                      if ( !load_project_sound( saved, maker->sound(), nullptr,
+                                                message ) ) {
+                        ok = false;
+                        break;
+                      }
+                      restored.push_back( std::move( maker ) );
+                    }
+                  } else {
+                    auto maker = std::make_unique<Soundmaker>();
+                    maker->is_sampler = project.sampler;
+                    maker->filename = project.sample.filename().u8string();
+                    if ( load_project_sound( project, maker->sound(), nullptr,
+                                             message ) )
+                      restored.push_back( std::move( maker ) );
+                    else
+                      ok = false;
                   }
-                  sampler = project.sampler;
-                  stream = target_stream;
-                  mixer.set_track_db( project.track_db );
-                  mixer.set_master_db( project.master_db );
-                  has_soundmaker = target.frames() > 0;
+                }
+                if ( ok ) {
+                  lock();
+                  tracks.soundmakers.clear();
+                  for ( auto & maker : restored )
+                    tracks.soundmakers.push_back( std::move( maker ) );
+                  tracks.selected = project.multi ? project.selected : 0;
+                  for ( size_t i = 0; i < tracks.soundmakers.size(); ++i ) {
+                    size_t instance = 1;
+                    for ( size_t prior = 0; prior < i; ++prior )
+                      if ( tracks.soundmakers[prior]->is_sampler ==
+                           tracks.soundmakers[i]->is_sampler )
+                        ++instance;
+                    tracks.soundmakers[i]->name =
+                      std::string( tracks.soundmakers[i]->is_sampler
+                                     ? "Sampler "
+                                     : "Audio " ) +
+                      std::to_string( instance );
+                  }
+                  unlock();
+                  for ( size_t i = 0; i < tracks.tracks.size(); ++i )
+                    tracks.tracks[i]->set_track_db(
+                      project.multi && i < project.track_gains.size()
+                        ? project.track_gains[i]
+                        : ( i == 0 ? project.track_db : 0 ) );
+                  tracks.master.set_master_db( project.master_db );
+                  has_soundmaker = !tracks.soundmakers.empty();
+                  sampler = has_soundmaker &&
+                            tracks.soundmakers[tracks.selected]->is_sampler;
                   project_name = path.stem().u8string();
-                  chop_count =
-                    sampler && sampler_sound.chop_count()
-                      ? static_cast<int>( sampler_sound.chop_count() )
-                      : 2;
+                  if ( has_soundmaker )
+                    chop_count =
+                      sampler && tracks.soundmakers[tracks.selected]
+                                   ->sampler.chop_count()
+                        ? static_cast<int>( tracks.soundmakers[tracks.selected]
+                                              ->sampler.chop_count() )
+                        : 2;
                   item = 0;
                   editing = false;
                   event_drag = false;
-                  view.reset( target.frames() );
+                  view.reset(
+                    has_soundmaker
+                      ? tracks.soundmakers[tracks.selected]->sound().frames()
+                      : 0 );
                   screens.reset();
                   navigation.show_soundmaker();
                 }
@@ -565,33 +653,29 @@ int main( int, char ** ) {
             AudioSoundmaker & target =
               sampler_choice ? static_cast<AudioSoundmaker &>( sampler_sound )
                              : audio_sound;
-            SDL_AudioStream * target_stream =
-              sampler_choice ? sampler_stream : audio_stream;
             if ( sampler_choice != sampler ) {
               if ( has_soundmaker )
-                success = copy_sound( sound, target, target_stream, message );
-              else {
-                if ( target_stream )
-                  SDL_LockAudioStream( target_stream );
-                target.set_samples( {} );
-                if ( target_stream ) {
-                  SDL_ClearAudioStream( target_stream );
-                  SDL_UnlockAudioStream( target_stream );
-                }
-              }
+                success = copy_sound( sound, target, nullptr, message );
               if ( success && sampler_choice )
                 chop_count = 2;
             }
             if ( success ) {
               if ( sampler_choice != sampler ) {
                 lock();
+                target.sync_transport( sound );
                 sound.stop();
-                if ( stream )
-                  SDL_ClearAudioStream( stream );
+                current.is_sampler = sampler_choice;
+                size_t instance = 1;
+                for ( const auto & maker : tracks.soundmakers )
+                  if ( maker->is_sampler == sampler_choice &&
+                       maker.get() != &current )
+                    ++instance;
+                current.name =
+                  std::string( sampler_choice ? "Sampler " : "Audio " ) +
+                  std::to_string( instance );
                 unlock();
               }
               sampler = sampler_choice;
-              stream = target_stream;
               item = 0;
               view.reset( target.frames() );
               screens.reset();
@@ -664,6 +748,12 @@ int main( int, char ** ) {
         }
       }
     }
+    Soundmaker & current = tracks.soundmakers.empty()
+                             ? empty_soundmaker
+                             : *tracks.soundmakers[tracks.selected];
+    auto & audio_sound = current.audio;
+    auto & sampler_sound = current.sampler;
+    auto & mixer = *tracks.tracks[0];
     AudioSoundmaker & sound =
       sampler ? static_cast<AudioSoundmaker &>( sampler_sound ) : audio_sound;
     if ( select_control.update( SDL_GetTicks(), menu ) ) {
@@ -742,6 +832,9 @@ int main( int, char ** ) {
       unlock();
     }
     MixerLevels mixer_levels = mixer.take_levels();
+    auto master_levels = tracks.master.take_levels();
+    mixer_levels.master_left = master_levels.master_left;
+    mixer_levels.master_right = master_levels.master_right;
     ScreenState screen_state{ item,
                               chop_count,
                               menu_item,
@@ -764,16 +857,24 @@ int main( int, char ** ) {
                               save_char,
                               mixer_item,
                               mixer.track_db(),
-                              mixer.master_db(),
+                              tracks.master.master_db(),
                               mixer_levels };
+    for ( auto & bus : tracks.tracks ) {
+      screen_state.track_gains.push_back( bus->track_db() );
+      screen_state.track_levels.push_back(
+        bus.get() == &mixer ? mixer_levels : bus->take_levels() );
+    }
+    screen_state.selected_soundmaker = tracks.selected;
+    screen_state.soundmaker_count = tracks.soundmakers.size();
+    screen_state.routed_track = current.track;
+    screen_state.soundmaker_name = current.name;
+    screen_state.sample_filename = current.filename;
     screens.draw( renderer, navigation, explorer, sound, view, message,
                   sampler ? &sampler_sound : nullptr, screen_state );
     SDL_Delay( 16 );
   }
-  if ( audio_stream )
-    SDL_DestroyAudioStream( audio_stream );
-  if ( sampler_stream )
-    SDL_DestroyAudioStream( sampler_stream );
+  if ( stream )
+    SDL_DestroyAudioStream( stream );
   if ( preview_stream )
     SDL_DestroyAudioStream( preview_stream );
   for ( auto * gamepad : gamepads )

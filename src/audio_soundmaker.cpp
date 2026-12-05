@@ -104,6 +104,16 @@ void AudioSoundmaker::toggle_transport() {
   if ( !_transport )
     _playing = false;
 }
+void AudioSoundmaker::sync_transport( const AudioSoundmaker & other ) {
+  _tempo = other._tempo;
+  _sequence_bars = other._sequence_bars;
+  _transport = other._transport;
+  _sequence_step = other._sequence_step;
+  _phase = other._phase;
+  _trigger_step = other._trigger_step;
+  _event_ticks = 0;
+  _playing = false;
+}
 bool AudioSoundmaker::remove_event( size_t row, size_t step ) {
   if ( row >= sequence_rows() || step >= sequence_length )
     return false;
@@ -165,7 +175,9 @@ void AudioSoundmaker::adjust_sequence_bars( int delta ) {
     _event_ticks = 0;
   }
 }
-void AudioSoundmaker::render( float * output, size_t count ) {
+void AudioSoundmaker::render( float * output, size_t count, int output_rate ) {
+  if ( output_rate <= 0 )
+    output_rate = _sample_rate;
   std::fill_n( output, count * 2, 0.0f );
   for ( size_t i = 0; i < count; ++i ) {
     if ( _transport && ( _phase == 0 || _trigger_step ) ) {
@@ -194,14 +206,14 @@ void AudioSoundmaker::render( float * output, size_t count ) {
           output[2 * i + channel] =
             _samples[2 * frame + channel] * ( 1 - fraction ) +
             _samples[2 * next + channel] * fraction;
-        _position += _pitch_rate;
+        _position += _pitch_rate * _sample_rate / output_rate;
         if ( _position >= _play_end || _position >= frames() )
           _playing = false;
       }
     }
     if ( _transport ) {
       _phase += static_cast<unsigned long long>( _tempo ) * ticks_per_beat;
-      const auto beat = static_cast<unsigned long long>( _sample_rate ) * 60;
+      const auto beat = static_cast<unsigned long long>( output_rate ) * 60;
       if ( _phase >= beat ) {
         _phase -= beat;
         _sequence_step = ( _sequence_step + 1 ) %

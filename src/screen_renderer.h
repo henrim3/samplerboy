@@ -30,6 +30,11 @@ struct ScreenState {
   size_t save_char;
   int mixer_item, track_db, master_db;
   MixerLevels mixer_levels;
+  std::vector<int> track_gains;
+  std::vector<MixerLevels> track_levels;
+  size_t selected_soundmaker, soundmaker_count, routed_track;
+  std::string soundmaker_name;
+  std::string sample_filename;
 };
 
 class ScreenRenderer {
