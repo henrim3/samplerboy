@@ -1388,8 +1388,8 @@ int Application::run() {
             continue;
           }
           if ( cherry_menu ) {
-            const size_t create_item = cherry_regions.size() * 2;
-            const size_t exit_item = create_item + 1;
+            constexpr size_t create_item = 3;
+            constexpr size_t exit_item = 4;
             if ( back ) {
               if ( cherry_menu_editing )
                 cherry_menu_editing = false;
@@ -1398,13 +1398,20 @@ int Application::run() {
               ramp.release();
               held_input = 0;
             } else if ( cherry_menu_editing && cherry_menu_item < create_item &&
-                        ( left || right ) ) {
-              ramp.press( right ? 1 : -1, false, SDL_GetTicks() );
+                        cherry_regions.size() &&
+                        ( left || right || up || down ) ) {
+              ramp.press( ( right || up ) ? 1 : -1, up || down,
+                          SDL_GetTicks() );
               held_input = input;
-              auto & region = cherry_regions[cherry_menu_item / 2];
-              const bool start = cherry_menu_item % 2 == 0;
-              adjust_region_boundary( sound, region, { 0, sound.frames() },
-                                      start, ramp.initial() );
+              if ( cherry_menu_item == 0 )
+                cherry_selected = static_cast<size_t>( std::clamp<long long>(
+                  static_cast<long long>( cherry_selected ) + ramp.initial(), 0,
+                  static_cast<long long>( cherry_regions.size() - 1 ) ) );
+              else {
+                auto & region = cherry_regions[cherry_selected];
+                adjust_region_boundary( sound, region, { 0, sound.frames() },
+                                        cherry_menu_item == 1, ramp.initial() );
+              }
             } else if ( confirm ) {
               if ( cherry_menu_item == create_item &&
                    !cherry_regions.empty() ) {
@@ -1452,15 +1459,17 @@ int Application::run() {
               } else if ( cherry_menu_item == exit_item ) {
                 cherry_menu = false;
                 cherry_exit = true;
-              } else
+              } else if ( cherry_menu_item < create_item &&
+                          !cherry_regions.empty() ) {
                 cherry_menu_editing = !cherry_menu_editing;
+                ramp.release();
+                held_input = 0;
+              }
             } else if ( !cherry_menu_editing && up && cherry_menu_item > 0 )
               --cherry_menu_item;
             else if ( !cherry_menu_editing && down &&
                       cherry_menu_item < exit_item )
               ++cherry_menu_item;
-            if ( cherry_menu_item < create_item )
-              cherry_selected = cherry_menu_item / 2;
             continue;
           }
           if ( back ) {
@@ -1709,12 +1718,18 @@ int Application::run() {
       }
     }
     if ( cherry_pick && cherry_menu && cherry_menu_editing &&
-         cherry_menu_item < cherry_regions.size() * 2 ) {
+         cherry_menu_item < 3 && cherry_regions.size() ) {
       int delta = ramp.poll( SDL_GetTicks() );
       if ( delta ) {
-        auto & region = cherry_regions[cherry_menu_item / 2];
-        adjust_region_boundary( sound, region, { 0, sound.frames() },
-                                cherry_menu_item % 2 == 0, delta );
+        if ( cherry_menu_item == 0 )
+          cherry_selected = static_cast<size_t>( std::clamp<long long>(
+            static_cast<long long>( cherry_selected ) + delta, 0,
+            static_cast<long long>( cherry_regions.size() - 1 ) ) );
+        else {
+          auto & region = cherry_regions[cherry_selected];
+          adjust_region_boundary( sound, region, { 0, sound.frames() },
+                                  cherry_menu_item == 1, delta );
+        }
       }
     }
     if ( editing && ( !group_edit || item >= 2 ) && ( item < 2 || item == 3 ) &&

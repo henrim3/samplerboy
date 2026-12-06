@@ -91,8 +91,8 @@ int main() {
   SamplerSoundmaker restored;
   assert( load_project_sound( read, restored, 0, error ) );
   assert( restored.start() == 0 && restored.end() == 4 );
-  assert( restored.pitch() == 7 && restored.tempo() == 105 &&
-          restored.gated() );
+  assert( restored.pitch() == 0 && restored.tempo() == 105 &&
+          !restored.gated() );
   assert( restored.sequence_bars() == 2 );
   assert( restored.chop_count() == 2 && restored.chops()[0].first == 1 );
   assert( restored.chop_link() && old_valid.sound.chop_link );
@@ -101,6 +101,7 @@ int main() {
   assert( restored.event_length( 1, 12 ) == 8 );
   assert( restored.sample_rate() == 8000 );
   restored.select_chop( 1 );
+  assert( restored.pitch() == 7 && restored.gated() );
   restored.press();
   float output[2];
   restored.render( output, 1 );
@@ -160,14 +161,14 @@ int main() {
   assert( !save_project( path, project, error ) );
   Project unchanged;
   assert( read_project( path, unchanged, error ) &&
-          unchanged.sound.pitch == 7 );
+          unchanged.sound.pitch == 0 );
   fs::remove( temp );
   {
     std::ofstream file( path );
     file << "SAMPLERBOY 99\n";
   }
   assert( !read_project( path, unchanged, error ) );
-  assert( unchanged.sound.pitch == 7 );
+  assert( unchanged.sound.pitch == 0 );
   assert( valid_project_name( "My Song-1" ) && !valid_project_name( "../x" ) &&
           !valid_project_name( "CON" ) );
   fs::remove_all( dir );

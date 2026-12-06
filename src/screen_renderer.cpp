@@ -445,37 +445,32 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
         }
         SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
         if ( state.cherry_menu ) {
-          menu_box( renderer, 120, 104 );
-          line( 126, "Cherry Pick regions" );
-          const size_t create_item = state.cherry_regions.size() * 2;
-          const size_t exit_item = create_item + 1;
-          const size_t first =
-            state.cherry_menu_item > 3 ? state.cherry_menu_item - 3 : 0;
-          for ( size_t row = 0; row < 4 && first + row <= exit_item; ++row ) {
-            const size_t index = first + row;
-            std::string label;
-            if ( index == create_item )
-              label = state.cherry_regions.empty() ? "No regions to create"
-                                                   : "Create Samplers";
-            else if ( index == exit_item )
-              label = "Exit Cherry Pick";
-            else {
-              const auto & region = state.cherry_regions[index / 2];
-              label =
-                "Region " + std::to_string( index / 2 + 1 ) +
-                ( index % 2 ? " End: " + std::to_string( region.second )
-                            : " Start: " + std::to_string( region.first ) );
-            }
-            line( 146.0f + row * 16,
-                  std::string( index == state.cherry_menu_item
+          menu_box( renderer, 96, 136 );
+          line( 102, "Cherry Pick" );
+          const bool has_regions = !state.cherry_regions.empty();
+          const auto & region = has_regions
+                                  ? state.cherry_regions[state.cherry_selected]
+                                  : std::pair<size_t, size_t>{ 0, 0 };
+          const std::string labels[] = {
+            "Region: " +
+              ( has_regions
+                  ? std::to_string( state.cherry_selected + 1 ) + "/" +
+                      std::to_string( state.cherry_regions.size() )
+                  : std::string( "0/0" ) ),
+            "Start: " + ( has_regions ? std::to_string( region.first ) : "-" ),
+            "End: " + ( has_regions ? std::to_string( region.second ) : "-" ),
+            has_regions ? "Create Samplers" : "No regions to create",
+            "Exit Cherry Pick" };
+          for ( size_t row = 0; row < std::size( labels ); ++row )
+            line( 122.0f + row * 16,
+                  std::string( row == state.cherry_menu_item
                                  ? ( state.cherry_menu_editing ? "* " : "> " )
                                  : "  " ) +
-                    label );
-          }
+                    labels[row] );
           if ( show_controls )
-            line( 210, state.cherry_menu_editing
-                         ? "Left/Right: Adjust  A/B: Done"
-                         : "Up/Down: Select  A: Edit  B: Deselect" );
+            line( 206, state.cherry_menu_editing
+                         ? "L/R: Fine  U/D: Coarse  A/B: Done"
+                         : "Up/Down: Select  A: Edit  B: Back" );
         } else {
           line( 126, "CHERRY PICK  " +
                        std::to_string( state.cherry_regions.size() ) +

@@ -12,6 +12,11 @@ public:
   bool apply_state( const SoundState & state ) override;
   void adjust_start( int delta ) override;
   void adjust_end( int delta ) override;
+  void adjust_pitch( int semitones ) override;
+  int pitch() const override;
+  void toggle_gate() override;
+  void set_gate( bool gated ) override;
+  bool gated() const override;
   bool chop_link() const {
     return _chop_link;
   }
@@ -43,6 +48,9 @@ public:
 
 private:
   std::vector<std::pair<size_t, size_t>> _chops;
+  std::vector<SoundState::ChopParameters> _chop_parameters;
   size_t _chop_index = 0, _main_start = 0, _main_end = 0;
+  int _main_pitch = 0;
+  bool _main_gated = false;
   bool _chop_link = true;
 };

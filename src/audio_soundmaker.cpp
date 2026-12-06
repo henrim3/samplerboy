@@ -56,7 +56,7 @@ bool AudioSoundmaker::apply_state( const SoundState & state ) {
   _start = state.start;
   _end = state.end;
   _pitch = 0;
-  adjust_pitch( state.pitch );
+  AudioSoundmaker::adjust_pitch( state.pitch );
   _tempo = state.tempo;
   _sequence_bars = state.sequence_bars;
   _gated = state.gated;

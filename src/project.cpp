@@ -56,7 +56,7 @@ bool valid_project_name( const std::string & name ) {
 
 static void write_single( std::ostream & out, const Project & project ) {
   const auto & s = project.sound;
-  out << "SAMPLERBOY 14\n"
+  out << "SAMPLERBOY 15\n"
       << std::quoted( project.name ) << '\n'
       << project.sampler << ' ' << project.multisampler << ' ' << s.start << ' '
       << s.end << ' ' << s.pitch << ' ' << s.tempo << ' ' << s.gated << ' '
@@ -68,6 +68,9 @@ static void write_single( std::ostream & out, const Project & project ) {
   out << s.chops.size() << '\n';
   for ( const auto & chop : s.chops )
     out << chop.first << ' ' << chop.second << '\n';
+  out << s.chop_parameters.size() << '\n';
+  for ( const auto & params : s.chop_parameters )
+    out << params.pitch << ' ' << params.gated << '\n';
   size_t count = 0;
   for ( const auto & row : s.events )
     for ( auto length : row )
@@ -286,7 +289,7 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
   }
   if ( ( version != 1 && version != 2 && version != 3 && version != 4 &&
          version != 8 && version != 9 && version != 10 && version != 11 &&
-         version != 12 && version != 14 ) ||
+         version != 12 && version != 14 && version != 15 ) ||
        !( in >> std::quoted( sample ) ) || sample.size() > 32768 ||
        !( in >> sampler ) ||
        ( version >= 12 && !( in >> candidate.multisampler ) ) ||
@@ -344,6 +347,18 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
     if ( !( in >> a >> b ) )
       return fail();
     candidate.sound.chops.emplace_back( a, b );
+  }
+  if ( version >= 15 ) {
+    if ( !( in >> count ) || count != candidate.sound.chops.size() )
+      return fail();
+    candidate.sound.chop_parameters.resize( count );
+    for ( auto & params : candidate.sound.chop_parameters ) {
+      int gated;
+      if ( !( in >> params.pitch >> gated ) || params.pitch < -24 ||
+           params.pitch > 24 || ( gated != 0 && gated != 1 ) )
+        return fail();
+      params.gated = gated != 0;
+    }
   }
   const size_t stored_sequence_length = version < 14
                                           ? AudioSoundmaker::sequence_length / 2

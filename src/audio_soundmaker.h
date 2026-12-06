@@ -16,6 +16,11 @@ struct SoundState {
   std::vector<SequenceEvents> sequences;
   size_t active_sequence = 0;
   std::vector<std::pair<size_t, size_t>> chops;
+  struct ChopParameters {
+    int pitch = 0;
+    bool gated = false;
+  };
+  std::vector<ChopParameters> chop_parameters;
   std::vector<SampleRegion> cherry_regions;
 };
 
@@ -31,8 +36,8 @@ public:
   virtual bool apply_state( const SoundState & state );
   virtual void adjust_start( int delta );
   virtual void adjust_end( int delta );
-  void adjust_pitch( int semitones );
-  int pitch() const {
+  virtual void adjust_pitch( int semitones );
+  virtual int pitch() const {
     return _pitch;
   }
   virtual bool sample_playing() const {
@@ -41,10 +46,10 @@ public:
   virtual size_t play_position() const {
     return static_cast<size_t>( _position );
   }
-  void toggle_gate() {
+  virtual void toggle_gate() {
     _gated = !_gated;
   }
-  void set_gate( bool gated ) {
+  virtual void set_gate( bool gated ) {
     _gated = gated;
   }
   void press( bool preview_end = false );
@@ -120,7 +125,7 @@ public:
   size_t end() const {
     return _end;
   }
-  bool gated() const {
+  virtual bool gated() const {
     return _gated;
   }
   const std::vector<float> & samples() const {

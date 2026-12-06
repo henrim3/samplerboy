@@ -6,6 +6,9 @@ SoundState SamplerSoundmaker::state() const {
   SoundState result = AudioSoundmaker::state();
   result.chop_link = _chop_link;
   result.chops = _chops;
+  result.chop_parameters = _chop_parameters;
+  result.pitch = _main_pitch;
+  result.gated = _main_gated;
   if ( _chop_index ) {
     result.chops[_chop_index - 1] = { _start, _end };
     result.start = _main_start;
@@ -17,14 +20,59 @@ bool SamplerSoundmaker::apply_state( const SoundState & state ) {
   for ( const auto & chop : state.chops )
     if ( chop.first > chop.second || chop.second > frames() )
       return false;
+  if ( !state.chop_parameters.empty() &&
+       state.chop_parameters.size() != state.chops.size() )
+    return false;
+  for ( const auto & params : state.chop_parameters )
+    if ( params.pitch < -24 || params.pitch > 24 )
+      return false;
   if ( !AudioSoundmaker::apply_state( state ) )
     return false;
   _chops = state.chops;
+  _chop_parameters = state.chop_parameters;
+  if ( _chop_parameters.empty() )
+    _chop_parameters.resize( _chops.size(), { state.pitch, state.gated } );
   _chop_link = state.chop_link;
   _chop_index = 0;
   _main_start = state.start;
   _main_end = state.end;
+  _main_pitch = state.pitch;
+  _main_gated = state.gated;
   return true;
+}
+
+void SamplerSoundmaker::adjust_pitch( int semitones ) {
+  AudioSoundmaker::adjust_pitch( semitones );
+  if ( _chop_index )
+    _chop_parameters[_chop_index - 1].pitch = AudioSoundmaker::pitch();
+  else {
+    _main_pitch = AudioSoundmaker::pitch();
+    for ( auto & params : _chop_parameters )
+      params.pitch = _main_pitch;
+  }
+}
+
+int SamplerSoundmaker::pitch() const {
+  return _chop_index ? _chop_parameters[_chop_index - 1].pitch : _main_pitch;
+}
+
+void SamplerSoundmaker::toggle_gate() {
+  set_gate( !gated() );
+}
+
+void SamplerSoundmaker::set_gate( bool gated ) {
+  AudioSoundmaker::set_gate( gated );
+  if ( _chop_index )
+    _chop_parameters[_chop_index - 1].gated = gated;
+  else {
+    _main_gated = gated;
+    for ( auto & params : _chop_parameters )
+      params.gated = gated;
+  }
+}
+
+bool SamplerSoundmaker::gated() const {
+  return _chop_index ? _chop_parameters[_chop_index - 1].gated : _main_gated;
 }
 
 void SamplerSoundmaker::adjust_start( int delta ) {
@@ -66,14 +114,20 @@ SamplerSoundmaker::sequence_range( size_t row ) const {
 void SamplerSoundmaker::set_samples( std::vector<float> samples ) {
   AudioSoundmaker::set_samples( std::move( samples ) );
   _chops.clear();
+  _chop_parameters.clear();
   _chop_index = 0;
   _chop_link = true;
+  _main_pitch = AudioSoundmaker::pitch();
+  _main_gated = AudioSoundmaker::gated();
 }
 void SamplerSoundmaker::share_samples( const AudioSoundmaker & other ) {
   AudioSoundmaker::share_samples( other );
   _chops.clear();
+  _chop_parameters.clear();
   _chop_index = 0;
   _chop_link = true;
+  _main_pitch = AudioSoundmaker::pitch();
+  _main_gated = AudioSoundmaker::gated();
 }
 void SamplerSoundmaker::chop( size_t count, ChopMode mode ) {
   set_chops( chop_regions( count, mode ) );
@@ -154,15 +208,19 @@ void SamplerSoundmaker::set_chops( std::vector<SampleRegion> regions ) {
   _sequences = { SequenceEvents{} };
   _active_sequence = 0;
   _chops = std::move( regions );
+  _chop_parameters.assign( _chops.size(), { _main_pitch, _main_gated } );
 }
 bool SamplerSoundmaker::delete_chop( size_t index ) {
   if ( index >= _chops.size() )
     return false;
   _chops.erase( _chops.begin() + index );
+  _chop_parameters.erase( _chop_parameters.begin() + index );
   if ( _chop_index == index + 1 ) {
     _chop_index = 0;
     _start = _main_start;
     _end = _main_end;
+    AudioSoundmaker::adjust_pitch( _main_pitch - AudioSoundmaker::pitch() );
+    AudioSoundmaker::set_gate( _main_gated );
   } else if ( _chop_index > index + 1 )
     --_chop_index;
   _sequences = { SequenceEvents{} };
@@ -173,8 +231,11 @@ void SamplerSoundmaker::clear_chops() {
   if ( _chop_index ) {
     _start = _main_start;
     _end = _main_end;
+    AudioSoundmaker::adjust_pitch( _main_pitch - AudioSoundmaker::pitch() );
+    AudioSoundmaker::set_gate( _main_gated );
   }
   _chops.clear();
+  _chop_parameters.clear();
   _chop_index = 0;
   _sequences = { SequenceEvents{} };
   _active_sequence = 0;
@@ -187,6 +248,7 @@ bool SamplerSoundmaker::add_chops(
     if ( region.first >= region.second || region.second > frames() )
       return false;
   _chops.insert( _chops.end(), regions.begin(), regions.end() );
+  _chop_parameters.resize( _chops.size(), { _main_pitch, _main_gated } );
   return true;
 }
 void SamplerSoundmaker::select_chop( int direction ) {
@@ -200,15 +262,25 @@ void SamplerSoundmaker::select_chop( int direction ) {
   if ( _chop_index == 0 ) {
     _main_start = _start;
     _main_end = _end;
-  } else
+    _main_pitch = AudioSoundmaker::pitch();
+    _main_gated = AudioSoundmaker::gated();
+  } else {
     _chops[_chop_index - 1] = { _start, _end };
+    _chop_parameters[_chop_index - 1] = { AudioSoundmaker::pitch(),
+                                          AudioSoundmaker::gated() };
+  }
   _chop_index = next;
   if ( next == 0 ) {
     _start = _main_start;
     _end = _main_end;
+    AudioSoundmaker::adjust_pitch( _main_pitch - AudioSoundmaker::pitch() );
+    AudioSoundmaker::set_gate( _main_gated );
   } else {
     _start = _chops[next - 1].first;
     _end = _chops[next - 1].second;
+    AudioSoundmaker::adjust_pitch( _chop_parameters[next - 1].pitch -
+                                   AudioSoundmaker::pitch() );
+    AudioSoundmaker::set_gate( _chop_parameters[next - 1].gated );
   }
   _playing = false;
 }
