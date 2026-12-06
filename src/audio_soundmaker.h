@@ -78,6 +78,7 @@ public:
     return _sequences[_active_sequence][row];
   }
   bool create_sequence();
+  bool delete_sequence();
   bool change_sequence( int delta );
   size_t sequence_index() const {
     return _active_sequence;

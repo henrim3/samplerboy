@@ -22,10 +22,14 @@ struct Soundmaker {
 
 class Tracks {
 public:
+  Tracks();
   std::vector<std::unique_ptr<Soundmaker>> soundmakers;
   std::vector<std::unique_ptr<Mixer>> tracks;
   Mixer master;
   size_t selected = 0;
+  bool add_track();
+  bool delete_track( size_t track );
+  bool delete_selected_soundmaker();
   void add_soundmaker( std::unique_ptr<Soundmaker> soundmaker );
   bool select_soundmaker( int direction );
   bool route_selected( size_t track );

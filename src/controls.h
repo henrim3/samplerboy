@@ -4,7 +4,15 @@
 #include <cstddef>
 #include <cstdint>
 
-enum class Menu { None, Page, Global, Settings, SaveProject, QuitProject };
+enum class Menu {
+  None,
+  Page,
+  Global,
+  Settings,
+  SaveProject,
+  QuitProject,
+  ConfirmDelete
+};
 
 struct Settings {
   bool show_controls = false;

@@ -42,6 +42,7 @@ struct ScreenState {
   std::vector<std::pair<size_t, size_t>> cherry_regions;
   size_t sampler_group = 0, sampler_group_size = 0;
   bool group_edit = false;
+  std::string delete_prompt;
 };
 
 class ScreenRenderer {

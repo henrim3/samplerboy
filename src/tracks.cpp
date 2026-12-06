@@ -1,6 +1,41 @@
 #include "tracks.h"
 #include <algorithm>
 
+Tracks::Tracks() {
+  tracks.push_back( std::make_unique<Mixer>() );
+}
+
+bool Tracks::add_track() {
+  if ( tracks.size() >= 64 )
+    return false;
+  tracks.push_back( std::make_unique<Mixer>() );
+  return true;
+}
+
+bool Tracks::delete_track( size_t track ) {
+  if ( tracks.size() <= 1 || track >= tracks.size() )
+    return false;
+  tracks.erase( tracks.begin() + static_cast<std::ptrdiff_t>( track ) );
+  for ( auto & soundmaker : soundmakers ) {
+    if ( soundmaker->track == track )
+      soundmaker->track = 0;
+    else if ( soundmaker->track > track )
+      --soundmaker->track;
+  }
+  return true;
+}
+
+bool Tracks::delete_selected_soundmaker() {
+  if ( selected >= soundmakers.size() )
+    return false;
+  soundmakers[selected]->sound().stop();
+  soundmakers.erase( soundmakers.begin() +
+                     static_cast<std::ptrdiff_t>( selected ) );
+  if ( selected >= soundmakers.size() && !soundmakers.empty() )
+    --selected;
+  return true;
+}
+
 void Tracks::add_soundmaker( std::unique_ptr<Soundmaker> soundmaker ) {
   if ( !soundmakers.empty() )
     soundmaker->sound().sync_transport( soundmakers.front()->sound() );

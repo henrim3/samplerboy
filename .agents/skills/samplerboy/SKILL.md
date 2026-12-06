@@ -11,6 +11,8 @@ Build a self-contained sampler for the TrimUI Brick running Knulli. The applicat
 - Keep project file loading backward compatible: when the project format evolves, continue loading existing saved projects by supplying defaults or migrations for new fields instead of making older files unreadable.
 - Use the existing C++/SDL3/CMake stack unless the user requests a change. Keep the audio engine independent of the SDL user interface where practical, leaving room for other audio backends.
 - Design interactions for the Brick's small screen, D-pad, face buttons, and shoulder buttons. Verify actual mappings on the device rather than assuming them.
+- Select behavior: tap Select to open the current page's menu; hold Select for half a second to open the global page navigation menu. Put page-specific actions in the tap-Select menu, not the global menu.
+- Require confirmation before deleting tracks, soundmakers, or sequences, and preserve valid routing and selection state afterward.
 - Menu settings use the standard edit interaction: select with Up/Down, press A to edit, use Left/Right to change the value, and press A or B to finish. Show the edit state and matching control hints consistently with existing settings.
 - Only show control hints and button prompts when the Show controls setting is enabled; apply this consistently across pages, menus, and overlays.
 - For editable fields with more than two possible values, Left/Right make fine adjustments and Up/Down make larger adjustments, following the existing Start/End adjustment behavior. Keep Up/Down selection behavior when the field is not being edited.
@@ -22,6 +24,7 @@ Build a self-contained sampler for the TrimUI Brick running Knulli. The applicat
 
 ## Simulation and integration testing
 
+- Add or update focused automated tests for every new or changed behavior. Use integration tests when a feature spans input, project state, persistence, or audio, and run the relevant tests before reporting completion.
 - As sampler features are implemented, keep playback, sequencing, and project state usable independently of physical hardware and the SDL window. Separate platform input and audio output from core behavior so tests can supply simulated controls and capture rendered audio in memory.
 - Add automated integration tests for meaningful end-to-end behavior as features warrant: for example, load a known sample, trigger a pad through the application command path, render audio deterministically, and check the output. Cover state and persistence workflows as they are added. Tests should run headlessly on a desktop without the Brick or a physical audio device, and be runnable through the project's CMake test workflow.
 - Support a desktop SDL simulator as the interface develops, mapping keyboard controls to Brick actions. Keep simulated mappings explicit and test actual device mappings separately.

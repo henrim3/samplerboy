@@ -271,6 +271,17 @@ bool AudioSoundmaker::create_sequence() {
   _trigger_step = _playing = false;
   return true;
 }
+bool AudioSoundmaker::delete_sequence() {
+  if ( _sequences.size() < 2 )
+    return false;
+  _sequences.erase( _sequences.begin() +
+                    static_cast<std::ptrdiff_t>( _active_sequence ) );
+  if ( _active_sequence >= _sequences.size() )
+    _active_sequence = _sequences.size() - 1;
+  _sequence_step = _phase = _event_ticks = 0;
+  _trigger_step = _playing = false;
+  return true;
+}
 bool AudioSoundmaker::change_sequence( int delta ) {
   if ( _sequences.size() < 2 || !delta )
     return false;

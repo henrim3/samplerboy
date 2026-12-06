@@ -7,6 +7,17 @@
 #include <fstream>
 
 int main() {
+  AudioSoundmaker sequences;
+  assert( sequences.sequence_count() == 1 );
+  assert( !sequences.delete_sequence() );
+  assert( sequences.create_sequence() && sequences.create_sequence() );
+  assert( sequences.sequence_count() == 3 && sequences.sequence_index() == 2 );
+  assert( sequences.delete_sequence() );
+  assert( sequences.sequence_count() == 2 && sequences.sequence_index() == 1 );
+  assert( sequences.delete_sequence() );
+  assert( sequences.sequence_count() == 1 && sequences.sequence_index() == 0 );
+  assert( !sequences.delete_sequence() );
+
   AudioSoundmaker resampled;
   resampled.set_samples( { 0, 0, 1, 1, 0, 0 } );
   resampled.set_sample_rate( 2 );

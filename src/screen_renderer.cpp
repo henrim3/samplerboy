@@ -121,7 +121,8 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                 soundmaker_name, sample_filename, cherry_pick, cherry_pending,
                 cherry_exit, cherry_menu, cherry_menu_editing, cherry_menu_item,
                 cherry_start, cherry_position, cherry_selected, cherry_regions,
-                sampler_group, sampler_group_size, group_edit] = state;
+                sampler_group, sampler_group_size, group_edit, delete_prompt] =
+    state;
   auto decay = []( float old_value, float new_value ) {
     return std::max( new_value, old_value * 0.90f );
   };
@@ -588,8 +589,19 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
         SDL_RenderFillRect( renderer, &block );
       }
     };
-    for ( size_t i = 0; i < track_gains.size(); ++i ) {
-      float x = 4.0f + static_cast<float>( i ) * 61;
+    constexpr size_t visible_tracks = 9;
+    const size_t first_track =
+      mixer_item >= static_cast<int>( track_gains.size() )
+        ? ( track_gains.size() > visible_tracks
+              ? track_gains.size() - visible_tracks
+              : 0 )
+        : ( static_cast<size_t>( mixer_item ) >= visible_tracks
+              ? static_cast<size_t>( mixer_item ) - visible_tracks + 1
+              : 0 );
+    const size_t last_track =
+      std::min( track_gains.size(), first_track + visible_tracks );
+    for ( size_t i = first_track; i < last_track; ++i ) {
+      float x = 4.0f + static_cast<float>( i - first_track ) * 61;
       std::string label =
         std::string( mixer_item == static_cast<int>( i ) ? ">" : " " ) + "T" +
         std::to_string( i + 1 );
@@ -605,7 +617,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
       SDL_RenderDebugText( renderer, x, 194,
                            std::to_string( track_gains[i] ).c_str() );
     }
-    float master_x = 4.0f + static_cast<float>( track_gains.size() ) * 61;
+    float master_x = 4.0f + static_cast<float>( last_track - first_track ) * 61;
     SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
     SDL_RenderDebugText(
       renderer, master_x, 24,
@@ -620,8 +632,16 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
   } else
     line( 110, navigation.title() );
   if ( menu != Menu::None ) {
-    menu_box( renderer, 50, 150 );
-    if ( menu == Menu::Global ) {
+    const bool soundmaker_menu = menu == Menu::Page &&
+                                 navigation.page() == Page::Soundmaker &&
+                                 has_soundmaker;
+    menu_box( renderer, 50, soundmaker_menu ? 190 : 150 );
+    if ( menu == Menu::ConfirmDelete ) {
+      line( 70, "Confirm deletion" );
+      line( 100, delete_prompt );
+      if ( show_controls )
+        line( 150, "A: Delete   B: Cancel" );
+    } else if ( menu == Menu::Global ) {
       line( 70, "Global menu  " + system_usage() );
       for ( size_t i = 0; i < pages.size(); ++i )
         line(
@@ -689,8 +709,22 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
               ( sequence.bars == 1 ? " bar" : " bars" ),
             std::string( "X audition: " ) +
               ( sequence.gated_audition ? "Gated" : "Play/Stop" ),
-            "New sequence" },
+            "New sequence",
+            sequence.count > 1
+              ? "Delete sequence " + std::to_string( sequence.index + 1 )
+              : "Delete sequence (keep one)" },
           menu_item, menu_editing, show_controls, true );
+      } else if ( navigation.page() == Page::EffectsMixer ) {
+        line( 96, std::string( menu_item == 0 ? "> " : "  " ) +
+                    ( track_gains.size() < 64
+                        ? "Add track (" + std::to_string( track_gains.size() ) +
+                            "/64)"
+                        : "Maximum tracks (64/64)" ) );
+        line( 112, std::string( menu_item == 1 ? "> " : "  " ) +
+                     ( track_gains.size() <= 1 ? "Delete track (keep one)"
+                       : mixer_item < static_cast<int>( track_gains.size() )
+                         ? "Delete track " + std::to_string( mixer_item + 1 )
+                         : "Delete track (select one)" ) );
       } else if ( navigation.page() == Page::Soundmaker && has_soundmaker ) {
         line( 96, std::string( menu_item == 0 ? ( menu_editing ? "* " : "> " )
                                               : "  " ) +
@@ -738,18 +772,35 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                            : 112,
               std::string( menu_item == cherry_item ? "> " : "  " ) +
                 "Cherry Pick" );
+        const int delete_item = cherry_item + 1;
+        line( main_sampler ? 176
+              : sampler    ? 160
+                           : 128,
+              std::string( menu_item == delete_item ? "> " : "  " ) +
+                "Delete soundmaker" );
       } else
         line( 96, "No options" );
     }
     if ( show_controls && menu != Menu::SaveProject &&
-         menu != Menu::QuitProject )
-      line( 184, navigation.page() == Page::Soundmaker &&
-                     ( menu_item == 0 || ( sampler && menu_item == 1 ) ||
-                       ( sampler && !group_edit &&
-                         menu_item == ( sampler->chop_index() == 0 ? 3 : 2 ) ) )
-                   ? ( menu_editing ? "A: Done  Left/Right: Change"
-                                    : "A: Edit  Up/Down: Select" )
-                   : "B: Back" );
+         menu != Menu::QuitProject ) {
+      const bool soundmaker_edit_item =
+        navigation.page() == Page::Soundmaker &&
+        ( menu_item == 0 || ( sampler && menu_item == 1 ) ||
+          ( sampler && !group_edit &&
+            menu_item == ( sampler->chop_index() == 0 ? 3 : 2 ) ) );
+      const int delete_soundmaker_item =
+        sampler ? ( sampler->chop_index() == 0 ? 5 : 4 ) : 2;
+      line( soundmaker_menu ? 220 : 184,
+            menu == Menu::ConfirmDelete               ? "A: Delete   B: Cancel"
+            : navigation.page() == Page::EffectsMixer ? "A: Select   B: Back"
+            : navigation.page() == Page::Soundmaker &&
+                menu_item == delete_soundmaker_item
+              ? "A: Select   B: Back"
+            : soundmaker_edit_item
+              ? ( menu_editing ? "A: Done  Left/Right: Change"
+                               : "A: Edit  Up/Down: Select" )
+              : "B: Back" );
+    }
   }
   if ( show_controls )
     line( 231, "Keys: WASD J/K/L/; U/I/O/P ,/." );

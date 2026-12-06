@@ -5,9 +5,27 @@
 #include <cmath>
 
 int main() {
+  Tracks growing;
+  assert( growing.tracks.size() == 1 );
+  while ( growing.add_track() )
+    assert( growing.tracks.size() <= 64 );
+  assert( growing.tracks.size() == 64 );
+  assert( !growing.add_track() );
+  assert( !growing.delete_track( 64 ) );
+  assert( growing.delete_track( 1 ) && growing.tracks.size() == 63 );
+
+  Tracks routing;
+  assert( routing.add_track() && routing.add_track() );
+  routing.soundmakers.push_back( std::make_unique<Soundmaker>() );
+  routing.soundmakers[0]->track = 1;
+  routing.soundmakers.push_back( std::make_unique<Soundmaker>() );
+  routing.soundmakers[1]->track = 2;
+  assert( routing.delete_track( 1 ) );
+  assert( routing.soundmakers[0]->track == 0 );
+  assert( routing.soundmakers[1]->track == 1 );
+
   Tracks tracks;
-  tracks.tracks.push_back( std::make_unique<Mixer>() );
-  tracks.tracks.push_back( std::make_unique<Mixer>() );
+  assert( tracks.add_track() );
   tracks.soundmakers.push_back( std::make_unique<Soundmaker>() );
   tracks.soundmakers.push_back( std::make_unique<Soundmaker>() );
   assert( !tracks.select_soundmaker( -1 ) );
@@ -16,6 +34,10 @@ int main() {
   assert( !tracks.route_selected( 2 ) );
   assert( tracks.route_selected( 1 ) );
   assert( tracks.soundmakers[1]->track == 1 );
+  assert( tracks.delete_track( 1 ) && tracks.tracks.size() == 1 );
+  assert( tracks.soundmakers[1]->track == 0 );
+  assert( !tracks.delete_track( 0 ) );
+  assert( tracks.add_track() );
   assert( tracks.route_selected( 0 ) );
   assert( tracks.select_soundmaker( -1 ) && tracks.selected == 0 );
   tracks.soundmakers[0]->audio.set_samples( { 0.25f, 0.25f, 0.25f, 0.25f } );
@@ -67,6 +89,13 @@ int main() {
   tracks.render( elapsed, 1000, 48000 );
   assert( tracks.soundmakers[2]->audio.play_step() ==
           tracks.soundmakers[0]->audio.play_step() );
+  assert( tracks.delete_selected_soundmaker() );
+  assert( tracks.soundmakers.size() == 2 && tracks.selected == 1 );
+  assert( tracks.delete_selected_soundmaker() );
+  assert( tracks.soundmakers.size() == 1 && tracks.selected == 0 );
+  assert( tracks.delete_selected_soundmaker() );
+  assert( tracks.soundmakers.empty() && tracks.selected == 0 );
+  assert( !tracks.delete_selected_soundmaker() );
   Mixer mixer;
   mixer.set_track_db( -6 );
   mixer.set_master_db( 6 );

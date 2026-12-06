@@ -34,8 +34,6 @@ int main( int, char ** ) {
   AudioSoundmaker preview_sound;
   Soundmaker empty_soundmaker;
   Tracks tracks;
-  for ( int i = 0; i < 4; ++i )
-    tracks.tracks.push_back( std::make_unique<Mixer>() );
   Mixer preview_mixer;
   AudioOutput preview_output{ preview_sound, preview_mixer };
   SDL_AudioDeviceID stream = open_audio_output( tracks );
@@ -79,6 +77,10 @@ int main( int, char ** ) {
   bool event_drag = false;
   size_t drag_row = 0, drag_start = 0;
   Menu menu = Menu::None;
+  enum class DeleteTarget { None, Track, Soundmaker, Sequence };
+  DeleteTarget delete_target = DeleteTarget::None;
+  size_t delete_index = 0;
+  std::string delete_prompt;
   Settings settings;
   int menu_item = 0;
   bool chop_edit = false;
@@ -475,6 +477,65 @@ int main( int, char ** ) {
           }
           continue;
         }
+        if ( menu == Menu::ConfirmDelete ) {
+          if ( back ) {
+            menu = Menu::Page;
+            delete_target = DeleteTarget::None;
+            delete_prompt.clear();
+          } else if ( confirm ) {
+            if ( delete_target == DeleteTarget::Track ) {
+              lock();
+              const bool deleted = tracks.delete_track( delete_index );
+              unlock();
+              if ( deleted ) {
+                if ( mixer_item >= static_cast<int>( delete_index ) )
+                  mixer_item = std::max( 0, mixer_item - 1 );
+                message = "Track deleted";
+              } else
+                message = "At least one track is required";
+            } else if ( delete_target == DeleteTarget::Soundmaker ) {
+              lock();
+              const bool deleted = tracks.delete_selected_soundmaker();
+              has_soundmaker = !tracks.soundmakers.empty();
+              if ( has_soundmaker ) {
+                sampler = tracks.soundmakers[tracks.selected]->is_sampler;
+                view.reset(
+                  tracks.soundmakers[tracks.selected]->sound().frames() );
+                if ( sampler )
+                  view.fit(
+                    tracks.soundmakers[tracks.selected]->sound().start(),
+                    tracks.soundmakers[tracks.selected]->sound().end() );
+              } else {
+                sampler = false;
+                view.reset( 0 );
+              }
+              unlock();
+              item = 0;
+              sequence_row = sequence_column = 0;
+              group_edit = false;
+              editing = chop_edit = audition_held = event_drag = false;
+              message = deleted ? "Soundmaker deleted" : "No soundmaker";
+            } else if ( delete_target == DeleteTarget::Sequence ) {
+              lock();
+              const bool deleted = sound.delete_sequence();
+              sequence_row =
+                std::min( sequence_row, sound.sequence_rows() - 1 );
+              unlock();
+              sequence_column = 0;
+              event_drag = false;
+              message = deleted ? "Sequence deleted"
+                                : "At least one sequence is required";
+            }
+            const bool close_menu =
+              delete_target == DeleteTarget::Soundmaker && !has_soundmaker;
+            delete_target = DeleteTarget::None;
+            delete_prompt.clear();
+            menu = close_menu ? Menu::None : Menu::Page;
+            menu_editing = false;
+            menu_item = 0;
+          }
+          continue;
+        }
         if ( back && chop_edit ) {
           chop_count = previous_chop_count;
           chop_edit = false;
@@ -552,20 +613,31 @@ int main( int, char ** ) {
               explorer.set_sort( explorer.sort(), !explorer.descending() );
           }
         } else if ( navigation.page() == Page::Sequencer ) {
-          if ( menu_item == 4 ) {
+          if ( menu_item >= 4 ) {
             if ( !menu_editing && up && menu_item > 0 )
               --menu_item;
-            if ( !menu_editing && down && menu_item < 4 )
+            if ( !menu_editing && down && menu_item < 5 )
               ++menu_item;
-            if ( confirm && !menu_editing && has_soundmaker ) {
+            if ( confirm && !menu_editing && menu_item == 4 &&
+                 has_soundmaker ) {
               lock();
               sound.create_sequence();
               unlock();
               sequence_row = sequence_column = 0;
               event_drag = false;
+            } else if ( confirm && !menu_editing && menu_item == 5 &&
+                        has_soundmaker ) {
+              if ( sound.sequence_count() > 1 ) {
+                delete_target = DeleteTarget::Sequence;
+                delete_index = sound.sequence_index();
+                delete_prompt =
+                  "Delete sequence " + std::to_string( delete_index + 1 ) + "?";
+                menu = Menu::ConfirmDelete;
+              } else
+                message = "At least one sequence is required";
             }
           } else
-            select_menu_item( menu_item, menu_editing, 4, up, down, confirm );
+            select_menu_item( menu_item, menu_editing, 5, up, down, confirm );
           if ( menu_editing && ( left || right || up || down ) &&
                ( menu_item == 0 || menu_item == 2 ) ) {
             const int direction = ( right || up ) ? 1 : -1;
@@ -588,6 +660,31 @@ int main( int, char ** ) {
           } else if ( menu_editing && ( left || right ) && menu_item == 3 ) {
             gated_audition = !gated_audition;
           }
+        } else if ( navigation.page() == Page::EffectsMixer ) {
+          if ( !menu_editing && up && menu_item > 0 )
+            --menu_item;
+          if ( !menu_editing && down && menu_item < 1 )
+            ++menu_item;
+          if ( confirm && menu_item == 0 ) {
+            lock();
+            const bool added = tracks.add_track();
+            unlock();
+            message =
+              added ? "Added track " + std::to_string( tracks.tracks.size() )
+                    : "Maximum 64 tracks";
+          } else if ( confirm && menu_item == 1 ) {
+            if ( mixer_item >= static_cast<int>( tracks.tracks.size() ) )
+              message = "Select a track first";
+            else if ( tracks.tracks.size() == 1 )
+              message = "At least one track is required";
+            else {
+              delete_target = DeleteTarget::Track;
+              delete_index = static_cast<size_t>( mixer_item );
+              delete_prompt =
+                "Delete track " + std::to_string( delete_index + 1 ) + "?";
+              menu = Menu::ConfirmDelete;
+            }
+          }
         } else if ( navigation.page() == Page::Soundmaker && has_soundmaker ) {
           if ( chop_edit ) {
             if ( confirm ) {
@@ -609,7 +706,8 @@ int main( int, char ** ) {
             const int group_item = 1;
             const int link_item = main_sampler ? 3 : 2;
             const int cherry_item = sampler ? ( main_sampler ? 4 : 3 ) : 1;
-            const int last_item = cherry_item;
+            const int delete_item = cherry_item + 1;
+            const int last_item = delete_item;
             if ( !menu_editing && up && menu_item > 0 )
               --menu_item;
             if ( !menu_editing && down && menu_item < last_item )
@@ -659,6 +757,13 @@ int main( int, char ** ) {
               lock();
               sound.seek( 0 );
               unlock();
+            } else if ( confirm && !menu_editing && menu_item == delete_item ) {
+              delete_target = DeleteTarget::Soundmaker;
+              delete_index = tracks.selected;
+              delete_prompt =
+                "Delete " +
+                ( current.name.empty() ? "soundmaker" : current.name ) + "?";
+              menu = Menu::ConfirmDelete;
             }
             if ( menu_editing && sampler && !group_edit &&
                  menu_item == link_item && ( left || right ) ) {
@@ -840,6 +945,13 @@ int main( int, char ** ) {
                 }
                 if ( ok ) {
                   lock();
+                  tracks.tracks.clear();
+                  const size_t track_count =
+                    project.multi ? project.track_gains.size() : 1;
+                  for ( size_t i = 0; i < track_count; ++i )
+                    tracks.add_track();
+                  mixer_item =
+                    std::min( mixer_item, static_cast<int>( track_count ) );
                   tracks.soundmakers.clear();
                   for ( auto & maker : restored )
                     tracks.soundmakers.push_back( std::move( maker ) );
@@ -1313,6 +1425,7 @@ int main( int, char ** ) {
                               mixer.track_db(),
                               tracks.master.master_db(),
                               mixer_levels };
+    screen_state.delete_prompt = delete_prompt;
     for ( auto & bus : tracks.tracks ) {
       screen_state.track_gains.push_back( bus->track_db() );
       screen_state.track_levels.push_back(
