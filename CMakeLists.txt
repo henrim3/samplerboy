@@ -35,7 +35,7 @@ target_compile_features(navigation PUBLIC cxx_std_17)
 target_include_directories(navigation PUBLIC src ${SDL2_GFX_INCLUDE_DIR})
 target_link_libraries(navigation PUBLIC ${SAMPLERBOY_SDL_TARGET} ${SDL2_GFX_LIBRARY})
 
-add_executable(samplerboy src/main.cpp src/audio_output.cpp src/screen_renderer.cpp src/input_mapper.cpp)
+add_executable(samplerboy src/main.cpp src/application.cpp src/audio_output.cpp src/screen_renderer.cpp src/input_mapper.cpp)
 target_compile_features(samplerboy PRIVATE cxx_std_17)
 target_link_libraries(samplerboy PRIVATE navigation)
 

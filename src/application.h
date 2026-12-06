@@ -1,0 +1,101 @@
+#pragma once
+
+#include "adjustment_ramp.h"
+#include "audio_output.h"
+#include "audio_soundmaker.h"
+#include "chop_marker_editor.h"
+#include "controls.h"
+#include "file_explorer.h"
+#include "input_mapper.h"
+#include "mixer.h"
+#include "navigation.h"
+#include "sampler_soundmaker.h"
+#include "screen_renderer.h"
+#include "tracks.h"
+#include "waveform_view.h"
+#include <cstdint>
+#include <filesystem>
+#include <string>
+#include <vector>
+
+class Application {
+public:
+  int run();
+
+private:
+  enum class DeleteTarget { None, Track, Soundmaker, Sequence };
+
+  void lock() const {
+    if ( stream )
+      SDL_LockAudioDevice( stream );
+  }
+  void unlock() const {
+    if ( stream )
+      SDL_UnlockAudioDevice( stream );
+  }
+
+  SDL_Window * window = nullptr;
+  SDL_Renderer * renderer = nullptr;
+  AudioSoundmaker preview_sound;
+  Soundmaker empty_soundmaker;
+  Tracks tracks;
+  Mixer preview_mixer;
+  AudioOutput preview_output{ preview_sound, preview_mixer };
+  SDL_AudioDeviceID stream = 0, preview_stream = 0;
+  std::string message;
+  std::vector<SDL_Gamepad *> gamepads;
+  Navigation navigation;
+  FileExplorer explorer{ std::filesystem::current_path() };
+  ScreenRenderer screens;
+  WaveformView view;
+  InputMapper input_mapper;
+
+  bool running = true, popup = false, editing = false;
+  int load_option = 0;
+  bool has_soundmaker = false;
+  bool cherry_pick = false, cherry_pending = false, cherry_exit = false;
+  bool lazy_chop_edit = false;
+  bool cherry_menu = false, cherry_menu_editing = false;
+  size_t cherry_menu_item = 0;
+  size_t cherry_start = 0, cherry_selected = 0;
+  std::vector<SampleRegion> cherry_regions;
+  ChopMarkerEditor chop_markers;
+  std::string project_name, save_name, save_error;
+  size_t save_char = 0;
+  bool quit_after_save = false;
+  const std::string name_chars =
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 _-";
+  bool sampler = false, multi_sampler = false;
+  int chop_count = 2, previous_chop_count = 2;
+  ChopMode chop_mode = ChopMode::Lazy;
+  int item = 0;
+  int mixer_item = 0;
+  size_t sequence_row = 0, sequence_column = 0;
+  size_t zoom_steps = 64;
+  size_t snap_index = 2;
+  bool gated_audition = false, audition_held = false;
+  bool group_edit = false;
+  bool menu_editing = false;
+  bool event_drag = false;
+  size_t drag_row = 0, drag_start = 0;
+  Menu menu = Menu::None;
+  DeleteTarget delete_target = DeleteTarget::None;
+  size_t delete_index = 0;
+  std::string delete_prompt;
+  Settings settings;
+  int menu_item = 0;
+  int startup_item = 0;
+  bool chop_edit = false;
+  SelectControl select_control;
+  AdjustmentRamp ramp;
+  AdjustmentRamp cherry_seek_ramp;
+  AdjustmentRamp explorer_ramp;
+  AdjustmentRamp row_ramp;
+  std::uint64_t held_input = 0;
+  std::uint64_t row_input = 0;
+  std::uint64_t cherry_seek_input = 0;
+  std::uint64_t boundary_preview_input = 0;
+  std::uint64_t explorer_input = 0;
+  size_t cherry_seek_cursor = 0, cherry_cursor = 0, cherry_play_start = 0;
+  size_t boundary_preview_cursor = 0;
+};
