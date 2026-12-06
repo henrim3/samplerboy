@@ -18,7 +18,6 @@
 - switch random names to combinations of words
 - add timestretch
 - automatically open last project
-- add option to extract chop to separate sampler
 - add track effects
   - add limiter
   - add compressor

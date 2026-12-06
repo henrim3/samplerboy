@@ -29,6 +29,7 @@ public:
   std::vector<SampleRegion> chop_regions( size_t count, ChopMode mode ) const;
   std::vector<SampleRegion>
   chop_markers( const std::vector<size_t> & markers ) const;
+  SamplerSoundmaker extract_current_range() const;
   void set_chops( std::vector<SampleRegion> regions );
   bool delete_chop( size_t index );
   void clear_chops();

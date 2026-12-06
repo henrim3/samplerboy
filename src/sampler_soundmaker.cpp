@@ -1,5 +1,6 @@
 #include "sampler_soundmaker.h"
 #include <algorithm>
+#include <cstddef>
 #include <utility>
 
 SoundState SamplerSoundmaker::state() const {
@@ -228,6 +229,22 @@ SamplerSoundmaker::chop_markers( const std::vector<size_t> & markers ) const {
   }
   result.emplace_back( begin, _end );
   return result;
+}
+SamplerSoundmaker SamplerSoundmaker::extract_current_range() const {
+  SamplerSoundmaker extracted;
+  if ( _end <= _start || _end > frames() )
+    return extracted;
+  const int extracted_pitch = pitch();
+  const bool extracted_gated = gated();
+  const bool extracted_polyphonic = polyphonic();
+  extracted.set_samples( std::vector<float>(
+    samples().begin() + static_cast<std::ptrdiff_t>( _start * 2 ),
+    samples().begin() + static_cast<std::ptrdiff_t>( _end * 2 ) ) );
+  extracted.set_sample_rate( sample_rate() );
+  extracted.adjust_pitch( extracted_pitch );
+  extracted.set_gate( extracted_gated );
+  extracted.set_polyphonic( extracted_polyphonic );
+  return extracted;
 }
 void SamplerSoundmaker::set_chops( std::vector<SampleRegion> regions ) {
   if ( _chop_index || regions.empty() )

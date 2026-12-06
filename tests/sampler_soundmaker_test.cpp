@@ -22,6 +22,24 @@ int main() {
   equal.chop( 2, ChopMode::Equal );
   assert( equal.chops()[0].second == 1200 );
 
+  SamplerSoundmaker source;
+  source.set_samples( { 1, 1, 2, 2, 3, 3, 4, 4 } );
+  source.set_sample_rate( 44100 );
+  source.chop( 2 );
+  source.select_chop( 1 );
+  source.select_chop( 1 );
+  source.adjust_pitch( 5 );
+  source.set_gate( true );
+  source.set_polyphonic( true );
+  auto extracted = source.extract_current_range();
+  assert( extracted.frames() == 2 );
+  assert( extracted.samples() == std::vector<float>( { 3, 3, 4, 4 } ) );
+  assert( extracted.start() == 0 && extracted.end() == 2 );
+  assert( extracted.chop_count() == 0 && extracted.chop_index() == 0 );
+  assert( extracted.sample_rate() == 44100 );
+  assert( extracted.pitch() == 5 && extracted.gated() );
+  assert( extracted.polyphonic() );
+
   SamplerSoundmaker transient;
   std::vector<float> hits( 2400 * 2, 0 );
   for ( size_t start : { 300, 900, 1500 } )

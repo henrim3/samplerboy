@@ -913,13 +913,17 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
           const int link_item = main_sampler ? 3 : 2;
           const int poly_item = sampler ? link_item + 1 : 1;
           const int cherry_item = poly_item + 1;
-          const int delete_chop_item =
+          const int extract_chop_item =
             sampler && !main_sampler ? cherry_item + 1 : -1;
-          const int delete_all_chops_item =
-            sampler && sampler->chop_count()
-              ? cherry_item + 1 + ( delete_chop_item >= 0 )
-              : -1;
-          const int delete_item = cherry_item + 1 + ( delete_chop_item >= 0 ) +
+          const int delete_chop_item =
+            sampler && !main_sampler ? cherry_item + 2 : -1;
+          const int delete_all_chops_item = sampler && sampler->chop_count()
+                                              ? cherry_item + 1 +
+                                                  ( extract_chop_item >= 0 ) +
+                                                  ( delete_chop_item >= 0 )
+                                              : -1;
+          const int delete_item = cherry_item + 1 + ( extract_chop_item >= 0 ) +
+                                  ( delete_chop_item >= 0 ) +
                                   ( delete_all_chops_item >= 0 );
           std::vector<std::pair<int, std::string>> items{
             { 0, "Track: " + std::to_string( routed_track + 1 ) } };
@@ -941,6 +945,8 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
             poly_item,
             "Voices: " + std::string( sound.polyphonic() ? "Poly" : "Mono" ) );
           items.emplace_back( cherry_item, "Cherry Pick" );
+          if ( extract_chop_item >= 0 )
+            items.emplace_back( extract_chop_item, "Extract chop" );
           if ( delete_chop_item >= 0 )
             items.emplace_back( delete_chop_item, "Delete chop" );
           if ( delete_all_chops_item >= 0 )
@@ -995,16 +1001,20 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
               ( sampler ? sampler->chop_index() == 0 ? 4 : 3 : 1 ) ) );
       const bool main_sampler = sampler && sampler->chop_index() == 0;
       const int cherry_item = sampler ? ( main_sampler ? 5 : 4 ) : 2;
-      const int delete_chop_item =
+      const int extract_chop_item =
         sampler && !main_sampler ? cherry_item + 1 : -1;
-      const int delete_all_chops_item =
-        sampler && sampler->chop_count()
-          ? cherry_item + 1 + ( delete_chop_item >= 0 )
-          : -1;
+      const int delete_chop_item =
+        sampler && !main_sampler ? cherry_item + 2 : -1;
+      const int delete_all_chops_item = sampler && sampler->chop_count()
+                                          ? cherry_item + 1 +
+                                              ( extract_chop_item >= 0 ) +
+                                              ( delete_chop_item >= 0 )
+                                          : -1;
       const int delete_soundmaker_item =
-        state.multisampler ? 2
-                           : cherry_item + 1 + ( delete_chop_item >= 0 ) +
-                               ( delete_all_chops_item >= 0 );
+        state.multisampler
+          ? 2
+          : cherry_item + 1 + ( extract_chop_item >= 0 ) +
+              ( delete_chop_item >= 0 ) + ( delete_all_chops_item >= 0 );
       line(
         soundmaker_menu        ? 220
         : menu == Menu::Global ? 176

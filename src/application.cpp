@@ -3,6 +3,7 @@
 #include "sequencer_controls.h"
 #include <algorithm>
 #include <cctype>
+#include <cstddef>
 #include <vector>
 
 int Application::run() {
@@ -808,16 +809,20 @@ int Application::run() {
             const int cherry_item = multi_sampler ? -1
                                     : sampler     ? poly_item + 1
                                                   : 2;
-            const int delete_chop_item =
+            const int extract_chop_item =
               sampler && !main_sampler ? cherry_item + 1 : -1;
+            const int delete_chop_item =
+              sampler && !main_sampler ? cherry_item + 2 : -1;
             const int delete_all_chops_item =
               sampler && sampler_sound.chop_count()
-                ? cherry_item + 1 + ( delete_chop_item >= 0 )
+                ? cherry_item + 1 + ( extract_chop_item >= 0 ) +
+                    ( delete_chop_item >= 0 )
                 : -1;
             const int delete_item =
-              multi_sampler ? 2
-                            : cherry_item + 1 + ( delete_chop_item >= 0 ) +
-                                ( delete_all_chops_item >= 0 );
+              multi_sampler
+                ? 2
+                : cherry_item + 1 + ( extract_chop_item >= 0 ) +
+                    ( delete_chop_item >= 0 ) + ( delete_all_chops_item >= 0 );
             const int last_item = delete_item;
             if ( !menu_editing && up && menu_item > 0 )
               --menu_item;
@@ -875,6 +880,40 @@ int Application::run() {
               lock();
               sound.seek( 0 );
               unlock();
+            } else if ( confirm && !menu_editing &&
+                        menu_item == extract_chop_item ) {
+              lock();
+              auto extracted = sampler_sound.extract_current_range();
+              unlock();
+              if ( !extracted.frames() ) {
+                message = "Chop has no audio to extract";
+              } else {
+                auto added = std::make_unique<Soundmaker>();
+                added->is_sampler = true;
+                added->track = current.track;
+                added->filename = current.filename;
+                added->sampler = std::move( extracted );
+                lock();
+                tracks.add_soundmaker( std::move( added ) );
+                size_t instance = 1;
+                for ( const auto & maker : tracks.soundmakers )
+                  if ( maker->is_sampler &&
+                       maker.get() !=
+                         tracks.soundmakers[tracks.selected].get() )
+                    ++instance;
+                tracks.soundmakers[tracks.selected]->name =
+                  "Sampler " + std::to_string( instance );
+                unlock();
+                sampler = true;
+                multi_sampler = false;
+                item = 0;
+                view.reset(
+                  tracks.soundmakers[tracks.selected]->sampler.frames() );
+                view.fit( 0,
+                          tracks.soundmakers[tracks.selected]->sampler.end() );
+                menu = Menu::None;
+                message = "Extracted chop to new Sampler";
+              }
             } else if ( confirm && !menu_editing &&
                         menu_item == delete_chop_item ) {
               delete_target = DeleteTarget::Chop;
