@@ -8,6 +8,7 @@ description: Develop and maintain Samplerboy, the C++ and SDL3 sampler intended 
 Build a self-contained sampler for the TrimUI Brick running Knulli. The application includes separate WAV Audio and Sampler soundmakers; recording inputs and device deployment are not yet implemented. Avoid treating proposed features as established requirements.
 
 - Treat Audio and Sampler as distinct soundmaker types, with their own files and tests; share playback behavior where useful. Switch types through the soundmaker menu and retain the loaded WAV when switching. The Sampler has a main range and equal-sized chops, navigated with R2 + Left/Right. See README.md for current controls.
+- Keep project file loading backward compatible: when the project format evolves, continue loading existing saved projects by supplying defaults or migrations for new fields instead of making older files unreadable.
 - Use the existing C++/SDL3/CMake stack unless the user requests a change. Keep the audio engine independent of the SDL user interface where practical, leaving room for other audio backends.
 - Design interactions for the Brick's small screen, D-pad, face buttons, and shoulder buttons. Verify actual mappings on the device rather than assuming them.
 - Menu settings use the standard edit interaction: select with Up/Down, press A to edit, use Left/Right to change the value, and press A or B to finish. Show the edit state and matching control hints consistently with existing settings.

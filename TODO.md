@@ -20,5 +20,3 @@
 - combine sampler chops in sequencer
 - switch file playback to play/pause + seek + show waveform
 - add to skill file to make it clear when a change will break previously saved projects
-- swap a/b, x/y on brick
-- add quit to global menu with confirmation/save dialog
