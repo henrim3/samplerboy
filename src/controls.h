@@ -76,7 +76,8 @@ private:
   std::uint64_t _started = 0;
 };
 
-inline size_t sequence_zoom( size_t current, bool in ) {
+inline size_t sequence_zoom( size_t current, bool in, size_t sequence_length ) {
+  current = std::min( current, sequence_length );
   return in ? std::max<size_t>( 16, current / 2 )
-            : std::min<size_t>( 256, current * 2 );
+            : std::min( sequence_length, current * 2 );
 }

@@ -854,9 +854,11 @@ int main( int, char ** ) {
           drag_start = sequence_column;
         }
         if ( zoom_out )
-          zoom_steps = sequence_zoom( zoom_steps, false );
+          zoom_steps =
+            sequence_zoom( zoom_steps, false, sound.sequence_bars() * 64 );
         if ( zoom_in )
-          zoom_steps = sequence_zoom( zoom_steps, true );
+          zoom_steps =
+            sequence_zoom( zoom_steps, true, sound.sequence_bars() * 64 );
         unlock();
       } else if ( navigation.page() == Page::EffectsMixer ) {
         if ( left )
@@ -1531,6 +1533,8 @@ int main( int, char ** ) {
           if ( const auto * pad = current.multisampler.pad( row ) )
             sequence.row_names[row] = pad->name.substr( 0, 4 );
       unlock();
+      zoom_steps =
+        std::min( zoom_steps, static_cast<size_t>( sequence.bars ) * 64 );
     }
     MixerLevels mixer_levels = mixer.take_levels();
     auto master_levels = tracks.master.take_levels();
