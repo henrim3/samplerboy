@@ -1,0 +1,26 @@
+#pragma once
+
+#include "sdl2_compat.h"
+#include <cstdint>
+
+struct InputState {
+  bool keydown = false, buttondown = false;
+  bool up = false, down = false, left = false, right = false;
+  bool confirm = false, confirm_up = false, back = false, trigger = false;
+  bool cancel_save = false, start = false, select = false, select_up = false;
+  bool zoom_in = false, zoom_out = false, released = false;
+  bool focus_lost = false, gamepad_removed = false, r2 = false;
+  std::uint64_t id = 0;
+};
+
+class InputMapper {
+public:
+  InputState map( const SDL_Event & event );
+  bool r2_held() const {
+    return _keyboard_r2 || _gamepad_r2;
+  }
+
+private:
+  bool _keyboard_r2 = false, _gamepad_r2 = false;
+  bool _zoom_trigger_held = false;
+};

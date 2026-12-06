@@ -30,12 +30,12 @@ endif()
 find_library(SDL2_GFX_LIBRARY NAMES SDL2_gfx SDL2_gfx-1.0 SDL2_gfx-static REQUIRED)
 find_path(SDL2_GFX_INCLUDE_DIR SDL2_gfxPrimitives.h PATH_SUFFIXES SDL2 REQUIRED)
 
-add_library(navigation src/navigation.cpp src/file_explorer.cpp src/audio_soundmaker.cpp src/sampler_soundmaker.cpp src/multisampler_soundmaker.cpp src/load_wav.cpp src/project.cpp src/mixer.cpp src/tracks.cpp)
+add_library(navigation src/navigation.cpp src/file_explorer.cpp src/audio_soundmaker.cpp src/sampler_soundmaker.cpp src/multisampler_soundmaker.cpp src/load_wav.cpp src/project.cpp src/mixer.cpp src/tracks.cpp src/chop_marker_editor.cpp)
 target_compile_features(navigation PUBLIC cxx_std_17)
 target_include_directories(navigation PUBLIC src ${SDL2_GFX_INCLUDE_DIR})
 target_link_libraries(navigation PUBLIC ${SAMPLERBOY_SDL_TARGET} ${SDL2_GFX_LIBRARY})
 
-add_executable(samplerboy src/main.cpp src/audio_output.cpp src/screen_renderer.cpp)
+add_executable(samplerboy src/main.cpp src/audio_output.cpp src/screen_renderer.cpp src/input_mapper.cpp)
 target_compile_features(samplerboy PRIVATE cxx_std_17)
 target_link_libraries(samplerboy PRIVATE navigation)
 
