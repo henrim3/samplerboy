@@ -46,6 +46,10 @@ public:
   void press( bool preview_end = false );
   void seek( size_t frame );
   void preview( size_t start, size_t end );
+  void audition( size_t row, bool gated );
+  void stop_audition() {
+    _playing = false;
+  }
   void scrub( size_t start, size_t end, double rate = 2.0 );
   void toggle_preview();
   void toggle_playback( bool preview_end = false );
@@ -138,6 +142,7 @@ protected:
   int _pitch = 0;
   bool _gated = false, _playing = false;
   size_t _play_end = 0;
+  size_t _audition_start = 0, _audition_end = 0;
   std::vector<SequenceEvents> _sequences{ 1 };
   size_t _active_sequence = 0;
   std::vector<SampleRegion> _cherry_regions;

@@ -73,6 +73,7 @@ int main( int, char ** ) {
   size_t sequence_row = 0, sequence_column = 0;
   size_t zoom_steps = 64;
   size_t snap_index = 0;
+  bool gated_audition = false, audition_held = false;
   bool menu_editing = false;
   bool event_drag = false;
   size_t drag_row = 0, drag_start = 0;
@@ -286,6 +287,12 @@ int main( int, char ** ) {
         sdl_window_focus_lost( event ) ||
         event.type == SDL_EVENT_GAMEPAD_REMOVED;
       if ( release ) {
+        if ( audition_held && gated_audition ) {
+          lock();
+          sound.stop_audition();
+          unlock();
+        }
+        audition_held = false;
         if ( preview_stream ) {
           SDL_LockAudioDevice( preview_stream );
           preview_sound.stop();
@@ -491,10 +498,10 @@ int main( int, char ** ) {
               explorer.set_sort( explorer.sort(), !explorer.descending() );
           }
         } else if ( navigation.page() == Page::Sequencer ) {
-          if ( menu_item == 3 ) {
+          if ( menu_item == 4 ) {
             if ( !menu_editing && up && menu_item > 0 )
               --menu_item;
-            if ( !menu_editing && down && menu_item < 3 )
+            if ( !menu_editing && down && menu_item < 4 )
               ++menu_item;
             if ( confirm && !menu_editing && has_soundmaker ) {
               lock();
@@ -504,7 +511,7 @@ int main( int, char ** ) {
               event_drag = false;
             }
           } else
-            select_menu_item( menu_item, menu_editing, 3, up, down, confirm );
+            select_menu_item( menu_item, menu_editing, 4, up, down, confirm );
           if ( menu_editing && ( left || right || up || down ) &&
                ( menu_item == 0 || menu_item == 2 ) ) {
             const int direction = ( right || up ) ? 1 : -1;
@@ -524,6 +531,8 @@ int main( int, char ** ) {
               --snap_index;
             sequence_column = sequence_column / snap_options[snap_index].ticks *
                               snap_options[snap_index].ticks;
+          } else if ( menu_editing && ( left || right ) && menu_item == 3 ) {
+            gated_audition = !gated_audition;
           }
         } else if ( navigation.page() == Page::Soundmaker && has_soundmaker ) {
           if ( chop_edit ) {
@@ -596,6 +605,10 @@ int main( int, char ** ) {
       if ( navigation.page() == Page::Sequencer ) {
         lock();
         sequence_row = std::min( sequence_row, sound.sequence_rows() - 1 );
+        if ( trigger && has_soundmaker && !audition_held ) {
+          sound.audition( sequence_row, gated_audition );
+          audition_held = true;
+        }
         if ( up || down ) {
           row_ramp.press( down ? 1 : -1, false, SDL_GetTicks() );
           row_input = input;
@@ -1229,6 +1242,7 @@ int main( int, char ** ) {
     if ( navigation.page() == Page::Sequencer ) {
       lock();
       sequence.playing = sound.transport_playing();
+      sequence.gated_audition = gated_audition;
       sequence.play_step = sound.play_step();
       sequence.tempo = sound.tempo();
       sequence.bars = sound.sequence_bars();

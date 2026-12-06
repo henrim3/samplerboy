@@ -676,6 +676,8 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
             std::string( "Snap: " ) + snap_options[sequence_snap].label,
             "Length: " + std::to_string( sequence.bars ) +
               ( sequence.bars == 1 ? " bar" : " bars" ),
+            std::string( "X audition: " ) +
+              ( sequence.gated_audition ? "Gated" : "Play/Stop" ),
             "New sequence" },
           menu_item, menu_editing, show_controls, true );
       } else if ( navigation.page() == Page::Soundmaker && has_soundmaker ) {

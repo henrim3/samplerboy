@@ -140,6 +140,24 @@ void AudioSoundmaker::preview( size_t start, size_t end ) {
   _play_end = std::min( end, frames() );
   _playing = _position < _play_end;
 }
+void AudioSoundmaker::audition( size_t row, bool gated ) {
+  const auto range = sequence_range( row );
+  if ( range.first >= range.second || range.second > frames() )
+    return;
+  if ( !gated && range.first == _audition_start &&
+       range.second == _audition_end && _playing && _position >= range.first &&
+       _position < range.second ) {
+    _playing = false;
+    return;
+  }
+  _audition_start = range.first;
+  _audition_end = range.second;
+  _playback_rate = 1;
+  _event_ticks = 0;
+  _position = range.first;
+  _play_end = range.second;
+  _playing = true;
+}
 void AudioSoundmaker::scrub( size_t start, size_t end, double rate ) {
   preview( start, end );
   _playback_rate = std::max( 0.25, rate );
