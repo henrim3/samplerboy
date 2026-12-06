@@ -59,7 +59,7 @@ public:
   virtual void stop_audition() {
     _playing = false;
   }
-  void scrub( size_t start, size_t end, double rate = 2.0 );
+  void scrub( size_t start, size_t end, double rate = 1.0 );
   void toggle_preview();
   void toggle_playback( bool preview_end = false );
   virtual void release();
