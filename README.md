@@ -1,6 +1,6 @@
 # Samplerboy
 
-A small SDL2 application for a TrimUI Brick running Knulli. It includes separate Audio and Sampler soundmakers, a sequencer, and a mixer.
+A small SDL2 application for a TrimUI Brick running Knulli. It includes sampler soundmakers, a sequencer, and a mixer.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the planned application structure, screens, audio engine, simulation, and open design decisions.
 
@@ -18,7 +18,7 @@ Set your local paths in `.env` (copy `.env.example` as a starting point), then r
 task run
 ```
 
-The Windows keyboard uses **W/A/S/D** for the D-pad, **J/K/L/;** for A/B/X/Y, **U/I/O/P** for L1/L2/R2/R1, **,** for Select, and **.** for Start. Tap Select to open the current page's menu; hold it for half a second to open the global page navigation menu. Use B to close a menu. Hold **P** (R1) and press **A**, **W**, **D**, or **S** to open Soundmaker, Sequencer, Effects / Mixer, or File Explorer respectively. In the explorer, use W/S to select, hold **L** (X) to preview an audio file, J to open a folder or show an audio file's load menu, and K to go to the parent folder or cancel. Choose Audio or Sampler in the load menu. WAV, MP3, MP4, M4A, and WebM audio can be loaded or previewed; compressed formats are decoded by FFmpeg, which must be installed and on PATH. MP4 and WebM import their first audio track and ignore video. Conversion uses a temporary WAV that is removed after loading. The explorer starts in the working directory, and there is no soundmaker until audio is loaded.
+The Windows keyboard uses **W/A/S/D** for the D-pad, **J/K/L/;** for A/B/X/Y, **U/I/O/P** for L1/L2/R2/R1, **,** for Select, and **.** for Start. Tap Select to open the current page's menu; hold it for half a second to open the global page navigation menu. Use B to close a menu. Hold **P** (R1) and press **A**, **W**, **D**, or **S** to open Soundmaker, Sequencer, Effects / Mixer, or File Explorer respectively. In the explorer, use W/S to select, hold **L** (X) to preview an audio file, J to open a folder or show an audio file's load menu, and K to go to the parent folder or cancel. Confirm Load as Sampler to load an audio file. WAV, MP3, MP4, M4A, and WebM audio can be loaded or previewed; compressed formats are decoded by FFmpeg, which must be installed and on PATH. MP4 and WebM import their first audio track and ignore video. Conversion uses a temporary WAV that is removed after loading. The explorer starts in the working directory, and there is no soundmaker until audio is loaded.
 
 Hold Select and choose Settings to edit Show controls. Press A to edit, Left/Right to change it, and A or B to finish. It is off by default; turn it on for on-screen button hints. This setting lasts for the current session.
 
@@ -26,9 +26,9 @@ Tap Select in the file explorer to choose alphabetical, creation date, modificat
 
 On the soundmaker, use W/S to select a parameter and J to enter or finish editing. Use **U** (L1) to zoom out and **I** (L2) to zoom in around the selected start or end marker. When another parameter is selected, the waveform fits the start-to-end range with padding; selecting a marker restores the previous zoom. While editing a numeric parameter, A/D makes fine adjustments and W/S makes 10 times larger adjustments; the step size follows the visible waveform range, down to one frame when zoomed in. Holding a direction accelerates to a maximum speed. Start and end are nonnegative frame indices in the original WAV; start is inclusive and end is exclusive. Green S and red E markers show their positions on the waveform. Press **L** (X) to play; in gated mode, hold it to keep playing. One shot plays through the selected range after release. A recognized SDL gamepad uses the right shoulder and D-pad, south for A, east for B, and west for X. Actual Brick mappings still need verification. Close the window or press Escape to exit.
 
-Tap Select on either soundmaker page, then choose Switch soundmaker to select Audio or Sampler. Switching copies the current audio into the chosen soundmaker and resets its sample range and chops. Loading an audio file from the explorer creates a new soundmaker. Hold R2 + Up/Down to select a soundmaker across pages.
+Loading an audio file from the explorer creates a new Sampler soundmaker. Hold R2 + Up/Down to select a soundmaker across pages. Existing projects with Audio soundmakers remain supported.
 
-Pitch is adjustable on both soundmaker pages in semitones from -24 to +24; it changes playback speed as well as pitch. Press X to start the selected range from its beginning, then press X again to stop. The blue waveform playhead follows the active sample voice while it plays.
+Pitch is adjustable in semitones from -24 to +24; it changes playback speed as well as pitch. Press X to start the selected range from its beginning, then press X again to stop. The blue waveform playhead follows the active sample voice while it plays.
 
 On the sampler's main page, tap Select and choose Chop, choose a region count with A/D (or W/S for larger steps), then press J to divide the current start-to-end range into equal regions. Hold a direction to repeat the adjustment, or press K to cancel it. Hold **O** (R2) and press A/D to move between the main page and chops. Each chop can be played and its start and end adjusted independently. In the sampler menu, select Link chops and press A to edit it, Left/Right to change it, and A or B to finish. When enabled, changing a chop's start or end also moves the adjacent chop's end or start, within both ranges. Existing gaps or overlaps remain until a boundary is edited. Re-chopping replaces the existing chops; the count is limited to 64 and to the number of frames in the selected range.
 

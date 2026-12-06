@@ -49,7 +49,7 @@ int main( int, char ** ) {
   std::vector<SDL_Gamepad *> gamepads;
   Navigation navigation;
   FileExplorer explorer( std::filesystem::current_path() );
-  bool running = true, popup = false, editing = false, sound_menu = false;
+  bool running = true, popup = false, editing = false;
   bool has_soundmaker = false;
   bool cherry_pick = false, cherry_pending = false, cherry_exit = false;
   bool cherry_menu = false, cherry_menu_editing = false;
@@ -66,7 +66,7 @@ int main( int, char ** ) {
   ScreenRenderer screens;
   WaveformView view;
   bool zoom_trigger_held = false;
-  bool sampler = false, sampler_choice = false, r2_key = false, r2_pad = false;
+  bool sampler = false, r2_key = false, r2_pad = false;
   int chop_count = 2, previous_chop_count = 2;
   int item = 0;
   int mixer_item = 0;
@@ -307,8 +307,7 @@ int main( int, char ** ) {
         unlock();
       }
       if ( !cherry_pick && ( r2_key || r2_pad ) && ( up || down ) &&
-           menu == Menu::None && !popup && !sound_menu &&
-           !select_control.held() ) {
+           menu == Menu::None && !popup && !select_control.held() ) {
         lock();
         bool changed = tracks.select_soundmaker( down ? 1 : -1 );
         unlock();
@@ -325,8 +324,7 @@ int main( int, char ** ) {
         }
         continue;
       }
-      if ( !popup && !editing && !sound_menu && menu == Menu::None &&
-           !select_control.held() )
+      if ( !popup && !editing && menu == Menu::None && !select_control.held() )
         navigation.handle( event );
       else if ( event.type == SDL_EVENT_KEY_UP ||
                 event.type == SDL_EVENT_GAMEPAD_BUTTON_UP ||
@@ -454,7 +452,7 @@ int main( int, char ** ) {
               menu_item = 0;
             } else {
               navigation.show( pages[menu_item] );
-              popup = editing = sound_menu = false;
+              popup = editing = false;
               menu = Menu::None;
             }
           }
@@ -552,29 +550,24 @@ int main( int, char ** ) {
           } else {
             const bool main_sampler =
               sampler && sampler_sound.chop_index() == 0;
-            const int link_item = main_sampler ? 3 : 2;
-            const int cherry_item = sampler ? 4 : 2;
+            const int link_item = main_sampler ? 2 : 1;
+            const int cherry_item = sampler ? 3 : 1;
             const int last_item = cherry_item;
             if ( !menu_editing && up && menu_item > 0 )
               --menu_item;
             if ( !menu_editing && down && menu_item < last_item )
               ++menu_item;
             if ( confirm &&
-                 ( menu_item == 1 || ( sampler && menu_item == link_item ) ) )
+                 ( menu_item == 0 || ( sampler && menu_item == link_item ) ) )
               menu_editing = !menu_editing;
-            if ( menu_item == 1 && menu_editing && ( left || right ) ) {
+            if ( menu_item == 0 && menu_editing && ( left || right ) ) {
               lock();
               current.track = ( current.track + tracks.tracks.size() +
                                 ( right ? 1 : tracks.tracks.size() - 1 ) ) %
                               tracks.tracks.size();
               unlock();
             }
-            if ( confirm && !menu_editing && menu_item == 0 ) {
-              menu = Menu::None;
-              sound_menu = true;
-              sampler_choice = sampler;
-            } else if ( confirm && !menu_editing && main_sampler &&
-                        menu_item == 2 ) {
+            if ( confirm && !menu_editing && main_sampler && menu_item == 1 ) {
               previous_chop_count = chop_count;
               chop_edit = true;
             } else if ( confirm && !menu_editing && menu_item == cherry_item ) {
@@ -668,33 +661,29 @@ int main( int, char ** ) {
       } else if ( navigation.page() == Page::FileExplorer ) {
         event_drag = false;
         if ( popup ) {
-          if ( up || down )
-            sampler_choice = !sampler_choice;
           if ( back )
             popup = false;
           if ( confirm ) {
             const auto path = explorer.entries()[explorer.selected()].path();
             auto added = std::make_unique<Soundmaker>();
-            added->is_sampler = sampler_choice;
+            added->is_sampler = true;
             if ( load_sound( path, added->sound(), 0, message ) ) {
               size_t frames = added->sound().frames();
               lock();
               tracks.add_soundmaker( std::move( added ) );
               size_t instance = 1;
               for ( const auto & maker : tracks.soundmakers )
-                if ( maker->is_sampler == sampler_choice &&
+                if ( maker->is_sampler &&
                      maker.get() != tracks.soundmakers[tracks.selected].get() )
                   ++instance;
               tracks.soundmakers[tracks.selected]->name =
-                std::string( sampler_choice ? "Sampler " : "Audio " ) +
-                std::to_string( instance );
+                "Sampler " + std::to_string( instance );
               tracks.soundmakers[tracks.selected]->filename =
                 path.filename().u8string();
               unlock();
               has_soundmaker = true;
-              sampler = sampler_choice;
-              if ( sampler )
-                chop_count = 2;
+              sampler = true;
+              chop_count = 2;
               item = 0;
               view.reset( frames );
               message = path.filename().u8string();
@@ -824,7 +813,6 @@ int main( int, char ** ) {
               } else if ( ext == ".wav" || ext == ".mp3" || ext == ".mp4" ||
                           ext == ".m4a" || ext == ".webm" ) {
                 popup = true;
-                sampler_choice = false;
                 message.clear();
               } else
                 message =
@@ -1005,47 +993,6 @@ int main( int, char ** ) {
           }
           if ( ( zoom_in || zoom_out ) && sound.frames() )
             view.zoom( zoom_in, cherry_cursor );
-          continue;
-        }
-        if ( sound_menu ) {
-          if ( up || down )
-            sampler_choice = !sampler_choice;
-          if ( back )
-            sound_menu = false;
-          if ( confirm ) {
-            bool success = true;
-            AudioSoundmaker & target =
-              sampler_choice ? static_cast<AudioSoundmaker &>( sampler_sound )
-                             : audio_sound;
-            if ( sampler_choice != sampler ) {
-              if ( has_soundmaker )
-                success = copy_sound( sound, target, 0, message );
-              if ( success && sampler_choice )
-                chop_count = 2;
-            }
-            if ( success ) {
-              if ( sampler_choice != sampler ) {
-                lock();
-                target.sync_transport( sound );
-                sound.stop();
-                current.is_sampler = sampler_choice;
-                size_t instance = 1;
-                for ( const auto & maker : tracks.soundmakers )
-                  if ( maker->is_sampler == sampler_choice &&
-                       maker.get() != &current )
-                    ++instance;
-                current.name =
-                  std::string( sampler_choice ? "Sampler " : "Audio " ) +
-                  std::to_string( instance );
-                unlock();
-              }
-              sampler = sampler_choice;
-              item = 0;
-              view.reset( target.frames() );
-              screens.reset();
-            }
-            sound_menu = false;
-          }
           continue;
         }
         int last_item = 3;
@@ -1264,8 +1211,6 @@ int main( int, char ** ) {
                               menu_item,
                               editing,
                               popup,
-                              sampler_choice,
-                              sound_menu,
                               has_soundmaker,
                               chop_edit,
                               menu_editing,

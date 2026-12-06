@@ -22,8 +22,7 @@ struct SequenceView {
 
 struct ScreenState {
   int item, chop_count, menu_item;
-  bool editing, popup, sampler_choice, sound_menu, has_soundmaker, chop_edit,
-    menu_editing, show_controls;
+  bool editing, popup, has_soundmaker, chop_edit, menu_editing, show_controls;
   size_t sequence_row, sequence_column, sequence_zoom, sequence_snap;
   Menu menu;
   SequenceView sequence;

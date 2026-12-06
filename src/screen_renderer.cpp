@@ -107,31 +107,21 @@ static void settings_menu( SDL_Renderer * renderer,
                            : "A: Edit  Up/Down: Select" );
 }
 
-static void soundmaker_choices( SDL_Renderer * renderer, bool sampler_choice,
-                                const char * footer, bool show_controls ) {
-  SDL_RenderDebugText( renderer, 24, 88,
-                       sampler_choice ? "  Audio" : "> Audio" );
-  SDL_RenderDebugText( renderer, 24, 100,
-                       sampler_choice ? "> Sampler" : "  Sampler" );
-  if ( show_controls )
-    SDL_RenderDebugText( renderer, 24, 120, footer );
-}
-
 void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                            FileExplorer & explorer, AudioSoundmaker & sound,
                            WaveformView & view, const std::string & message,
                            SamplerSoundmaker * sampler,
                            const ScreenState & state ) {
-  const auto & [item, chop_count, menu_item, editing, popup, sampler_choice,
-                sound_menu, has_soundmaker, chop_edit, menu_editing,
-                show_controls, sequence_row, sequence_column, sequence_zoom,
-                sequence_snap, menu, sequence, save_name, save_error, save_char,
-                mixer_item, track_db, master_db, mixer_levels, track_gains,
-                track_levels, selected_soundmaker, soundmaker_count,
-                routed_track, soundmaker_name, sample_filename, cherry_pick,
-                cherry_pending, cherry_exit, cherry_menu, cherry_menu_editing,
-                cherry_menu_item, cherry_start, cherry_position,
-                cherry_selected, cherry_regions] = state;
+  const auto & [item, chop_count, menu_item, editing, popup, has_soundmaker,
+                chop_edit, menu_editing, show_controls, sequence_row,
+                sequence_column, sequence_zoom, sequence_snap, menu, sequence,
+                save_name, save_error, save_char, mixer_item, track_db,
+                master_db, mixer_levels, track_gains, track_levels,
+                selected_soundmaker, soundmaker_count, routed_track,
+                soundmaker_name, sample_filename, cherry_pick, cherry_pending,
+                cherry_exit, cherry_menu, cherry_menu_editing, cherry_menu_item,
+                cherry_start, cherry_position, cherry_selected,
+                cherry_regions] = state;
   auto decay = []( float old_value, float new_value ) {
     return std::max( new_value, old_value * 0.90f );
   };
@@ -209,9 +199,10 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
     if ( entries.empty() )
       line( 30, "(empty)" );
     if ( popup ) {
-      menu_box( renderer, 80, 70 );
-      soundmaker_choices( renderer, sampler_choice, "A: Load   B: Cancel",
-                          show_controls );
+      menu_box( renderer, 80, 44 );
+      line( 96, "Load as Sampler?" );
+      if ( show_controls )
+        line( 120, "A: Load   B: Cancel" );
     }
     line( show_controls ? 202 : 220,
           message.empty() ? explorer.message() : message );
@@ -454,11 +445,6 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
     }
     SDL_RenderDebugText( renderer, 284, 220,
                          sequence.playing ? "PLAY" : "STOP" );
-    if ( sound_menu ) {
-      menu_box( renderer, 80, 70 );
-      soundmaker_choices( renderer, sampler_choice, "A: Select  B: Back",
-                          show_controls );
-    }
   } else if ( navigation.page() == Page::Sequencer ) {
     line( 4,
           ( soundmaker_name.empty() ? "No soundmaker" : soundmaker_name ) +
@@ -687,26 +673,24 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
             "New sequence" },
           menu_item, menu_editing, show_controls, true );
       } else if ( navigation.page() == Page::Soundmaker && has_soundmaker ) {
-        line( 96, std::string( menu_item == 0 ? "> " : "  " ) +
-                    "Switch soundmaker" );
-        line( 112, std::string( menu_item == 1 ? ( menu_editing ? "* " : "> " )
-                                               : "  " ) +
-                     "Track: " + std::to_string( routed_track + 1 ) );
+        line( 96, std::string( menu_item == 0 ? ( menu_editing ? "* " : "> " )
+                                              : "  " ) +
+                    "Track: " + std::to_string( routed_track + 1 ) );
         if ( sampler && sampler->chop_index() == 0 )
-          line( 128, std::string( menu_item == 2 ? ( chop_edit ? "* " : "> " )
+          line( 112, std::string( menu_item == 1 ? ( chop_edit ? "* " : "> " )
                                                  : "  " ) +
                        "Chop: " + std::to_string( chop_count ) +
                        ( chop_edit && show_controls ? "  A: Apply" : "" ) );
         if ( sampler ) {
-          const int link_item = sampler->chop_index() == 0 ? 3 : 2;
-          line( sampler->chop_index() == 0 ? 144 : 128,
+          const int link_item = sampler->chop_index() == 0 ? 2 : 1;
+          line( sampler->chop_index() == 0 ? 128 : 112,
                 std::string( menu_item == link_item
                                ? ( menu_editing ? "* " : "> " )
                                : "  " ) +
                   "Link chops: " + ( sampler->chop_link() ? "On" : "Off" ) );
         }
-        line( 160,
-              std::string( menu_item == ( sampler ? 4 : 2 ) ? "> " : "  " ) +
+        line( sampler && sampler->chop_index() == 0 ? 144 : 128,
+              std::string( menu_item == ( sampler ? 3 : 1 ) ? "> " : "  " ) +
                 "Cherry Pick" );
       } else
         line( 96, "No options" );
@@ -714,9 +698,9 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
     if ( show_controls && menu != Menu::SaveProject &&
          menu != Menu::QuitProject )
       line( 184, navigation.page() == Page::Soundmaker &&
-                     ( menu_item == 1 ||
+                     ( menu_item == 0 ||
                        ( sampler &&
-                         menu_item == ( sampler->chop_index() == 0 ? 3 : 2 ) ) )
+                         menu_item == ( sampler->chop_index() == 0 ? 2 : 1 ) ) )
                    ? ( menu_editing ? "A: Done  Left/Right: Change"
                                     : "A: Edit  Up/Down: Select" )
                    : "B: Back" );
