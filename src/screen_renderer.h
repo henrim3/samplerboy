@@ -40,6 +40,7 @@ struct ScreenState {
   bool cherry_pick = false, cherry_pending = false, cherry_exit = false;
   bool cherry_menu = false, cherry_menu_editing = false;
   bool cherry_create_chops = false;
+  bool cherry_chops_available = false;
   size_t cherry_menu_item = 0;
   size_t cherry_start = 0, cherry_position = 0, cherry_selected = 0;
   std::vector<std::pair<size_t, size_t>> cherry_regions;

@@ -1429,25 +1429,34 @@ int Application::run() {
               if ( cherry_menu_item == create_item &&
                    !cherry_regions.empty() ) {
                 std::vector<std::unique_ptr<Soundmaker>> created;
-                size_t sampler_number = 1;
-                for ( const auto & existing : tracks.soundmakers )
-                  if ( existing->is_sampler )
-                    ++sampler_number;
                 if ( cherry_create_chops && cherry_regions.size() > 64 ) {
                   message = "Chops are limited to 64";
                   continue;
                 }
                 if ( cherry_create_chops ) {
-                  auto maker = std::make_unique<Soundmaker>();
-                  maker->is_sampler = true;
-                  maker->track = current.track;
-                  maker->name = "Sampler " + std::to_string( sampler_number );
-                  maker->filename = current.filename;
-                  maker->sampler.share_samples( sound );
-                  maker->sampler.set_sample_rate( sound.sample_rate() );
-                  maker->sampler.set_chops( cherry_regions );
-                  created.push_back( std::move( maker ) );
+                  if ( !current.is_sampler ) {
+                    message = "Select a Sampler to apply chops";
+                    continue;
+                  }
+                  if ( current.sampler.chop_index() ) {
+                    message = "Return to the main range to apply chops";
+                    continue;
+                  }
+                  lock();
+                  current.sampler.set_chops( cherry_regions );
+                  unlock();
+                  cherry_pick = cherry_menu = cherry_menu_editing = false;
+                  group_edit = false;
+                  item = 0;
+                  view.reset( current.sound().frames() );
+                  view.fit( current.sound().start(), current.sound().end() );
+                  screens.reset();
+                  continue;
                 } else {
+                  size_t sampler_number = 1;
+                  for ( const auto & existing : tracks.soundmakers )
+                    if ( existing->is_sampler )
+                      ++sampler_number;
                   const size_t sampler_group = tracks.next_sampler_group();
                   for ( const auto & region : cherry_regions ) {
                     auto maker = std::make_unique<Soundmaker>();
@@ -1878,6 +1887,8 @@ int Application::run() {
     screen_state.cherry_menu = cherry_menu;
     screen_state.cherry_menu_editing = cherry_menu_editing;
     screen_state.cherry_create_chops = cherry_create_chops;
+    screen_state.cherry_chops_available =
+      sampler && sampler_sound.chop_index() == 0;
     screen_state.cherry_menu_item = cherry_menu_item;
     screen_state.cherry_start = cherry_start;
     screen_state.cherry_position = sequence.sample_position;
