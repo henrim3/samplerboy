@@ -41,6 +41,8 @@ void Navigation::handle( const SDL_Event & event ) {
 
 const char * page_title( Page page ) {
   switch ( page ) {
+    case Page::Startup:
+      return "Welcome";
     case Page::Soundmaker:
       return "Soundmaker";
     case Page::Sequencer:

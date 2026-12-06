@@ -112,11 +112,11 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                            WaveformView & view, const std::string & message,
                            SamplerSoundmaker * sampler,
                            const ScreenState & state ) {
-  const auto & [item, chop_count, menu_item, editing, popup, has_soundmaker,
-                chop_edit, menu_editing, show_controls, sequence_row,
-                sequence_column, sequence_zoom, sequence_snap, menu, sequence,
-                save_name, save_error, save_char, mixer_item, track_db,
-                master_db, mixer_levels, track_gains, track_levels,
+  const auto & [item, chop_count, menu_item, startup_item, editing, popup,
+                has_soundmaker, chop_edit, menu_editing, show_controls,
+                sequence_row, sequence_column, sequence_zoom, sequence_snap,
+                menu, sequence, save_name, save_error, save_char, mixer_item,
+                track_db, master_db, mixer_levels, track_gains, track_levels,
                 selected_soundmaker, soundmaker_count, routed_track,
                 soundmaker_name, sample_filename, cherry_pick, cherry_pending,
                 cherry_exit, cherry_menu, cherry_menu_editing, cherry_menu_item,
@@ -180,7 +180,14 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
   auto line = [&]( float y, const std::string & text ) {
     SDL_RenderDebugText( renderer, 4, y, text.substr( 0, 39 ).c_str() );
   };
-  if ( navigation.page() == Page::FileExplorer ) {
+  if ( navigation.page() == Page::Startup ) {
+    line( 56, "Samplerboy" );
+    line( 88, std::string( startup_item == 0 ? "> " : "  " ) + "New project" );
+    line( 108, std::string( startup_item == 1 ? "> " : "  " ) +
+                 "Open existing project" );
+    if ( show_controls )
+      line( 164, "Up/Down: Choose  A: Select" );
+  } else if ( navigation.page() == Page::FileExplorer ) {
     line( 4, "File Explorer" );
     auto path = explorer.path().u8string();
     if ( path.size() > 39 )
@@ -648,7 +655,10 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
     const bool soundmaker_menu = menu == Menu::Page &&
                                  navigation.page() == Page::Soundmaker &&
                                  has_soundmaker;
-    menu_box( renderer, 50, soundmaker_menu ? 190 : 150 );
+    menu_box( renderer, 50,
+              menu == Menu::Global ? 166
+              : soundmaker_menu    ? 190
+                                   : 150 );
     if ( menu == Menu::ConfirmDelete ) {
       line( 70, "Confirm deletion" );
       line( 100, delete_prompt );
@@ -672,6 +682,11 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
               "Save project" );
       line( 88.0f + ( pages.size() + 2 ) * 16.0f,
             std::string( menu_item == static_cast<int>( pages.size() ) + 2
+                           ? "> "
+                           : "  " ) +
+              "New project" );
+      line( 88.0f + ( pages.size() + 3 ) * 16.0f,
+            std::string( menu_item == static_cast<int>( pages.size() ) + 3
                            ? "> "
                            : "  " ) +
               "Quit" );
@@ -813,7 +828,9 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
         state.multisampler ? 2
         : sampler          ? ( sampler->chop_index() == 0 ? 5 : 4 )
                            : 2;
-      line( soundmaker_menu ? 220 : 184,
+      line( soundmaker_menu        ? 220
+            : menu == Menu::Global ? 208
+                                   : 184,
             menu == Menu::ConfirmDelete               ? "A: Delete   B: Cancel"
             : navigation.page() == Page::EffectsMixer ? "A: Select   B: Back"
             : navigation.page() == Page::Soundmaker &&

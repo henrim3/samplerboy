@@ -46,6 +46,7 @@ int main( int, char ** ) {
     SDL_PauseAudioDevice( preview_stream, 0 );
   std::vector<SDL_Gamepad *> gamepads;
   Navigation navigation;
+  navigation.show( Page::Startup );
   FileExplorer explorer( std::filesystem::current_path() );
   bool running = true, popup = false, editing = false;
   int load_option = 0;
@@ -84,6 +85,7 @@ int main( int, char ** ) {
   std::string delete_prompt;
   Settings settings;
   int menu_item = 0;
+  int startup_item = 0;
   bool chop_edit = false;
   SelectControl select_control;
   AdjustmentRamp ramp;
@@ -102,6 +104,35 @@ int main( int, char ** ) {
   auto unlock = [&] {
     if ( stream )
       SDL_UnlockAudioDevice( stream );
+  };
+  auto new_project = [&] {
+    lock();
+    tracks.soundmakers.clear();
+    tracks.tracks.clear();
+    tracks.add_track();
+    tracks.selected = 0;
+    tracks.master.set_master_db( 0 );
+    unlock();
+    has_soundmaker = sampler = multi_sampler = false;
+    project_name =
+      new_project_name( std::filesystem::current_path() / "projects" );
+    save_error.clear();
+    popup = editing = cherry_pick = cherry_pending = cherry_exit = false;
+    cherry_menu = cherry_menu_editing = false;
+    chop_edit = group_edit = gated_audition = audition_held = false;
+    event_drag = false;
+    ramp.release();
+    cherry_seek_ramp.release();
+    held_input = cherry_seek_input = 0;
+    menu = Menu::None;
+    menu_item = item = mixer_item = chop_count = previous_chop_count = 0;
+    sequence_row = sequence_column = 0;
+    zoom_steps = 64;
+    snap_index = 2;
+    view.reset( 0 );
+    screens.reset();
+    navigation.show( Page::Soundmaker );
+    message = "New project";
   };
   auto each_sampler_in_group = [&]( size_t group, auto apply ) {
     if ( !group )
@@ -583,7 +614,7 @@ int main( int, char ** ) {
         } else if ( menu == Menu::Global ) {
           if ( up && menu_item > 0 )
             --menu_item;
-          if ( down && menu_item < static_cast<int>( pages.size() ) + 2 )
+          if ( down && menu_item < static_cast<int>( pages.size() ) + 3 )
             ++menu_item;
           if ( confirm ) {
             if ( menu_item == static_cast<int>( pages.size() ) + 1 ) {
@@ -596,6 +627,8 @@ int main( int, char ** ) {
               menu = Menu::Settings;
               menu_item = 0;
             } else if ( menu_item == static_cast<int>( pages.size() ) + 2 ) {
+              new_project();
+            } else if ( menu_item == static_cast<int>( pages.size() ) + 3 ) {
               menu = Menu::QuitProject;
               menu_item = 0;
             } else {
@@ -607,7 +640,7 @@ int main( int, char ** ) {
         } else if ( menu == Menu::QuitProject ) {
           if ( back ) {
             menu = Menu::Global;
-            menu_item = static_cast<int>( pages.size() ) + 2;
+            menu_item = static_cast<int>( pages.size() ) + 3;
           } else {
             if ( up && menu_item > 0 )
               --menu_item;
@@ -624,7 +657,7 @@ int main( int, char ** ) {
                 running = false;
               else {
                 menu = Menu::Global;
-                menu_item = static_cast<int>( pages.size() ) + 2;
+                menu_item = static_cast<int>( pages.size() ) + 3;
               }
             }
           }
@@ -879,6 +912,25 @@ int main( int, char ** ) {
             bus.set_track_db( bus.track_db() + delta );
           } else
             tracks.master.set_master_db( tracks.master.master_db() + delta );
+        }
+      } else if ( navigation.page() == Page::Startup ) {
+        if ( up || down )
+          startup_item = startup_item == 0 ? 1 : 0;
+        if ( confirm ) {
+          if ( startup_item == 0 )
+            new_project();
+          else {
+            const auto projects = std::filesystem::current_path() / "projects";
+            std::error_code error;
+            std::filesystem::create_directories( projects, error );
+            if ( error )
+              message = "Cannot open projects: " + error.message();
+            else {
+              explorer = FileExplorer( projects );
+              navigation.show( Page::FileExplorer );
+              message.clear();
+            }
+          }
         }
       } else if ( navigation.page() == Page::FileExplorer ) {
         event_drag = false;
@@ -1543,6 +1595,7 @@ int main( int, char ** ) {
     ScreenState screen_state{ item,
                               chop_count,
                               menu_item,
+                              startup_item,
                               editing,
                               popup,
                               has_soundmaker,

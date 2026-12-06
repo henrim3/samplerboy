@@ -3,7 +3,7 @@
 #include "sdl2_compat.h"
 #include <array>
 
-enum class Page { Soundmaker, Sequencer, EffectsMixer, FileExplorer };
+enum class Page { Startup, Soundmaker, Sequencer, EffectsMixer, FileExplorer };
 
 inline constexpr std::array<Page, 4> pages = {
   Page::Soundmaker, Page::Sequencer, Page::EffectsMixer, Page::FileExplorer };
