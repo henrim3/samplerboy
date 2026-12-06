@@ -155,6 +155,30 @@ void SamplerSoundmaker::set_chops( std::vector<SampleRegion> regions ) {
   _active_sequence = 0;
   _chops = std::move( regions );
 }
+bool SamplerSoundmaker::delete_chop( size_t index ) {
+  if ( index >= _chops.size() )
+    return false;
+  _chops.erase( _chops.begin() + index );
+  if ( _chop_index == index + 1 ) {
+    _chop_index = 0;
+    _start = _main_start;
+    _end = _main_end;
+  } else if ( _chop_index > index + 1 )
+    --_chop_index;
+  _sequences = { SequenceEvents{} };
+  _active_sequence = 0;
+  return true;
+}
+void SamplerSoundmaker::clear_chops() {
+  if ( _chop_index ) {
+    _start = _main_start;
+    _end = _main_end;
+  }
+  _chops.clear();
+  _chop_index = 0;
+  _sequences = { SequenceEvents{} };
+  _active_sequence = 0;
+}
 bool SamplerSoundmaker::add_chops(
   const std::vector<std::pair<size_t, size_t>> & regions ) {
   if ( _chop_index || regions.empty() || regions.size() > 64 - _chops.size() )

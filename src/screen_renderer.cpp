@@ -84,8 +84,8 @@ static void menu_box( SDL_Renderer * renderer, float y, float height ) {
 }
 
 static void settings_menu( SDL_Renderer * renderer,
-                           std::initializer_list<std::string> items,
-                           int selected, bool editing, bool show_controls,
+                           const std::vector<std::string> & items, int selected,
+                           bool editing, bool show_controls,
                            bool coarse_edit = false ) {
   const int first = std::max( 0, selected - 3 );
   int index = 0;
@@ -163,9 +163,12 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                            navigation.page() == Page::Chop ) ) {
     if ( state.cherry_pick )
       display_view = view;
-    else if ( state.sequence.sample_playing )
-      view.anchor( state.sequence.sample_position, 25 );
-    else if ( item < 2 )
+    else if ( state.sequence.sample_playing ) {
+      if ( sound.end() - sound.start() <= view.length() )
+        view.center( sound.start(), sound.end() );
+      else
+        view.anchor( state.sequence.sample_position, 25 );
+    } else if ( item < 2 )
       view.follow( item == 0 ? sound.start() : sound.end() );
     if ( !state.cherry_pick )
       display_view = view;
@@ -935,32 +938,42 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
           line( sampler ? ( main_sampler ? 160 : 144 ) : 112,
                 std::string( menu_item == cherry_item ? "> " : "  " ) +
                   "Cherry Pick" );
-          const int delete_item = cherry_item + 1;
-          line( sampler ? ( main_sampler ? 176 : 160 ) : 128,
+          const int delete_chop_item =
+            sampler && !main_sampler ? cherry_item + 1 : -1;
+          if ( delete_chop_item >= 0 )
+            line( 160,
+                  std::string( menu_item == delete_chop_item ? "> " : "  " ) +
+                    "Delete chop" );
+          const int delete_all_chops_item =
+            sampler && sampler->chop_count()
+              ? cherry_item + 1 + ( delete_chop_item >= 0 )
+              : -1;
+          if ( delete_all_chops_item >= 0 )
+            line( 176, std::string(
+                         menu_item == delete_all_chops_item ? "> " : "  " ) +
+                         "Delete all chops" );
+          const int delete_item = cherry_item + 1 + ( delete_chop_item >= 0 ) +
+                                  ( delete_all_chops_item >= 0 );
+          line( sampler ? ( delete_all_chops_item >= 0 ? 192 : 176 ) : 128,
                 std::string( menu_item == delete_item ? "> " : "  " ) +
                   "Delete soundmaker" );
         }
       } else if ( navigation.page() == Page::Chop && has_soundmaker &&
                   sampler ) {
         const char * modes[] = { "Lazy", "Equal", "Transient" };
-        if ( chop_mode == ChopMode::Lazy && chop_markers.empty() )
-          settings_menu(
-            renderer,
-            { std::string( "Method: " ) + modes[static_cast<int>( chop_mode )],
-              "Start Lazy chop" },
-            menu_item, menu_editing, show_controls );
-        else if ( chop_mode == ChopMode::Lazy )
-          settings_menu(
-            renderer,
-            { std::string( "Method: " ) + modes[static_cast<int>( chop_mode )],
-              "Edit Lazy chops", "Apply chops" },
-            menu_item, menu_editing, show_controls );
-        else
-          settings_menu(
-            renderer,
-            { std::string( "Method: " ) + modes[static_cast<int>( chop_mode )],
-              "Regions: " + std::to_string( chop_count ), "Apply chops" },
-            menu_item, menu_editing, show_controls );
+        std::vector<std::string> items{ std::string( "Method: " ) +
+                                        modes[static_cast<int>( chop_mode )] };
+        if ( chop_mode == ChopMode::Lazy ) {
+          items.push_back( chop_markers.empty() ? "Start Lazy chop"
+                                                : "Edit Lazy chops" );
+          if ( !chop_markers.empty() )
+            items.push_back( "Apply chops" );
+        } else {
+          items.push_back( "Regions: " + std::to_string( chop_count ) );
+          items.push_back( "Apply chops" );
+        }
+        settings_menu( renderer, items, menu_item, menu_editing,
+                       show_controls );
       } else
         line( 96, "No options" );
     }
@@ -971,16 +984,23 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
         ( menu_item == 0 || ( sampler && menu_item == 1 ) ||
           ( sampler && !group_edit &&
             menu_item == ( sampler->chop_index() == 0 ? 3 : 2 ) ) );
-      const int delete_soundmaker_item =
-        state.multisampler ? 2
-        : sampler          ? ( sampler->chop_index() == 0 ? 5 : 4 )
-                           : 2;
+      const int delete_soundmaker_item = state.multisampler ? 2
+                                         : sampler
+                                           ? ( sampler->chop_count() ? 6 : 5 )
+                                           : 2;
       line( soundmaker_menu        ? 220
             : menu == Menu::Global ? 176
                                    : 184,
             menu == Menu::ConfirmDelete               ? "A: Delete   B: Cancel"
             : navigation.page() == Page::EffectsMixer ? "A: Select   B: Back"
-            : navigation.page() == Page::Chop && menu_item == 2
+            : navigation.page() == Page::Soundmaker && sampler &&
+                sampler->chop_index() > 0 && menu_item == 4
+              ? "A: Delete   B: Back"
+            : navigation.page() == Page::Soundmaker && sampler &&
+                sampler->chop_count() && menu_item == 5
+              ? "A: Delete   B: Back"
+            : navigation.page() == Page::Chop && menu_item == 2 &&
+                !( chop_mode == ChopMode::Lazy && chop_markers.empty() )
               ? "A: Apply   B: Back"
             : navigation.page() == Page::Chop
               ? ( menu_editing ? "A: Done  Left/Right: Change"

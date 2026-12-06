@@ -553,6 +553,27 @@ int Application::run() {
               event_drag = false;
               message = deleted ? "Sequence deleted"
                                 : "At least one sequence is required";
+            } else if ( delete_target == DeleteTarget::Chops ) {
+              lock();
+              tracks.soundmakers[tracks.selected]->sampler.clear_chops();
+              unlock();
+              chop_count = 1;
+              view.fit( sampler_sound.start(), sampler_sound.end() );
+              chop_markers.clear();
+              message = "Chops deleted";
+            } else if ( delete_target == DeleteTarget::Chop ) {
+              lock();
+              const bool deleted =
+                tracks.soundmakers[tracks.selected]->sampler.delete_chop(
+                  delete_index );
+              unlock();
+              if ( deleted ) {
+                chop_count = std::max<int>(
+                  1, static_cast<int>( sampler_sound.chop_count() ) );
+                view.fit( sampler_sound.start(), sampler_sound.end() );
+                chop_markers.clear();
+              }
+              message = deleted ? "Chop deleted" : "Chop not found";
             }
             const bool close_menu =
               delete_target == DeleteTarget::Soundmaker && !has_soundmaker;
@@ -740,7 +761,9 @@ int Application::run() {
               menu_editing = !menu_editing;
               chop_edit = menu_editing;
             }
-          } else if ( confirm && menu_item == 2 ) {
+          } else if ( confirm && menu_item == 2 &&
+                      !( chop_mode == ChopMode::Lazy &&
+                         chop_markers.markers().empty() ) ) {
             if ( chop_mode == ChopMode::Lazy )
               apply_lazy_chop( sampler_sound );
             else {
@@ -782,7 +805,16 @@ int Application::run() {
             const int cherry_item = multi_sampler ? -1
                                     : sampler     ? ( main_sampler ? 4 : 3 )
                                                   : 1;
-            const int delete_item = multi_sampler ? 2 : cherry_item + 1;
+            const int delete_chop_item =
+              sampler && !main_sampler ? cherry_item + 1 : -1;
+            const int delete_all_chops_item =
+              sampler && sampler_sound.chop_count()
+                ? cherry_item + 1 + ( delete_chop_item >= 0 )
+                : -1;
+            const int delete_item =
+              multi_sampler ? 2
+                            : cherry_item + 1 + ( delete_chop_item >= 0 ) +
+                                ( delete_all_chops_item >= 0 );
             const int last_item = delete_item;
             if ( !menu_editing && up && menu_item > 0 )
               --menu_item;
@@ -839,6 +871,18 @@ int Application::run() {
               lock();
               sound.seek( 0 );
               unlock();
+            } else if ( confirm && !menu_editing &&
+                        menu_item == delete_chop_item ) {
+              delete_target = DeleteTarget::Chop;
+              delete_index = sampler_sound.chop_index() - 1;
+              delete_prompt =
+                "Delete chop " + std::to_string( delete_index + 1 ) + "?";
+              menu = Menu::ConfirmDelete;
+            } else if ( confirm && !menu_editing &&
+                        menu_item == delete_all_chops_item ) {
+              delete_target = DeleteTarget::Chops;
+              delete_prompt = "Delete all chops?";
+              menu = Menu::ConfirmDelete;
             } else if ( confirm && !menu_editing && menu_item == delete_item ) {
               delete_target = DeleteTarget::Soundmaker;
               delete_index = tracks.selected;
@@ -1285,7 +1329,9 @@ int Application::run() {
               menu_editing = !menu_editing;
               chop_edit = menu_editing;
               ramp.release();
-            } else if ( confirm && menu_item == 2 ) {
+            } else if ( confirm && menu_item == 2 &&
+                        !( chop_mode == ChopMode::Lazy &&
+                           chop_markers.markers().empty() ) ) {
               if ( chop_mode == ChopMode::Lazy )
                 apply_lazy_chop( sampler_sound );
               else {

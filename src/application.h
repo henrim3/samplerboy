@@ -23,7 +23,7 @@ public:
   int run();
 
 private:
-  enum class DeleteTarget { None, Track, Soundmaker, Sequence };
+  enum class DeleteTarget { None, Track, Soundmaker, Sequence, Chop, Chops };
 
   void lock() const {
     if ( stream )

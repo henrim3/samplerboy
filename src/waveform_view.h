@@ -25,6 +25,17 @@ public:
     else if ( frame > _begin + _length )
       _begin = frame - _length;
   }
+  void center( size_t start, size_t end ) {
+    if ( !_total || !_length )
+      return;
+    start = std::min( start, _total );
+    end = std::clamp( end, start, _total );
+    if ( end - start > _length )
+      return;
+    const size_t middle = start + ( end - start ) / 2;
+    _begin = std::min( middle > _length / 2 ? middle - _length / 2 : 0,
+                       _total - _length );
+  }
   void anchor( size_t frame, size_t percent = 25 ) {
     if ( !_total )
       return;

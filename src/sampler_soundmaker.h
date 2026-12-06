@@ -23,6 +23,8 @@ public:
   std::vector<SampleRegion>
   chop_markers( const std::vector<size_t> & markers ) const;
   void set_chops( std::vector<SampleRegion> regions );
+  bool delete_chop( size_t index );
+  void clear_chops();
   bool add_chops( const std::vector<std::pair<size_t, size_t>> & regions );
   void select_chop( int direction );
   size_t sequence_rows() const override {
