@@ -618,13 +618,34 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                                  "/" + std::to_string( sequence.count )
                              : "" ) );
     size_t first_col = sequence_column / sequence_zoom * sequence_zoom;
-    line( 20, "    " + std::to_string( sequence_column / 64 + 1 ) + ":" +
-                std::to_string( ( sequence_column / 16 ) % 4 + 1 ) );
     const size_t visible = show_controls ? 10 : 13;
     size_t first = sequence_row >= visible ? sequence_row - visible + 1 : 0;
     float grid_bottom = show_controls ? 178 : 220;
     const float cell = 280.0f / static_cast<float>( sequence_zoom );
-    size_t loop_end = static_cast<size_t>( sequence.bars ) * 64;
+    const float beat_width = cell * AudioSoundmaker::ticks_per_beat;
+    const size_t label_interval = std::max<size_t>(
+      1, static_cast<size_t>( std::ceil( 22.0f / beat_width ) ) );
+    const size_t bar_interval = std::max<size_t>(
+      1, static_cast<size_t>( std::ceil( 30.0f / ( beat_width * 4 ) ) ) );
+    const size_t first_beat =
+      ( first_col + AudioSoundmaker::ticks_per_beat - 1 ) /
+      AudioSoundmaker::ticks_per_beat * AudioSoundmaker::ticks_per_beat;
+    SDL_SetRenderDrawColor( renderer, 190, 195, 205, 255 );
+    for ( size_t col = first_beat; col < first_col + sequence_zoom;
+          col += AudioSoundmaker::ticks_per_beat ) {
+      const size_t beat = col / AudioSoundmaker::ticks_per_beat;
+      const size_t bar = beat / 4;
+      const size_t beat_in_bar = beat % 4;
+      if ( bar % bar_interval == 0 && beat_in_bar % label_interval == 0 ) {
+        const std::string label =
+          std::to_string( bar + 1 ) + "." + std::to_string( beat_in_bar + 1 );
+        const float x = 36.0f + static_cast<float>( col - first_col ) * cell;
+        SDL_RenderDebugText( renderer, x, 20, label.c_str() );
+      }
+    }
+    SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+    size_t loop_end =
+      static_cast<size_t>( sequence.bars ) * AudioSoundmaker::ticks_per_bar;
     if ( loop_end < first_col + sequence_zoom ) {
       size_t muted_begin = std::max( loop_end, first_col );
       SDL_FRect outside{
@@ -634,22 +655,29 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
       SDL_SetRenderDrawColor( renderer, 15, 18, 24, 255 );
       SDL_RenderFillRect( renderer, &outside );
     }
+    const size_t ticks_per_sixteenth = AudioSoundmaker::ticks_per_beat / 4;
     for ( size_t col = first_col; col <= first_col + sequence_zoom; ++col ) {
       const size_t snap = snap_options[sequence_snap].ticks;
-      if ( col % 16 != 0 && ( col % snap != 0 || snap * cell < 4 ) )
+      const bool beat = col % AudioSoundmaker::ticks_per_beat == 0;
+      const bool sixteenth = col % ticks_per_sixteenth == 0;
+      const bool emphasize_sixteenth = sequence_snap == 0 && sixteenth;
+      if ( !beat && !emphasize_sixteenth &&
+           ( col % snap != 0 || snap * cell < 4 ) )
         continue;
-      bool measure = col % 64 == 0;
-      bool beat = col % 16 == 0;
+      bool measure = col % AudioSoundmaker::ticks_per_bar == 0;
       SDL_SetRenderDrawColor( renderer,
-                              measure ? 160
-                              : beat  ? 75
-                                      : 45,
-                              measure ? 160
-                              : beat  ? 85
-                                      : 50,
-                              measure ? 170
-                              : beat  ? 100
-                                      : 60,
+                              measure               ? 160
+                              : beat                ? 75
+                              : emphasize_sixteenth ? 65
+                                                    : 45,
+                              measure               ? 160
+                              : beat                ? 85
+                              : emphasize_sixteenth ? 75
+                                                    : 50,
+                              measure               ? 170
+                              : beat                ? 100
+                              : emphasize_sixteenth ? 90
+                                                    : 60,
                               255 );
       float x = 36.0f + static_cast<float>( col - first_col ) * cell;
       SDL_RenderLine( renderer, x, 30, x, grid_bottom );

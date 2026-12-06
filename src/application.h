@@ -71,8 +71,9 @@ private:
   int item = 0;
   int mixer_item = 0;
   size_t sequence_row = 0, sequence_column = 0;
-  size_t zoom_steps = 64;
+  size_t zoom_steps = AudioSoundmaker::ticks_per_bar;
   size_t snap_index = 2;
+  size_t grid_snap_index = 2;
   bool gated_audition = false, audition_held = false;
   bool group_edit = false;
   bool menu_editing = false;

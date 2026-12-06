@@ -21,8 +21,9 @@ struct SoundState {
 
 class AudioSoundmaker {
 public:
-  static constexpr size_t sequence_length = 128 * 64;
-  static constexpr size_t ticks_per_beat = 16;
+  static constexpr size_t ticks_per_bar = 128;
+  static constexpr size_t ticks_per_beat = 32;
+  static constexpr size_t sequence_length = 128 * ticks_per_bar;
   virtual ~AudioSoundmaker() = default;
   virtual void set_samples( std::vector<float> samples );
   virtual void share_samples( const AudioSoundmaker & other );

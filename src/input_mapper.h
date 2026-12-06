@@ -7,6 +7,7 @@ struct InputState {
   bool keydown = false, buttondown = false;
   bool up = false, down = false, left = false, right = false;
   bool confirm = false, confirm_up = false, back = false, trigger = false;
+  bool y = false;
   bool cancel_save = false, start = false, select = false, select_up = false;
   bool zoom_in = false, zoom_out = false, released = false;
   bool focus_lost = false, gamepad_removed = false, r2 = false;

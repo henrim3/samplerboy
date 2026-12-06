@@ -302,7 +302,8 @@ void AudioSoundmaker::adjust_tempo( int delta ) {
 void AudioSoundmaker::adjust_sequence_bars( int delta ) {
   _sequence_bars = static_cast<int>( std::clamp(
     static_cast<long long>( _sequence_bars ) + delta, 1LL, 128LL ) );
-  if ( _sequence_step >= static_cast<size_t>( _sequence_bars ) * 64 ) {
+  if ( _sequence_step >=
+       static_cast<size_t>( _sequence_bars ) * ticks_per_bar ) {
     _sequence_step = 0;
     _phase = 0;
     _trigger_step = false;
@@ -352,8 +353,9 @@ void AudioSoundmaker::render( float * output, size_t count, int output_rate ) {
       const auto beat = static_cast<unsigned long long>( output_rate ) * 60;
       if ( _phase >= beat ) {
         _phase -= beat;
-        _sequence_step = ( _sequence_step + 1 ) %
-                         ( static_cast<size_t>( _sequence_bars ) * 64 );
+        _sequence_step =
+          ( _sequence_step + 1 ) %
+          ( static_cast<size_t>( _sequence_bars ) * ticks_per_bar );
         if ( _sequence_step == 0 && _event_ticks ) {
           _playing = false;
           _event_ticks = 0;

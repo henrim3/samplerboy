@@ -9,12 +9,12 @@ struct SnapOption {
 };
 
 inline constexpr std::array<SnapOption, 7> snap_options{ { { "Free", 1 },
-                                                           { "1/32", 2 },
-                                                           { "1/16", 4 },
-                                                           { "1/8", 8 },
-                                                           { "1/4", 16 },
-                                                           { "1/2", 32 },
-                                                           { "1 bar", 64 } } };
+                                                           { "1/32", 4 },
+                                                           { "1/16", 8 },
+                                                           { "1/8", 16 },
+                                                           { "1/4", 32 },
+                                                           { "1/2", 64 },
+                                                           { "1 bar", 128 } } };
 
 inline size_t move_sequence_column( size_t column, int delta, size_t snap ) {
   const size_t last = AudioSoundmaker::sequence_length - snap;

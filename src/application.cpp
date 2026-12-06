@@ -57,8 +57,9 @@ int Application::run() {
     menu = Menu::None;
     menu_item = item = mixer_item = chop_count = previous_chop_count = 0;
     sequence_row = sequence_column = 0;
-    zoom_steps = 64;
+    zoom_steps = AudioSoundmaker::ticks_per_bar;
     snap_index = 2;
+    grid_snap_index = 2;
     view.reset( 0 );
     screens.reset();
     navigation.show( Page::Soundmaker );
@@ -242,9 +243,10 @@ int Application::run() {
                  right = controls.right, confirm = controls.confirm,
                  confirm_up = controls.confirm_up, back = controls.back,
                  trigger = controls.trigger, cancel_save = controls.cancel_save,
-                 start = controls.start, select = controls.select,
-                 select_up = controls.select_up, zoom_in = controls.zoom_in,
-                 zoom_out = controls.zoom_out, r2 = controls.r2;
+                 y = controls.y, start = controls.start,
+                 select = controls.select, select_up = controls.select_up,
+                 zoom_in = controls.zoom_in, zoom_out = controls.zoom_out,
+                 r2 = controls.r2;
       if ( ( input && input == held_input &&
              ( event.type == SDL_EVENT_KEY_UP ||
                event.type == SDL_EVENT_GAMEPAD_BUTTON_UP ) ) ||
@@ -682,6 +684,8 @@ int Application::run() {
               ++snap_index;
             if ( left && snap_index > 0 )
               --snap_index;
+            if ( snap_index != 0 )
+              grid_snap_index = snap_index;
             sequence_column = sequence_column / snap_options[snap_index].ticks *
                               snap_options[snap_index].ticks;
           } else if ( menu_editing && ( left || right ) && menu_item == 3 ) {
@@ -856,6 +860,14 @@ int Application::run() {
       if ( select || select_up || select_control.held() )
         continue;
       if ( navigation.page() == Page::Sequencer ) {
+        if ( y && menu == Menu::None && !popup && !select_control.held() ) {
+          if ( snap_index == 0 )
+            snap_index = grid_snap_index;
+          else {
+            grid_snap_index = snap_index;
+            snap_index = 0;
+          }
+        }
         lock();
         sequence_row = std::min( sequence_row, sound.sequence_rows() - 1 );
         if ( trigger && has_soundmaker && !audition_held ) {
@@ -894,11 +906,13 @@ int Application::run() {
           drag_start = sequence_column;
         }
         if ( zoom_out )
-          zoom_steps =
-            sequence_zoom( zoom_steps, false, sound.sequence_bars() * 64 );
+          zoom_steps = sequence_zoom( zoom_steps, false,
+                                      sound.sequence_bars() *
+                                        AudioSoundmaker::ticks_per_bar );
         if ( zoom_in )
-          zoom_steps =
-            sequence_zoom( zoom_steps, true, sound.sequence_bars() * 64 );
+          zoom_steps = sequence_zoom( zoom_steps, true,
+                                      sound.sequence_bars() *
+                                        AudioSoundmaker::ticks_per_bar );
         unlock();
       } else if ( navigation.page() == Page::EffectsMixer ) {
         if ( left )
@@ -1715,8 +1729,8 @@ int Application::run() {
           if ( const auto * pad = current.multisampler.pad( row ) )
             sequence.row_names[row] = pad->name.substr( 0, 4 );
       unlock();
-      zoom_steps =
-        std::min( zoom_steps, static_cast<size_t>( sequence.bars ) * 64 );
+      zoom_steps = std::min( zoom_steps, static_cast<size_t>( sequence.bars ) *
+                                           AudioSoundmaker::ticks_per_bar );
     }
     MixerLevels mixer_levels = mixer.take_levels();
     auto master_levels = tracks.master.take_levels();

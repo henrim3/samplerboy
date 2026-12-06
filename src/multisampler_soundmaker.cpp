@@ -76,8 +76,9 @@ void MultiSamplerSoundmaker::render( float * output, size_t count,
       const auto beat = static_cast<unsigned long long>( output_rate ) * 60;
       if ( _phase >= beat ) {
         _phase -= beat;
-        _sequence_step = ( _sequence_step + 1 ) %
-                         ( static_cast<size_t>( _sequence_bars ) * 64 );
+        _sequence_step =
+          ( _sequence_step + 1 ) %
+          ( static_cast<size_t>( _sequence_bars ) * ticks_per_bar );
         if ( _sequence_step == 0 && _gated ) {
           for ( auto & entry : _pads )
             entry.sound.release();

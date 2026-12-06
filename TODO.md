@@ -24,3 +24,5 @@
 - delete chops
 - make seeking similar everywhere
 - add option to extract chop to separate sampler
+- add mono/poly option to soundmaker/chops
+- make it so changing chop param doesn't change sampler param

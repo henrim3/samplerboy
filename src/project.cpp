@@ -56,7 +56,7 @@ bool valid_project_name( const std::string & name ) {
 
 static void write_single( std::ostream & out, const Project & project ) {
   const auto & s = project.sound;
-  out << "SAMPLERBOY 12\n"
+  out << "SAMPLERBOY 14\n"
       << std::quoted( project.name ) << '\n'
       << project.sampler << ' ' << project.multisampler << ' ' << s.start << ' '
       << s.end << ' ' << s.pitch << ' ' << s.tempo << ' ' << s.gated << ' '
@@ -286,7 +286,7 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
   }
   if ( ( version != 1 && version != 2 && version != 3 && version != 4 &&
          version != 8 && version != 9 && version != 10 && version != 11 &&
-         version != 12 ) ||
+         version != 12 && version != 14 ) ||
        !( in >> std::quoted( sample ) ) || sample.size() > 32768 ||
        !( in >> sampler ) ||
        ( version >= 12 && !( in >> candidate.multisampler ) ) ||
@@ -345,13 +345,16 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
       return fail();
     candidate.sound.chops.emplace_back( a, b );
   }
-  if ( !( in >> count ) || count > 64 * AudioSoundmaker::sequence_length )
+  const size_t stored_sequence_length = version < 14
+                                          ? AudioSoundmaker::sequence_length / 2
+                                          : AudioSoundmaker::sequence_length;
+  if ( !( in >> count ) || count > 64 * stored_sequence_length )
     return fail();
   for ( size_t i = 0; i < count; ++i ) {
     size_t row, col, len;
     if ( !( in >> row >> col >> len ) || row >= 65 ||
-         col >= AudioSoundmaker::sequence_length || !len ||
-         len > AudioSoundmaker::sequence_length ||
+         col >= stored_sequence_length || !len ||
+         len > stored_sequence_length ||
          ( col < candidate.sound.events[row].size() &&
            candidate.sound.events[row][col] ) )
       return fail();
@@ -369,14 +372,14 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
     for ( size_t sequence = 0; sequence < sequences; ++sequence ) {
       if ( sequence == active )
         continue;
-      if ( !( in >> count ) || count > 64 * AudioSoundmaker::sequence_length )
+      if ( !( in >> count ) || count > 64 * stored_sequence_length )
         return fail();
       for ( size_t i = 0; i < count; ++i ) {
         size_t row, col, len;
         auto & events = candidate.sound.sequences[sequence];
         if ( !( in >> row >> col >> len ) || row >= 65 ||
-             col >= AudioSoundmaker::sequence_length || !len ||
-             len > AudioSoundmaker::sequence_length ||
+             col >= stored_sequence_length || !len ||
+             len > stored_sequence_length ||
              ( col < events[row].size() && events[row][col] ) )
           return fail();
         events[row].resize( col + 1 );
@@ -405,6 +408,23 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
         return fail();
       candidate.pads.push_back( std::move( pad ) );
     }
+  }
+  if ( version < 14 ) {
+    auto double_resolution = []( SequenceEvents & events ) {
+      for ( auto & row : events ) {
+        std::vector<std::uint16_t> doubled( row.size() * 2 );
+        for ( size_t col = 0; col < row.size(); ++col )
+          if ( row[col] )
+            doubled[col * 2] = static_cast<std::uint16_t>( row[col] * 2 );
+        row = std::move( doubled );
+      }
+    };
+    double_resolution( candidate.sound.events );
+    for ( auto & sequence : candidate.sound.sequences )
+      double_resolution( sequence );
+    if ( !candidate.sound.sequences.empty() )
+      candidate.sound.events =
+        candidate.sound.sequences[candidate.sound.active_sequence];
   }
   candidate.embedded = version >= 2;
   if ( version == 1 ) {
