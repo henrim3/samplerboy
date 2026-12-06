@@ -121,8 +121,8 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                 soundmaker_name, sample_filename, cherry_pick, cherry_pending,
                 cherry_exit, cherry_menu, cherry_menu_editing, cherry_menu_item,
                 cherry_start, cherry_position, cherry_selected, cherry_regions,
-                sampler_group, sampler_group_size, group_edit, delete_prompt] =
-    state;
+                sampler_group, sampler_group_size, group_edit, delete_prompt,
+                multisampler] = state;
   auto decay = []( float old_value, float new_value ) {
     return std::max( new_value, old_value * 0.90f );
   };
@@ -200,10 +200,13 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
     if ( entries.empty() )
       line( 30, "(empty)" );
     if ( popup ) {
-      menu_box( renderer, 80, 44 );
-      line( 96, "Load as Sampler?" );
+      menu_box( renderer, 80, 60 );
+      line( 92, "Load audio as:" );
+      line( 108,
+            std::string( state.multisampler ? "> " : "  " ) + "Multisampler" );
+      line( 124, std::string( state.multisampler ? "  " : "> " ) + "Sampler" );
       if ( show_controls )
-        line( 120, "A: Load   B: Cancel" );
+        line( 140, "Up/Down: Choose  A: Load" );
     }
     line( show_controls ? 202 : 220,
           message.empty() ? explorer.message() : message );
@@ -522,7 +525,10 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
           ++row ) {
       std::string label = ( row == sequence_row ? ">" : " " );
       label +=
-        sampler && sampler->chop_count() ? std::to_string( row + 1 ) : "A";
+        !sequence.row_names[row].empty()
+          ? sequence.row_names[row]
+          : ( sampler && sampler->chop_count() ? std::to_string( row + 1 )
+                                               : "A" );
       line( 35.0f + static_cast<float>( row - first ) * 14, label );
       for ( size_t col = first_col;
             col <
@@ -729,55 +735,63 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
         line( 96, std::string( menu_item == 0 ? ( menu_editing ? "* " : "> " )
                                               : "  " ) +
                     "Track: " + std::to_string( routed_track + 1 ) );
-        const bool main_sampler = sampler && sampler->chop_index() == 0;
-        if ( sampler ) {
-          line(
-            112,
-            std::string( menu_item == 1 ? ( menu_editing ? "* " : "> " )
-                                        : "  " ) +
-              "Group: " +
-              ( sampler_group ? std::to_string( sampler_group ) : "None" ) );
-          if ( main_sampler ) {
+        if ( state.multisampler ) {
+          line( 112,
+                std::string( menu_item == 1 ? "> " : "  " ) + "Add sample" );
+          line( 128, std::string( menu_item == 2 ? "> " : "  " ) +
+                       "Delete soundmaker" );
+        } else {
+          const bool main_sampler = sampler && sampler->chop_index() == 0;
+          if ( sampler ) {
+            line(
+              112,
+              std::string( menu_item == 1 ? ( menu_editing ? "* " : "> " )
+                                          : "  " ) +
+                "Group: " +
+                ( sampler_group ? std::to_string( sampler_group ) : "None" ) );
+            if ( main_sampler ) {
+              if ( group_edit )
+                SDL_SetRenderDrawColor( renderer, 125, 130, 140, 255 );
+              line( 128, std::string( menu_item == 2 ? ( group_edit  ? "  "
+                                                         : chop_edit ? "* "
+                                                                     : "> " )
+                                                     : "  " ) +
+                           ( group_edit
+                               ? "Chop: Single only"
+                               : "Chop: " + std::to_string( chop_count ) +
+                                   ( chop_edit && show_controls ? "  A: Apply"
+                                                                : "" ) ) );
+              if ( group_edit )
+                SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+            }
+            const int link_item = main_sampler ? 3 : 2;
             if ( group_edit )
               SDL_SetRenderDrawColor( renderer, 125, 130, 140, 255 );
-            line( 128,
-                  std::string( menu_item == 2 ? ( group_edit  ? "  "
-                                                  : chop_edit ? "* "
-                                                              : "> " )
-                                              : "  " ) +
-                    ( group_edit ? "Chop: Single only"
-                                 : "Chop: " + std::to_string( chop_count ) +
-                                     ( chop_edit && show_controls ? "  A: Apply"
-                                                                  : "" ) ) );
+            line(
+              main_sampler ? 144 : 128,
+              std::string( !group_edit && menu_item == link_item
+                             ? ( menu_editing ? "* " : "> " )
+                             : "  " ) +
+                ( group_edit
+                    ? "Link chops: Single only"
+                    : "Link chops: " +
+                        std::string( sampler->chop_link() ? "On" : "Off" ) ) );
             if ( group_edit )
               SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
           }
-          const int link_item = main_sampler ? 3 : 2;
-          if ( group_edit )
-            SDL_SetRenderDrawColor( renderer, 125, 130, 140, 255 );
-          line( main_sampler ? 144 : 128,
-                std::string( !group_edit && menu_item == link_item
-                               ? ( menu_editing ? "* " : "> " )
-                               : "  " ) +
-                  ( group_edit ? "Link chops: Single only"
-                               : "Link chops: " +
-                                   std::string(
-                                     sampler->chop_link() ? "On" : "Off" ) ) );
-          if ( group_edit )
-            SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+          const int cherry_item = sampler ? ( main_sampler ? 4 : 3 ) : 1;
+          line( main_sampler ? 160
+                : sampler    ? 144
+                             : 112,
+                std::string( menu_item == cherry_item ? "> " : "  " ) +
+                  "Cherry Pick" );
+          const int delete_item = cherry_item + 1;
+          line( main_sampler ? 176
+                : sampler    ? 160
+                             : 128,
+                std::string( menu_item == delete_item ? "> " : "  " ) +
+                  "Delete soundmaker" );
         }
-        const int cherry_item = sampler ? ( main_sampler ? 4 : 3 ) : 1;
-        line( main_sampler ? 160
-              : sampler    ? 144
-                           : 112,
-              std::string( menu_item == cherry_item ? "> " : "  " ) +
-                "Cherry Pick" );
-        const int delete_item = cherry_item + 1;
-        line( main_sampler ? 176
-              : sampler    ? 160
-                           : 128,
-              std::string( menu_item == delete_item ? "> " : "  " ) +
-                "Delete soundmaker" );
       } else
         line( 96, "No options" );
     }
@@ -789,7 +803,9 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
           ( sampler && !group_edit &&
             menu_item == ( sampler->chop_index() == 0 ? 3 : 2 ) ) );
       const int delete_soundmaker_item =
-        sampler ? ( sampler->chop_index() == 0 ? 5 : 4 ) : 2;
+        state.multisampler ? 2
+        : sampler          ? ( sampler->chop_index() == 0 ? 5 : 4 )
+                           : 2;
       line( soundmaker_menu ? 220 : 184,
             menu == Menu::ConfirmDelete               ? "A: Delete   B: Cancel"
             : navigation.page() == Page::EffectsMixer ? "A: Select   B: Back"

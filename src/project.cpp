@@ -56,12 +56,12 @@ bool valid_project_name( const std::string & name ) {
 
 static void write_single( std::ostream & out, const Project & project ) {
   const auto & s = project.sound;
-  out << "SAMPLERBOY 11\n"
-      << std::quoted( std::string{} ) << '\n'
-      << project.sampler << ' ' << s.start << ' ' << s.end << ' ' << s.pitch
-      << ' ' << s.tempo << ' ' << s.gated << ' ' << s.sequence_bars << ' '
-      << project.track_db << ' ' << project.master_db << ' ' << s.chop_link
-      << '\n'
+  out << "SAMPLERBOY 12\n"
+      << std::quoted( project.name ) << '\n'
+      << project.sampler << ' ' << project.multisampler << ' ' << s.start << ' '
+      << s.end << ' ' << s.pitch << ' ' << s.tempo << ' ' << s.gated << ' '
+      << s.sequence_bars << ' ' << project.track_db << ' ' << project.master_db
+      << ' ' << s.chop_link << '\n'
       << s.cherry_regions.size() << '\n';
   for ( const auto & region : s.cherry_regions )
     out << region.first << ' ' << region.second << '\n';
@@ -94,6 +94,14 @@ static void write_single( std::ostream & out, const Project & project ) {
           out << row << ' ' << col << ' ' << s.sequences[sequence][row][col]
               << '\n';
   }
+  out << "PADS " << project.pads.size() << '\n';
+  for ( const auto & pad : project.pads ) {
+    std::ostringstream payload( std::ios::binary | std::ios::out );
+    write_single( payload, pad );
+    const auto data = payload.str();
+    out << data.size() << '\n';
+    out.write( data.data(), static_cast<std::streamsize>( data.size() ) );
+  }
   out << "AUDIO " << project.sample_rate << ' ' << project.audio.size() << '\n';
   static_assert( sizeof( float ) == 4, "Project audio requires 32-bit floats" );
   for ( float value : project.audio ) {
@@ -125,11 +133,23 @@ bool save_project( const std::filesystem::path & path, const Project & project,
     for ( const auto & maker : project.soundmakers ) {
       if ( maker.route >= project.track_gains.size() || maker.group > 65535 ||
            ( !maker.sampler && maker.group ) ||
+           ( maker.multisampler && maker.sampler ) ||
+           ( maker.multisampler &&
+             ( maker.pads.empty() || maker.pads.size() > 64 ) ) ||
+           ( !maker.multisampler && !maker.pads.empty() ) ||
            maker.audio.size() > max_samples - total ) {
         error = "Invalid soundmaker";
         return false;
       }
       total += maker.audio.size();
+      for ( const auto & pad : maker.pads ) {
+        if ( pad.sampler || pad.multisampler ||
+             pad.audio.size() > max_samples - total ) {
+          error = "Invalid multisampler pad";
+          return false;
+        }
+        total += pad.audio.size();
+      }
     }
   }
   if ( project.audio.size() > max_samples || project.audio.size() % 2 ||
@@ -162,7 +182,7 @@ bool save_project( const std::filesystem::path & path, const Project & project,
     return false;
   }
   if ( project.multi ) {
-    out << "SAMPLERBOY 8\n"
+    out << "SAMPLERBOY 13\n"
         << project.soundmakers.size() << ' ' << project.track_gains.size()
         << ' ' << project.selected << ' ' << project.master_db << '\n';
     for ( int gain : project.track_gains )
@@ -218,7 +238,8 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
   };
   if ( !( in >> magic >> version ) || magic != "SAMPLERBOY" )
     return fail();
-  if ( version == 5 || version == 6 || version == 7 || version == 8 ) {
+  if ( version == 5 || version == 6 || version == 7 || version == 8 ||
+       version == 13 ) {
     size_t makers, buses;
     candidate.multi = true;
     if ( !( in >> makers >> buses >> candidate.selected >>
@@ -264,11 +285,15 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
     return true;
   }
   if ( ( version != 1 && version != 2 && version != 3 && version != 4 &&
-         version != 8 && version != 9 && version != 10 && version != 11 ) ||
+         version != 8 && version != 9 && version != 10 && version != 11 &&
+         version != 12 ) ||
        !( in >> std::quoted( sample ) ) || sample.size() > 32768 ||
-       !( in >> sampler >> candidate.sound.start >> candidate.sound.end >>
+       !( in >> sampler ) ||
+       ( version >= 12 && !( in >> candidate.multisampler ) ) ||
+       !( in >> candidate.sound.start >> candidate.sound.end >>
           candidate.sound.pitch >> candidate.sound.tempo >> gated ) ||
-       ( sampler != 0 && sampler != 1 ) || ( gated != 0 && gated != 1 ) )
+       ( sampler != 0 && sampler != 1 ) ||
+       ( candidate.multisampler && sampler ) || ( gated != 0 && gated != 1 ) )
     return fail();
   if ( version >= 3 && !( in >> candidate.sound.sequence_bars ) )
     return fail();
@@ -311,6 +336,7 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
   candidate.sampler = sampler != 0;
   candidate.sound.gated = gated != 0;
   candidate.sample = std::filesystem::u8path( sample );
+  candidate.name = sample;
   if ( !candidate.sampler && count )
     return fail();
   for ( size_t i = 0; i < count; ++i ) {
@@ -356,6 +382,28 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
         events[row].resize( col + 1 );
         events[row][col] = static_cast<std::uint16_t>( len );
       }
+    }
+  }
+  if ( version >= 12 ) {
+    std::string tag;
+    size_t pads;
+    if ( !( in >> tag >> pads ) || tag != "PADS" || pads > 64 ||
+         ( candidate.multisampler != ( pads != 0 ) ) ||
+         ( candidate.multisampler && sampler ) || in.get() != '\n' )
+      return fail();
+    for ( size_t i = 0; i < pads; ++i ) {
+      size_t length;
+      if ( !( in >> length ) || length > bytes || in.get() != '\n' )
+        return fail();
+      std::string data( length, '\0' );
+      if ( !in.read( data.data(), static_cast<std::streamsize>( length ) ) )
+        return fail();
+      std::istringstream nested( data, std::ios::binary | std::ios::in );
+      Project pad;
+      if ( !read_stream( nested, length, pad, error ) || pad.multi ||
+           pad.multisampler || pad.sampler )
+        return fail();
+      candidate.pads.push_back( std::move( pad ) );
     }
   }
   candidate.embedded = version >= 2;

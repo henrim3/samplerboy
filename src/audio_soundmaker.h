@@ -34,10 +34,10 @@ public:
   int pitch() const {
     return _pitch;
   }
-  bool sample_playing() const {
+  virtual bool sample_playing() const {
     return _playing;
   }
-  size_t play_position() const {
+  virtual size_t play_position() const {
     return static_cast<size_t>( _position );
   }
   void toggle_gate() {
@@ -49,18 +49,18 @@ public:
   void press( bool preview_end = false );
   void seek( size_t frame );
   void preview( size_t start, size_t end );
-  void audition( size_t row, bool gated );
-  void stop_audition() {
+  virtual void audition( size_t row, bool gated );
+  virtual void stop_audition() {
     _playing = false;
   }
   void scrub( size_t start, size_t end, double rate = 2.0 );
   void toggle_preview();
   void toggle_playback( bool preview_end = false );
-  void release();
-  void render( float * output, size_t frames, int output_rate = 0 );
-  void toggle_transport();
+  virtual void release();
+  virtual void render( float * output, size_t frames, int output_rate = 0 );
+  virtual void toggle_transport();
   void sync_transport( const AudioSoundmaker & other );
-  void stop() {
+  virtual void stop() {
     _playing = _transport = _trigger_step = false;
     _event_ticks = 0;
   }

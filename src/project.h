@@ -8,6 +8,7 @@ struct Project {
   std::filesystem::path sample;
   bool sampler = false;
   SoundState sound;
+  bool multisampler = false;
   bool embedded = true;
   int sample_rate = 48000;
   std::vector<float> audio;
@@ -16,6 +17,7 @@ struct Project {
   size_t selected = 0, route = 0, group = 0;
   std::vector<int> track_gains;
   std::vector<Project> soundmakers;
+  std::vector<Project> pads;
   std::string name;
   std::string filename;
 };

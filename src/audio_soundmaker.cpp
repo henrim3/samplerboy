@@ -27,7 +27,8 @@ bool AudioSoundmaker::apply_state( const SoundState & state ) {
   for ( const auto & region : state.cherry_regions )
     if ( region.first >= region.second || region.second > frames() )
       return false;
-  const size_t rows = state.chops.empty() ? 1 : state.chops.size();
+  const size_t rows =
+    state.chops.empty() ? sequence_rows() : state.chops.size();
   if ( rows > 64 )
     return false;
   const auto & sequences = state.sequences.empty()

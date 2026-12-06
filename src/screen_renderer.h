@@ -18,6 +18,7 @@ struct SequenceView {
   size_t index, count;
   size_t rows, sample_position, play_step;
   std::array<std::vector<std::uint16_t>, 65> steps;
+  std::array<std::string, 65> row_names;
 };
 
 struct ScreenState {
@@ -43,6 +44,7 @@ struct ScreenState {
   size_t sampler_group = 0, sampler_group_size = 0;
   bool group_edit = false;
   std::string delete_prompt;
+  bool multisampler = false;
 };
 
 class ScreenRenderer {

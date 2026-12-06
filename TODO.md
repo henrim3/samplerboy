@@ -1,11 +1,6 @@
 - split up main
 - move chopping to a separate page with different options (lazy chop, region, transient, etc)
 - better cherry pick menu
-- switch out bar and beat counters for bar/beat numbers on vertical lines
-- delete a soundmaker
-- per chop mute group
-- apply to multiple chops
-- multiple sequences
 - add home screen
 - add option to make new project
 - add project loading bar
@@ -13,7 +8,6 @@
 - add ability to view logs from global menu
 - add samplerate setting
 - add undo
-- combine sampler chops in sequencer
 - switch file playback to play/pause + seek + show waveform
 - save settings
 - zero crossings
@@ -25,3 +19,8 @@
 - better file explorer behavior after scrolling to bottom of screen
 - add favorite file locations
 - scroll long file names
+- add keyboard for file name
+- switch random names to combinations of words
+- add timestretch
+- add ability to go from cherrypicker to chops
+- fix scrubbing is up an octave

@@ -1,5 +1,6 @@
 #include "audio_output.h"
 #include "load_wav.h"
+#include "multisampler_soundmaker.h"
 #include "sampler_soundmaker.h"
 #include <algorithm>
 #include <utility>
@@ -68,15 +69,22 @@ bool load_project_sound( const Project & project, AudioSoundmaker & sound,
     return false;
   AudioSoundmaker audio_check;
   SamplerSoundmaker sampler_check;
-  AudioSoundmaker & check = project.sampler
-                              ? static_cast<AudioSoundmaker &>( sampler_check )
-                              : audio_check;
-  check.set_samples( std::move( samples ) );
-  if ( !check.apply_state( project.sound ) ) {
+  MultiSamplerSoundmaker multisampler_check;
+  AudioSoundmaker * check =
+    project.sampler ? static_cast<AudioSoundmaker *>( &sampler_check )
+    : project.multisampler
+      ? static_cast<AudioSoundmaker *>( &multisampler_check )
+      : &audio_check;
+  check->set_samples( std::move( samples ) );
+  if ( project.multisampler )
+    for ( size_t i = 0; i < project.pads.size(); ++i )
+      multisampler_check.add_pad( { 0.0f, 0.0f }, 48000,
+                                  "Pad " + std::to_string( i + 1 ) );
+  if ( !check->apply_state( project.sound ) ) {
     message = "Invalid project sound state";
     return false;
   }
-  samples = check.take_samples();
+  samples = check->take_samples();
   if ( stream )
     SDL_LockAudioDevice( stream );
   sound.set_samples( std::move( samples ) );

@@ -18,7 +18,7 @@ Set your local paths in `.env` (copy `.env.example` as a starting point), then r
 task run
 ```
 
-The Windows keyboard uses **W/A/S/D** for the D-pad, **J/K/L/;** for A/B/X/Y, **U/I/O/P** for L1/L2/R2/R1, **,** for Select, and **.** for Start. Tap Select to open the current page's menu; hold it for half a second to open the global page navigation menu. Use B to close a menu. Hold **P** (R1) and press **A**, **W**, **D**, or **S** to open Soundmaker, Sequencer, Effects / Mixer, or File Explorer respectively. In the explorer, use W/S to select, hold **L** (X) to preview an audio file, J to open a folder or show an audio file's load menu, and K to go to the parent folder or cancel. Confirm Load as Sampler to load an audio file. WAV, MP3, MP4, M4A, and WebM audio can be loaded or previewed; compressed formats are decoded by FFmpeg, which must be installed and on PATH. MP4 and WebM import their first audio track and ignore video. Conversion uses a temporary WAV that is removed after loading. The explorer starts in the working directory, and there is no soundmaker until audio is loaded.
+The Windows keyboard uses **W/A/S/D** for the D-pad, **J/K/L/;** for A/B/X/Y, **U/I/O/P** for L1/L2/R2/R1, **,** for Select, and **.** for Start. Tap Select to open the current page's menu; hold it for half a second to open the global page navigation menu. Use B to close a menu. Hold **P** (R1) and press **A**, **W**, **D**, or **S** to open Soundmaker, Sequencer, Effects / Mixer, or File Explorer respectively. In the explorer, use W/S to select, hold **L** (X) to preview an audio file, J to open a folder or show an audio file's load menu, and K to go to the parent folder or cancel. Choose Sampler or Multisampler to load an audio file. WAV, MP3, MP4, M4A, and WebM audio can be loaded or previewed; compressed formats are decoded by FFmpeg, which must be installed and on PATH. MP4 and WebM import their first audio track and ignore video. Conversion uses a temporary WAV that is removed after loading. The explorer starts in the working directory, and there is no soundmaker until audio is loaded.
 
 Hold Select and choose Settings to edit Show controls. Press A to edit, Left/Right to change it, and A or B to finish. It is off by default; turn it on for on-screen button hints. This setting lasts for the current session.
 
@@ -28,11 +28,13 @@ On the soundmaker, use W/S to select a parameter and J to enter or finish editin
 
 Loading an audio file from the explorer creates a new Sampler soundmaker. Hold R2 + Up/Down to select a soundmaker across pages. Existing projects with Audio soundmakers remain supported.
 
+To build a drum kit, load an audio file as a Multisampler in the explorer. On its soundmaker menu choose Add sample to load each additional drum file. R2 + Left/Right selects a pad; each pad has its own Start, End, and Pitch values. The sequencer shows one named row per pad, and events on different rows can play together. A multisampler supports up to 64 pads and is saved with the project.
+
 Tap Select on the Soundmaker page to choose Delete soundmaker. Confirm with A or cancel with B before the selected soundmaker is removed.
 
 Pitch is adjustable in semitones from -24 to +24; it changes playback speed as well as pitch. Press X to start the selected range from its beginning, then press X again to stop. The blue waveform playhead follows the active sample voice while it plays.
 
-On the sampler's main page, tap Select and choose Chop, choose a region count with A/D (or W/S for larger steps), then press J to divide the current start-to-end range into equal regions. Hold a direction to repeat the adjustment, or press K to cancel it. Hold **O** (R2) and press A/D to move between the main page and chops. Each chop can be played and its start and end adjusted independently. In the sampler menu, select Link chops and press A to edit it, Left/Right to change it, and A or B to finish. When enabled, changing a chop's start or end also moves the adjacent chop's end or start, within both ranges. Existing gaps or overlaps remain until a boundary is edited. Re-chopping replaces the existing chops; the count is limited to 64 and to the number of frames in the selected range.
+On the sampler's main page, tap Select and choose Chop, choose a region count with A/D (or W/S for larger steps), then press J to divide the current start-to-end range into equal regions. Hold a direction to repeat the adjustment, or press K to cancel it. Hold **O** (R2) and press A/D to move between the main page and chops. On a multisampler, the same chord selects the previous or next pad. Each chop can be played and its start and end adjusted independently. In the sampler menu, select Link chops and press A to edit it, Left/Right to change it, and A or B to finish. When enabled, changing a chop's start or end also moves the adjacent chop's end or start, within both ranges. Existing gaps or overlaps remain until a boundary is edited. Re-chopping replaces the existing chops; the count is limited to 64 and to the number of frames in the selected range.
 
 The main waveform shows chop boundaries in yellow. Opening a chop shows its number in the header and fits its range in the waveform with padding where available. The main page remains to the left of chop 1 and plays or edits the whole selected range.
 
@@ -65,6 +67,7 @@ The verified build uses the Ubuntu ARM64 chroot under WSL. From WSL, enter the p
 ```sh
 cd /mnt/c/Users/Matti/localdocs/projects/samplerboy
 bash enter-brick-chroot.sh
+cd /mnt/samplerboy
 ```
 
 The helper expects the rootfs at `~/brick-arm64/rootfs`. Pass a different rootfs path as its first argument if needed.

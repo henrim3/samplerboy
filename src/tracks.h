@@ -1,6 +1,7 @@
 #pragma once
 #include "audio_soundmaker.h"
 #include "mixer.h"
+#include "multisampler_soundmaker.h"
 #include "sampler_soundmaker.h"
 #include <memory>
 #include <string>
@@ -9,14 +10,25 @@
 struct Soundmaker {
   AudioSoundmaker audio;
   SamplerSoundmaker sampler;
+  MultiSamplerSoundmaker multisampler;
   bool is_sampler = false;
+  bool is_multisampler = false;
   size_t track = 0;
   size_t group = 0;
   std::string name;
   std::string filename;
 
   AudioSoundmaker & sound() {
+    if ( is_multisampler )
+      return multisampler;
     return is_sampler ? static_cast<AudioSoundmaker &>( sampler ) : audio;
+  }
+  AudioSoundmaker & edit_sound() {
+    if ( is_multisampler ) {
+      auto * pad = multisampler.pad( multisampler.active_pad() );
+      return pad ? pad->sound : audio;
+    }
+    return sound();
   }
 };
 
