@@ -169,7 +169,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
       view.follow( item == 0 ? sound.start() : sound.end() );
     if ( !state.cherry_pick )
       display_view = view;
-    if ( navigation.page() == Page::Chop )
+    if ( navigation.page() == Page::Chop && !lazy_chop_edit )
       display_view.fit( sound.start(), sound.end() );
     if ( lazy_chop_edit )
       display_view.anchor( chop_cursor, 25 );
@@ -561,8 +561,8 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
             line( 146, "Chop requires a Sampler" );
           if ( show_controls ) {
             if ( lazy_chop_edit ) {
-              line( 204, "X: Play/Pause  L/R: Seek  Up/Down: Fast" );
-              line( 220, "A: Mark  R2+X: Delete  B: Finish" );
+              line( 204, "X: Play  L/R: Seek  L1/L2: Zoom" );
+              line( 220, "Up/Dn Fast  A Mark  R2+X Del  B Done" );
             } else {
               line( 204, "Select: Options  X: Preview" );
               line( 220,

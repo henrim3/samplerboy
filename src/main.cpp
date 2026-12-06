@@ -3,6 +3,7 @@
 #include "audio_soundmaker.h"
 #include "file_explorer.h"
 #include "navigation.h"
+#include "sample_seeking.h"
 #include "sampler_soundmaker.h"
 #include "screen_renderer.h"
 #include "sdl2_compat.h"
@@ -99,8 +100,10 @@ int main( int, char ** ) {
   std::uint64_t held_input = 0;
   std::uint64_t row_input = 0;
   std::uint64_t cherry_seek_input = 0;
+  std::uint64_t boundary_preview_input = 0;
   std::uint64_t explorer_input = 0;
   size_t cherry_seek_cursor = 0, cherry_cursor = 0, cherry_play_start = 0;
+  size_t boundary_preview_cursor = 0;
   auto lock = [&] {
     if ( stream )
       SDL_LockAudioDevice( stream );
@@ -131,6 +134,7 @@ int main( int, char ** ) {
     ramp.release();
     cherry_seek_ramp.release();
     held_input = cherry_seek_input = 0;
+    boundary_preview_input = 0;
     menu = Menu::None;
     menu_item = item = mixer_item = chop_count = previous_chop_count = 0;
     sequence_row = sequence_column = 0;
@@ -184,37 +188,40 @@ int main( int, char ** ) {
   auto audition_boundary = [&]( AudioSoundmaker & target, bool start ) {
     const size_t begin = target.start(), end = target.end();
     const size_t length = std::max<size_t>( 1, target.sample_rate() / 10 );
+    size_t preview_start = begin;
     if ( begin < end ) {
+      if ( !start )
+        preview_start = end > length ? std::max( begin, end - length ) : begin;
       lock();
-      target.scrub(
-        start ? begin
-              : ( end > length ? std::max( begin, end - length ) : begin ),
-        start ? std::min( end, begin + length ) : end );
+      preview_sample( target, preview_start,
+                      start ? std::min( end, begin + length ) : end );
       unlock();
     }
+    return preview_start;
   };
-  auto adjust_region_boundary = [&]( AudioSoundmaker & target,
-                                     SampleRegion & region,
-                                     const SampleRegion & parent, bool start,
-                                     int delta ) {
-    size_t & boundary = start ? region.first : region.second;
-    const size_t low = start ? parent.first : region.first + 1;
-    const size_t high = start ? region.second - 1 : parent.second;
-    boundary = static_cast<size_t>( std::clamp<long long>(
-      static_cast<long long>( boundary ) + view.scale( delta ), low, high ) );
-    cherry_cursor = boundary;
-    target.set_cherry_regions( cherry_regions );
-    const size_t length = std::max<size_t>( 1, target.sample_rate() / 10 );
-    lock();
-    target.scrub( start ? region.first
+  auto adjust_region_boundary =
+    [&]( AudioSoundmaker & target, SampleRegion & region,
+         const SampleRegion & parent, bool start, int delta ) {
+      size_t & boundary = start ? region.first : region.second;
+      const size_t low = start ? parent.first : region.first + 1;
+      const size_t high = start ? region.second - 1 : parent.second;
+      boundary = static_cast<size_t>( std::clamp<long long>(
+        static_cast<long long>( boundary ) + view.scale( delta ), low, high ) );
+      cherry_cursor = boundary;
+      target.set_cherry_regions( cherry_regions );
+      const size_t length = std::max<size_t>( 1, target.sample_rate() / 10 );
+      lock();
+      preview_sample( target,
+                      start
+                        ? region.first
                         : ( region.second > length
                               ? std::max( region.first, region.second - length )
                               : region.first ),
-                  start ? std::min( region.second, region.first + length )
-                        : region.second );
-    unlock();
-    return boundary;
-  };
+                      start ? std::min( region.second, region.first + length )
+                            : region.second );
+      unlock();
+      return boundary;
+    };
   auto adjust_chop_count = [&]( int delta ) {
     auto & sampler_sound = tracks.soundmakers.empty()
                              ? empty_soundmaker.sampler
@@ -350,6 +357,17 @@ int main( int, char ** ) {
            event.type == SDL_EVENT_GAMEPAD_REMOVED ) {
         ramp.release();
         held_input = 0;
+      }
+      if ( boundary_preview_input &&
+           ( ( input && input == boundary_preview_input &&
+               ( event.type == SDL_EVENT_KEY_UP ||
+                 event.type == SDL_EVENT_GAMEPAD_BUTTON_UP ) ) ||
+             sdl_window_focus_lost( event ) ||
+             event.type == SDL_EVENT_GAMEPAD_REMOVED ) ) {
+        boundary_preview_input = 0;
+        lock();
+        edit_sound.seek( boundary_preview_cursor );
+        unlock();
       }
       if ( ( input && input == row_input &&
              ( event.type == SDL_EVENT_KEY_UP ||
@@ -1381,20 +1399,12 @@ int main( int, char ** ) {
               cherry_seek_ramp.press( direction, up || down, SDL_GetTicks() );
               cherry_seek_input = input;
               const int amount = cherry_seek_ramp.initial();
-              const size_t step =
-                std::max<size_t>( 1, sound.sample_rate() / 500 );
-              cherry_cursor = static_cast<size_t>( std::clamp<long long>(
-                static_cast<long long>( cherry_cursor ) +
-                  amount * static_cast<long long>( step ),
-                sound.start(), sound.end() ) );
-              cherry_seek_cursor = cherry_cursor;
+              const size_t step = std::max<size_t>( 1, view.length() / 312 );
               lock();
-              sound.scrub(
-                cherry_cursor,
-                std::min( sound.end(),
-                          cherry_cursor +
-                            std::max<size_t>( 1, sound.sample_rate() / 10 ) ) );
+              cherry_cursor = seek_sample( sound, cherry_cursor, amount, step,
+                                           sound.start(), sound.end() );
               unlock();
+              cherry_seek_cursor = cherry_cursor;
             }
           } else {
             const int last_item =
@@ -1467,7 +1477,7 @@ int main( int, char ** ) {
           unlock();
         }
         if ( has_soundmaker && ( zoom_in || zoom_out ) )
-          view.zoom( zoom_in, sound.start() );
+          view.zoom( zoom_in, lazy_chop_edit ? cherry_cursor : sound.start() );
       } else if ( navigation.page() == Page::Soundmaker ) {
         event_drag = false;
         if ( cherry_pick ) {
@@ -1629,18 +1639,12 @@ int main( int, char ** ) {
             lock();
             position = cherry_cursor;
             unlock();
-            int step = std::max( 1, static_cast<int>( view.length() / 312 ) );
-            size_t target = static_cast<size_t>( std::clamp<long long>(
-              static_cast<long long>( position ) + amount * step, 0,
-              sound.frames() ) );
-            cherry_seek_cursor = target;
-            cherry_cursor = target;
+            const size_t step = std::max<size_t>( 1, view.length() / 312 );
             lock();
-            sound.scrub( target,
-                         std::min( sound.frames(),
-                                   target + std::max<size_t>(
-                                              1, sound.sample_rate() / 10 ) ) );
+            cherry_cursor =
+              seek_sample( sound, position, amount, step, 0, sound.frames() );
             unlock();
+            cherry_seek_cursor = cherry_cursor;
           }
           if ( ( zoom_in || zoom_out ) && sound.frames() )
             view.zoom( zoom_in, cherry_cursor );
@@ -1707,7 +1711,9 @@ int main( int, char ** ) {
             if ( item == 1 )
               adjust_range( current, false, view.scale( ramp.initial() ) );
             unlock();
-            audition_boundary( edit_sound, item == 0 );
+            boundary_preview_cursor =
+              audition_boundary( edit_sound, item == 0 );
+            boundary_preview_input = input;
           } else if ( item == 2 && ( left || right ) ) {
             lock();
             toggle_gate( current );
@@ -1742,25 +1748,15 @@ int main( int, char ** ) {
     }
     if ( ( cherry_pick || lazy_chop_edit ) && !( r2_key || r2_pad ) ) {
       int delta = cherry_seek_ramp.poll( SDL_GetTicks() );
-      if ( lazy_chop_edit )
-        delta = std::clamp( delta, -25, 25 );
       if ( delta ) {
-        const int step =
-          lazy_chop_edit
-            ? std::max( 1, static_cast<int>( sound.sample_rate() / 500 ) )
-            : std::max( 1, static_cast<int>( view.length() / 312 ) );
+        const size_t step = std::max<size_t>( 1, view.length() / 312 );
         const size_t low = lazy_chop_edit ? sound.start() : 0;
         const size_t high = lazy_chop_edit ? sound.end() : sound.frames();
-        size_t target = static_cast<size_t>( std::clamp<long long>(
-          static_cast<long long>( cherry_seek_cursor ) + delta * step, low,
-          high ) );
-        cherry_seek_cursor = target;
-        cherry_cursor = target;
         lock();
-        sound.scrub(
-          target, std::min( high, target + std::max<size_t>(
-                                             1, sound.sample_rate() / 10 ) ) );
+        cherry_cursor =
+          seek_sample( sound, cherry_seek_cursor, delta, step, low, high );
         unlock();
+        cherry_seek_cursor = cherry_cursor;
       }
     }
     if ( !cherry_pick && select_control.update( SDL_GetTicks(), menu ) ) {
@@ -1842,8 +1838,10 @@ int main( int, char ** ) {
         else
           adjust_pitch( current, delta );
         unlock();
-        if ( item < 2 )
-          audition_boundary( edit_sound, item == 0 );
+        if ( item < 2 ) {
+          boundary_preview_cursor = audition_boundary( edit_sound, item == 0 );
+          boundary_preview_input = held_input;
+        }
       }
     }
     SequenceView sequence{};
@@ -1859,6 +1857,10 @@ int main( int, char ** ) {
           sequence.sample_position = cherry_cursor;
         else
           cherry_cursor = sequence.sample_position;
+      }
+      if ( navigation.page() == Page::Soundmaker && boundary_preview_input ) {
+        sequence.sample_position = boundary_preview_cursor;
+        sequence.sample_playing = true;
       }
       if ( cherry_pick || lazy_chop_edit )
         view.anchor( sequence.sample_position, 25 );
