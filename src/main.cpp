@@ -48,7 +48,7 @@ int main( int, char ** ) {
   Navigation navigation;
   FileExplorer explorer( std::filesystem::current_path() );
   bool running = true, popup = false, editing = false;
-  bool load_as_multisampler = false;
+  int load_option = 0;
   bool has_soundmaker = false;
   bool cherry_pick = false, cherry_pending = false, cherry_exit = false;
   bool cherry_menu = false, cherry_menu_editing = false;
@@ -780,7 +780,6 @@ int main( int, char ** ) {
               }
             } else if ( confirm && !menu_editing && multi_sampler &&
                         menu_item == add_sample_item ) {
-              load_as_multisampler = true;
               menu = Menu::None;
               navigation.show( Page::FileExplorer );
             } else if ( confirm && !menu_editing && menu_item == cherry_item ) {
@@ -885,13 +884,16 @@ int main( int, char ** ) {
           if ( back )
             popup = false;
           if ( up || down )
-            load_as_multisampler = !load_as_multisampler;
+            load_option =
+              ( load_option + ( down ? 1 : 2 ) ) % ( multi_sampler ? 3 : 2 );
           if ( confirm ) {
             const auto path = explorer.entries()[explorer.selected()].path();
-            if ( load_as_multisampler ) {
+            const bool append = multi_sampler && load_option == 0;
+            const bool create_multisampler =
+              multi_sampler ? load_option == 1 : load_option == 0;
+            if ( append || create_multisampler ) {
               AudioSoundmaker source;
               if ( load_sound( path, source, 0, message ) ) {
-                const bool append = multi_sampler && has_soundmaker;
                 size_t frames = source.frames();
                 lock();
                 if ( append ) {
@@ -1122,7 +1124,7 @@ int main( int, char ** ) {
               } else if ( ext == ".wav" || ext == ".mp3" || ext == ".mp4" ||
                           ext == ".m4a" || ext == ".webm" ) {
                 popup = true;
-                load_as_multisampler = multi_sampler;
+                load_option = 0;
                 message.clear();
               } else
                 message =
@@ -1566,8 +1568,8 @@ int main( int, char ** ) {
     screen_state.soundmaker_count = tracks.soundmakers.size();
     screen_state.routed_track = current.track;
     screen_state.multisampler = multi_sampler;
-    if ( popup )
-      screen_state.multisampler = load_as_multisampler;
+    screen_state.load_append_available = popup && multi_sampler;
+    screen_state.load_option = load_option;
     screen_state.soundmaker_name = current.name;
     if ( multi_sampler )
       if ( const auto * pad =

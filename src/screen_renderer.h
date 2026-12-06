@@ -45,6 +45,8 @@ struct ScreenState {
   bool group_edit = false;
   std::string delete_prompt;
   bool multisampler = false;
+  int load_option = 0;
+  bool load_append_available = false;
 };
 
 class ScreenRenderer {

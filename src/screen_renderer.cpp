@@ -122,7 +122,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                 cherry_exit, cherry_menu, cherry_menu_editing, cherry_menu_item,
                 cherry_start, cherry_position, cherry_selected, cherry_regions,
                 sampler_group, sampler_group_size, group_edit, delete_prompt,
-                multisampler] = state;
+                multisampler, load_option, load_append_available] = state;
   auto decay = []( float old_value, float new_value ) {
     return std::max( new_value, old_value * 0.90f );
   };
@@ -200,13 +200,20 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
     if ( entries.empty() )
       line( 30, "(empty)" );
     if ( popup ) {
-      menu_box( renderer, 80, 60 );
-      line( 92, "Load audio as:" );
-      line( 108,
-            std::string( state.multisampler ? "> " : "  " ) + "Multisampler" );
-      line( 124, std::string( state.multisampler ? "  " : "> " ) + "Sampler" );
+      menu_box( renderer, 72, 92 );
+      line( 80, "Load sample to:" );
+      const char * options_with_current[] = {
+        "Current multisampler", "New multisampler", "New sampler" };
+      const char * options_without_current[] = { "New multisampler",
+                                                 "New sampler" };
+      const int count = load_append_available ? 3 : 2;
+      for ( int option = 0; option < count; ++option )
+        line( 96.0f + option * 16,
+              std::string( load_option == option ? "> " : "  " ) +
+                ( load_append_available ? options_with_current[option]
+                                        : options_without_current[option] ) );
       if ( show_controls )
-        line( 140, "Up/Down: Choose  A: Load" );
+        line( 152, "Up/Down: Choose  A: Load  B: Cancel" );
     }
     line( show_controls ? 202 : 220,
           message.empty() ? explorer.message() : message );

@@ -28,7 +28,7 @@ On the soundmaker, use W/S to select a parameter and J to enter or finish editin
 
 Loading an audio file from the explorer creates a new Sampler soundmaker. Hold R2 + Up/Down to select a soundmaker across pages. Existing projects with Audio soundmakers remain supported.
 
-To build a drum kit, load an audio file as a Multisampler in the explorer. On its soundmaker menu choose Add sample to load each additional drum file. R2 + Left/Right selects a pad; each pad has its own Start, End, and Pitch values. The sequencer shows one named row per pad, and events on different rows can play together. A multisampler supports up to 64 pads and is saved with the project.
+To build a drum kit, load an audio file as a Multisampler in the explorer. When a multisampler is selected, the load menu can add the file to that kit or create another multisampler. On a kit's soundmaker menu choose Add sample to load each additional drum file. R2 + Left/Right selects a pad; each pad has its own Start, End, and Pitch values. The sequencer shows one named row per pad, and events on different rows can play together. A multisampler supports up to 64 pads and is saved with the project.
 
 Tap Select on the Soundmaker page to choose Delete soundmaker. Confirm with A or cancel with B before the selected soundmaker is removed.
 
