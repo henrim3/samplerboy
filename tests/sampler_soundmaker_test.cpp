@@ -3,10 +3,43 @@
 #include <cassert>
 
 int main() {
+  std::vector<float> quiet_sample( 2400 * 2, 0 );
+  for ( size_t frame = 1150; frame < 1250; ++frame )
+    quiet_sample[2 * frame] = quiet_sample[2 * frame + 1] = 1;
+  SamplerSoundmaker lazy;
+  lazy.set_samples( quiet_sample );
+  assert( lazy.chop_regions( 2, ChopMode::Lazy ).empty() );
+  auto marked = lazy.chop_markers( { 800, 1600 } );
+  assert( marked.size() == 3 );
+  assert(( marked[0] == SampleRegion( 0, 800 ) ));
+  assert(( marked[1] == SampleRegion( 800, 1600 ) ));
+  assert(( marked[2] == SampleRegion( 1600, 2400 ) ));
+  assert( lazy.chop_markers( { 1600, 800 } ).empty() );
+  assert( lazy.chop_markers( { 2400 } ).empty() );
+
+  SamplerSoundmaker equal;
+  equal.set_samples( quiet_sample );
+  equal.chop( 2, ChopMode::Equal );
+  assert( equal.chops()[0].second == 1200 );
+
+  SamplerSoundmaker transient;
+  std::vector<float> hits( 2400 * 2, 0 );
+  for ( size_t start : { 300, 900, 1500 } )
+    for ( size_t frame = start; frame < start + 60; ++frame )
+      hits[2 * frame] = hits[2 * frame + 1] = 1;
+  transient.set_samples( std::move( hits ) );
+  transient.chop( 3, ChopMode::Transient );
+  assert( transient.chop_count() == 3 );
+  assert( transient.chops()[0].second != 800 );
+
   SamplerSoundmaker sound;
+  assert( sound.chop_link() );
   AudioSoundmaker audio;
   audio.set_samples( { 9, 9 } );
+  sound.toggle_chop_link();
+  assert( !sound.chop_link() );
   sound.set_samples( { 1, 1, 2, 2, 3, 3, 4, 4, 5, 5 } );
+  assert( sound.chop_link() );
   sound.chop( 3 );
   assert( sound.chop_count() == 3 && sound.chop_index() == 0 );
   sound.select_chop( 1 );
@@ -31,7 +64,6 @@ int main() {
   sound.select_chop( -1 );
   sound.select_chop( -1 );
   assert( sound.start() == 0 && sound.end() == 5 );
-  sound.toggle_chop_link();
   sound.select_chop( 1 );
   sound.adjust_end( 1 );
   assert( sound.end() == 3 && sound.sequence_range( 1 ).first == 3 );

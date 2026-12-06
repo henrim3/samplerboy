@@ -23,6 +23,7 @@ struct SequenceView {
 
 struct ScreenState {
   int item, chop_count, menu_item, startup_item;
+  ChopMode chop_mode;
   bool editing, popup, has_soundmaker, chop_edit, menu_editing, show_controls;
   size_t sequence_row, sequence_column, sequence_zoom, sequence_snap;
   Menu menu;
@@ -47,12 +48,16 @@ struct ScreenState {
   bool multisampler = false;
   int load_option = 0;
   bool load_append_available = false;
+  bool lazy_chop_edit = false;
+  std::vector<size_t> chop_markers;
+  size_t chop_marker_selected = 0, chop_cursor = 0;
 };
 
 class ScreenRenderer {
 public:
   void reset() {
     _peak_length = 0;
+    _preview_sampler = nullptr;
   }
   void draw( SDL_Renderer * renderer, Navigation & navigation,
              FileExplorer & explorer, AudioSoundmaker & sound,
@@ -63,4 +68,9 @@ private:
   std::vector<float> _peaks;
   size_t _peak_begin = 0, _peak_length = 0;
   MixerLevels _meter;
+  const SamplerSoundmaker * _preview_sampler = nullptr;
+  size_t _preview_start = 0, _preview_end = 0, _preview_selected = 0;
+  int _preview_count = 0;
+  ChopMode _preview_mode = ChopMode::Lazy;
+  std::vector<SampleRegion> _chop_preview;
 };

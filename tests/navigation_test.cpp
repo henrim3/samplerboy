@@ -40,6 +40,8 @@ int main() {
   key( SDLK_S, true );
   pump();
   ok &= expect( Page::FileExplorer, "File Explorer" );
+  navigation.show( Page::Chop );
+  ok &= expect( Page::Chop, "Chop" );
   key( SDLK_D, true );
   pump();
   key( SDLK_A, true, true );

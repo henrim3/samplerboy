@@ -302,7 +302,7 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
   if ( version >= 8 &&
        ( !( in >> chop_link ) || ( chop_link != 0 && chop_link != 1 ) ) )
     return fail();
-  candidate.sound.chop_link = chop_link != 0;
+  candidate.sound.chop_link = version >= 8 ? chop_link != 0 : true;
   if ( version == 9 ) {
     if ( !( in >> count ) || count > 1024 )
       return fail();

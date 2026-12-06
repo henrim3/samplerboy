@@ -112,8 +112,8 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                            WaveformView & view, const std::string & message,
                            SamplerSoundmaker * sampler,
                            const ScreenState & state ) {
-  const auto & [item, chop_count, menu_item, startup_item, editing, popup,
-                has_soundmaker, chop_edit, menu_editing, show_controls,
+  const auto & [item, chop_count, menu_item, startup_item, chop_mode, editing,
+                popup, has_soundmaker, chop_edit, menu_editing, show_controls,
                 sequence_row, sequence_column, sequence_zoom, sequence_snap,
                 menu, sequence, save_name, save_error, save_char, mixer_item,
                 track_db, master_db, mixer_levels, track_gains, track_levels,
@@ -122,7 +122,28 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                 cherry_exit, cherry_menu, cherry_menu_editing, cherry_menu_item,
                 cherry_start, cherry_position, cherry_selected, cherry_regions,
                 sampler_group, sampler_group_size, group_edit, delete_prompt,
-                multisampler, load_option, load_append_available] = state;
+                multisampler, load_option, load_append_available,
+                lazy_chop_edit, chop_markers, chop_marker_selected,
+                chop_cursor] = state;
+  if ( navigation.page() == Page::Chop && sampler &&
+       chop_mode != ChopMode::Lazy && !lazy_chop_edit ) {
+    if ( _preview_sampler != sampler ||
+         _preview_selected != selected_soundmaker ||
+         _preview_start != sound.start() || _preview_end != sound.end() ||
+         _preview_count != chop_count || _preview_mode != chop_mode ) {
+      _chop_preview =
+        sampler->chop_regions( static_cast<size_t>( chop_count ), chop_mode );
+      _preview_sampler = sampler;
+      _preview_selected = selected_soundmaker;
+      _preview_start = sound.start();
+      _preview_end = sound.end();
+      _preview_count = chop_count;
+      _preview_mode = chop_mode;
+    }
+  } else {
+    _preview_sampler = nullptr;
+    _chop_preview.clear();
+  }
   auto decay = []( float old_value, float new_value ) {
     return std::max( new_value, old_value * 0.90f );
   };
@@ -138,7 +159,8 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
   WaveformView display_view = view;
   if ( state.cherry_pick )
     display_view.follow( state.cherry_position );
-  if ( sound.frames() && navigation.page() == Page::Soundmaker ) {
+  if ( sound.frames() && ( navigation.page() == Page::Soundmaker ||
+                           navigation.page() == Page::Chop ) ) {
     if ( state.cherry_pick )
       display_view = view;
     else if ( state.sequence.sample_playing )
@@ -147,6 +169,10 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
       view.follow( item == 0 ? sound.start() : sound.end() );
     if ( !state.cherry_pick )
       display_view = view;
+    if ( navigation.page() == Page::Chop )
+      display_view.fit( sound.start(), sound.end() );
+    if ( lazy_chop_edit )
+      display_view.anchor( chop_cursor, 25 );
     if ( item >= 2 && !state.cherry_pick && !state.sequence.sample_playing )
       display_view.fit( sound.start(), sound.end() );
     if ( display_view.begin() != _peak_begin ||
@@ -226,14 +252,17 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
           message.empty() ? explorer.message() : message );
     if ( show_controls )
       line( 220, "Up/Down  A: Open  B: Back" );
-  } else if ( navigation.page() == Page::Soundmaker ) {
+  } else if ( navigation.page() == Page::Soundmaker ||
+              navigation.page() == Page::Chop ) {
+    const bool chop_page = navigation.page() == Page::Chop;
     line( 4, has_soundmaker
-               ? ( sampler && sampler->chop_index()
+               ? ( chop_page ? "Chop  " + soundmaker_name
+                   : sampler && sampler->chop_index()
                      ? "Chop " + std::to_string( sampler->chop_index() ) +
                          ": " + soundmaker_name
                      : soundmaker_name )
-               : "No soundmaker" );
-    if ( sampler ) {
+               : ( chop_page ? "Chop  No sampler" : "No soundmaker" ) );
+    if ( sampler && !chop_page ) {
       std::string group_status =
         group_edit ? "GROUP EDIT " + std::to_string( sampler_group_size )
                    : ( sampler_group
@@ -256,7 +285,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                         static_cast<float>( x + 4 ),
                         wave_center + peak * wave_amplitude );
       }
-      if ( !state.cherry_pick ) {
+      if ( !state.cherry_pick && !chop_page ) {
         const size_t visible_begin = display_view.begin();
         const size_t visible_end = visible_begin + display_view.length();
         const size_t selected_begin =
@@ -328,9 +357,31 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
         }
         SDL_SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_NONE );
       }
-      if ( sampler && sampler->chop_index() == 0 ) {
+      if ( lazy_chop_edit ||
+           ( navigation.page() == Page::Chop && chop_mode == ChopMode::Lazy &&
+             !chop_markers.empty() ) ) {
+        for ( size_t index = 0; index < chop_markers.size(); ++index ) {
+          const size_t frame = chop_markers[index];
+          if ( frame < display_view.begin() ||
+               frame > display_view.begin() + display_view.length() )
+            continue;
+          const float x =
+            4.0f + 311.0f * static_cast<float>( frame - display_view.begin() ) /
+                     static_cast<float>( display_view.length() );
+          SDL_SetRenderDrawColor(
+            renderer, 255, index == chop_marker_selected ? 245 : 205,
+            index == chop_marker_selected ? 120 : 55, 255 );
+          SDL_RenderLine( renderer, x, wave_top, x, wave_bottom );
+          SDL_RenderDebugText( renderer, std::min( x, 307.0f ), wave_top,
+                               std::to_string( index + 1 ).c_str() );
+        }
+      } else if ( sampler && sampler->chop_index() == 0 ) {
         SDL_SetRenderDrawColor( renderer, 255, 210, 70, 255 );
-        for ( const auto & chop : sampler->chops() ) {
+        const auto & chops =
+          navigation.page() == Page::Chop && chop_mode != ChopMode::Lazy
+            ? _chop_preview
+            : sampler->chops();
+        for ( const auto & chop : chops ) {
           for ( size_t frame : { chop.first, chop.second } ) {
             if ( frame < display_view.begin() ||
                  frame > display_view.begin() + display_view.length() )
@@ -442,7 +493,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
             line( 106, "A: Exit   B: Continue" );
         }
       }
-      if ( ( sequence.sample_playing || state.cherry_pick ) &&
+      if ( ( sequence.sample_playing || state.cherry_pick || lazy_chop_edit ) &&
            sequence.sample_position >= display_view.begin() &&
            sequence.sample_position <=
              display_view.begin() + display_view.length() ) {
@@ -455,30 +506,104 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
       }
       SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
       if ( !state.cherry_pick ) {
-        const bool range_locked = group_edit && sampler;
-        line( 126,
-              sample_filename.empty() ? "Embedded audio" : sample_filename );
-        if ( range_locked )
-          SDL_SetRenderDrawColor( renderer, 125, 130, 140, 255 );
-        line( 146, std::string( item == 0 ? ( editing ? "* " : "> " ) : "  " ) +
-                     "Start: " + std::to_string( sound.start() ) +
-                     ( range_locked ? " (single only)" : "" ) );
-        line( 162, std::string( item == 1 ? ( editing ? "* " : "> " ) : "  " ) +
-                     "End:   " + std::to_string( sound.end() ) +
-                     ( range_locked ? " (single only)" : "" ) );
-        if ( range_locked )
-          SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
-        line( 178, std::string( item == 2 ? ( editing ? "* " : "> " ) : "  " ) +
-                     "Mode:  " + ( sound.gated() ? "Gated" : "One shot" ) );
-        line( 194, std::string( item == 3 ? ( editing ? "* " : "> " ) : "  " ) +
-                     "Pitch: " + std::to_string( sound.pitch() ) +
-                     " semitones" );
-        if ( show_controls )
-          line( 220, sampler ? "A: Edit  X: Play  Y: Group"
-                             : "A: Edit  X: Play/Pause" );
+        if ( chop_page ) {
+          line( 126,
+                sample_filename.empty() ? "Embedded audio" : sample_filename );
+          if ( sampler ) {
+            const char * modes[] = { "Lazy", "Equal", "Transient" };
+            if ( lazy_chop_edit ) {
+              const bool selected = chop_marker_selected < chop_markers.size();
+              line( 146,
+                    "Lazy markers: " + std::to_string( chop_markers.size() ) );
+              line(
+                162,
+                selected
+                  ? "Selected: " + std::to_string( chop_marker_selected + 1 ) +
+                      " Frame " + std::to_string( chop_cursor )
+                  : "New marker Frame " + std::to_string( chop_cursor ) );
+              line( 178, "A: Mark  R2+L/R: Select marker" );
+            } else {
+              const char * cursor = menu_editing ? "* " : "> ";
+              line( 146, std::string( menu_item == 0 ? cursor : "  " ) +
+                           "Method: " + modes[static_cast<int>( chop_mode )] );
+              if ( chop_mode == ChopMode::Lazy ) {
+                line( 162, std::string( menu_item == 1 ? "> " : "  " ) +
+                             ( chop_markers.empty() ? "Start Lazy chop"
+                                                    : "Edit Lazy chops" ) );
+                if ( chop_markers.empty() )
+                  line( 178, "A: Mark boundaries as you listen" );
+                else
+                  line( 178, std::string( menu_item == 2 ? "> " : "  " ) +
+                               "Apply chops" );
+              } else {
+                line( 162, std::string( menu_item == 1 ? cursor : "  " ) +
+                             "Regions: " + std::to_string( chop_count ) );
+                line( 178, std::string( menu_item == 2 ? "> " : "  " ) +
+                             "Apply chops" );
+              }
+              if ( chop_mode == ChopMode::Lazy )
+                line( 194, chop_markers.empty()
+                             ? ( sampler->chop_count()
+                                   ? std::to_string( sampler->chop_count() ) +
+                                       " current chops"
+                                   : "Mark as you listen" )
+                             : "Draft: " +
+                                 std::to_string( chop_markers.size() + 1 ) +
+                                 " chops; not applied" );
+              else
+                line( 194,
+                      _chop_preview.empty()
+                        ? "Preview: no valid regions"
+                        : "Preview: " + std::to_string( _chop_preview.size() ) +
+                            " chops on waveform" );
+            }
+          } else
+            line( 146, "Chop requires a Sampler" );
+          if ( show_controls ) {
+            if ( lazy_chop_edit ) {
+              line( 204, "X: Play/Pause  L/R: Seek  Up/Down: Fast" );
+              line( 220, "A: Mark  R2+X: Delete  B: Finish" );
+            } else {
+              line( 204, "Select: Options  X: Preview" );
+              line( 220,
+                    menu_editing ? "A/B: Done  Left/Right: Change"
+                    : chop_mode == ChopMode::Lazy
+                      ? menu_item == 2 ? "Up/Down: Select  A: Apply  B: Back"
+                                       : "Up/Down: Select  A: Edit  B: Back"
+                    : menu_item == 2 ? "Up/Down: Select  A: Apply"
+                                     : "Up/Down: Select  A: Edit  B: Back" );
+            }
+          }
+        } else {
+          const bool range_locked = group_edit && sampler;
+          line( 126,
+                sample_filename.empty() ? "Embedded audio" : sample_filename );
+          if ( range_locked )
+            SDL_SetRenderDrawColor( renderer, 125, 130, 140, 255 );
+          line( 146,
+                std::string( item == 0 ? ( editing ? "* " : "> " ) : "  " ) +
+                  "Start: " + std::to_string( sound.start() ) +
+                  ( range_locked ? " (single only)" : "" ) );
+          line( 162,
+                std::string( item == 1 ? ( editing ? "* " : "> " ) : "  " ) +
+                  "End:   " + std::to_string( sound.end() ) +
+                  ( range_locked ? " (single only)" : "" ) );
+          if ( range_locked )
+            SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+          line( 178,
+                std::string( item == 2 ? ( editing ? "* " : "> " ) : "  " ) +
+                  "Mode:  " + ( sound.gated() ? "Gated" : "One shot" ) );
+          line( 194,
+                std::string( item == 3 ? ( editing ? "* " : "> " ) : "  " ) +
+                  "Pitch: " + std::to_string( sound.pitch() ) + " semitones" );
+          if ( show_controls )
+            line( 220, sampler ? "A: Edit  X: Play  Y: Group"
+                               : "A: Edit  X: Play/Pause" );
+        }
       }
     } else {
-      line( 120, "Load audio in File Explorer" );
+      line( 120, chop_page ? "Load a Sampler in File Explorer"
+                           : "Load audio in File Explorer" );
     }
     SDL_RenderDebugText( renderer, 284, 220,
                          sequence.playing ? "PLAY" : "STOP" );
@@ -656,7 +781,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                                  navigation.page() == Page::Soundmaker &&
                                  has_soundmaker;
     menu_box( renderer, 50,
-              menu == Menu::Global ? 166
+              menu == Menu::Global ? 112
               : soundmaker_menu    ? 190
                                    : 150 );
     if ( menu == Menu::ConfirmDelete ) {
@@ -666,30 +791,11 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
         line( 150, "A: Delete   B: Cancel" );
     } else if ( menu == Menu::Global ) {
       line( 70, "Global menu  " + system_usage() );
-      for ( size_t i = 0; i < pages.size(); ++i )
-        line(
-          88.0f + i * 16.0f,
-          std::string( i == static_cast<size_t>( menu_item ) ? "> " : "  " ) +
-            page_title( pages[i] ) );
-      line( 88.0f + pages.size() * 16.0f,
-            std::string(
-              menu_item == static_cast<int>( pages.size() ) ? "> " : "  " ) +
-              "Settings" );
-      line( 88.0f + ( pages.size() + 1 ) * 16.0f,
-            std::string( menu_item == static_cast<int>( pages.size() ) + 1
-                           ? "> "
-                           : "  " ) +
-              "Save project" );
-      line( 88.0f + ( pages.size() + 2 ) * 16.0f,
-            std::string( menu_item == static_cast<int>( pages.size() ) + 2
-                           ? "> "
-                           : "  " ) +
-              "New project" );
-      line( 88.0f + ( pages.size() + 3 ) * 16.0f,
-            std::string( menu_item == static_cast<int>( pages.size() ) + 3
-                           ? "> "
-                           : "  " ) +
-              "Quit" );
+      const char * items[] = { "Settings", "Save project", "New project",
+                               "Quit" };
+      for ( int i = 0; i < 4; ++i )
+        line( 88.0f + i * 16,
+              std::string( menu_item == i ? "> " : "  " ) + items[i] );
     } else if ( menu == Menu::Settings ) {
       line( 70, "Settings" );
       settings_menu(
@@ -771,22 +877,16 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                                           : "  " ) +
                 "Group: " +
                 ( sampler_group ? std::to_string( sampler_group ) : "None" ) );
+            const int link_item = main_sampler ? 3 : 2;
             if ( main_sampler ) {
               if ( group_edit )
                 SDL_SetRenderDrawColor( renderer, 125, 130, 140, 255 );
-              line( 128, std::string( menu_item == 2 ? ( group_edit  ? "  "
-                                                         : chop_edit ? "* "
-                                                                     : "> " )
-                                                     : "  " ) +
-                           ( group_edit
-                               ? "Chop: Single only"
-                               : "Chop: " + std::to_string( chop_count ) +
-                                   ( chop_edit && show_controls ? "  A: Apply"
-                                                                : "" ) ) );
+              line( 128,
+                    std::string( !group_edit && menu_item == 2 ? "> " : "  " ) +
+                      ( group_edit ? "Chop: Single only" : "Chop" ) );
               if ( group_edit )
                 SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
             }
-            const int link_item = main_sampler ? 3 : 2;
             if ( group_edit )
               SDL_SetRenderDrawColor( renderer, 125, 130, 140, 255 );
             line(
@@ -802,18 +902,35 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
               SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
           }
           const int cherry_item = sampler ? ( main_sampler ? 4 : 3 ) : 1;
-          line( main_sampler ? 160
-                : sampler    ? 144
-                             : 112,
+          line( sampler ? ( main_sampler ? 160 : 144 ) : 112,
                 std::string( menu_item == cherry_item ? "> " : "  " ) +
                   "Cherry Pick" );
           const int delete_item = cherry_item + 1;
-          line( main_sampler ? 176
-                : sampler    ? 160
-                             : 128,
+          line( sampler ? ( main_sampler ? 176 : 160 ) : 128,
                 std::string( menu_item == delete_item ? "> " : "  " ) +
                   "Delete soundmaker" );
         }
+      } else if ( navigation.page() == Page::Chop && has_soundmaker &&
+                  sampler ) {
+        const char * modes[] = { "Lazy", "Equal", "Transient" };
+        if ( chop_mode == ChopMode::Lazy && chop_markers.empty() )
+          settings_menu(
+            renderer,
+            { std::string( "Method: " ) + modes[static_cast<int>( chop_mode )],
+              "Start Lazy chop" },
+            menu_item, menu_editing, show_controls );
+        else if ( chop_mode == ChopMode::Lazy )
+          settings_menu(
+            renderer,
+            { std::string( "Method: " ) + modes[static_cast<int>( chop_mode )],
+              "Edit Lazy chops", "Apply chops" },
+            menu_item, menu_editing, show_controls );
+        else
+          settings_menu(
+            renderer,
+            { std::string( "Method: " ) + modes[static_cast<int>( chop_mode )],
+              "Regions: " + std::to_string( chop_count ), "Apply chops" },
+            menu_item, menu_editing, show_controls );
       } else
         line( 96, "No options" );
     }
@@ -829,13 +946,22 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
         : sampler          ? ( sampler->chop_index() == 0 ? 5 : 4 )
                            : 2;
       line( soundmaker_menu        ? 220
-            : menu == Menu::Global ? 208
+            : menu == Menu::Global ? 176
                                    : 184,
             menu == Menu::ConfirmDelete               ? "A: Delete   B: Cancel"
             : navigation.page() == Page::EffectsMixer ? "A: Select   B: Back"
+            : navigation.page() == Page::Chop && menu_item == 2
+              ? "A: Apply   B: Back"
+            : navigation.page() == Page::Chop
+              ? ( menu_editing ? "A: Done  Left/Right: Change"
+                               : "A: Edit  Up/Down: Select" )
             : navigation.page() == Page::Soundmaker &&
                 menu_item == delete_soundmaker_item
               ? "A: Select   B: Back"
+            : soundmaker_menu && sampler && sampler->chop_index() == 0 &&
+                menu_item == 2
+              ? ( group_edit ? "Group edit: Chop disabled"
+                             : "A: Open Chop   B: Back" )
             : soundmaker_edit_item
               ? ( menu_editing ? "A: Done  Left/Right: Change"
                                : "A: Edit  Up/Down: Select" )

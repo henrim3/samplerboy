@@ -1,10 +1,7 @@
 - split up main
 - move chopping to a separate page with different options (lazy chop, region, transient, etc)
 - better cherry pick menu
-- add home screen
-- add option to make new project
 - add project loading bar
-- add logging to a log file
 - add ability to view logs from global menu
 - add samplerate setting
 - add undo
@@ -24,3 +21,5 @@
 - add ability to go from cherrypicker to chops
 - fix scrubbing is up an octave
 - automatically open last project
+- delete chops
+- make seeking similar everywhere

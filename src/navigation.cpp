@@ -45,6 +45,8 @@ const char * page_title( Page page ) {
       return "Welcome";
     case Page::Soundmaker:
       return "Soundmaker";
+    case Page::Chop:
+      return "Chop";
     case Page::Sequencer:
       return "Sequencer";
     case Page::EffectsMixer:

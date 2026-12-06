@@ -67,26 +67,93 @@ void SamplerSoundmaker::set_samples( std::vector<float> samples ) {
   AudioSoundmaker::set_samples( std::move( samples ) );
   _chops.clear();
   _chop_index = 0;
-  _chop_link = false;
+  _chop_link = true;
 }
 void SamplerSoundmaker::share_samples( const AudioSoundmaker & other ) {
   AudioSoundmaker::share_samples( other );
   _chops.clear();
   _chop_index = 0;
-  _chop_link = false;
+  _chop_link = true;
 }
-void SamplerSoundmaker::chop( size_t count ) {
-  if ( _chop_index != 0 || count == 0 || _end <= _start )
-    return;
+void SamplerSoundmaker::chop( size_t count, ChopMode mode ) {
+  set_chops( chop_regions( count, mode ) );
+}
+std::vector<SampleRegion>
+SamplerSoundmaker::chop_regions( size_t count, ChopMode mode ) const {
+  if ( mode == ChopMode::Lazy || _chop_index != 0 || count == 0 ||
+       _end <= _start )
+    return {};
   count = std::min( count, _end - _start );
+  std::vector<size_t> boundaries{ _start, _end };
+  const size_t length = _end - _start;
+  if ( mode == ChopMode::Transient && count > 1 ) {
+    const size_t window = std::max<size_t>( 16, length / 128 );
+    const size_t hop = std::max<size_t>( 8, window / 2 );
+    std::vector<std::pair<double, size_t>> onsets;
+    double previous = 0;
+    for ( size_t frame = _start + window; frame + window < _end;
+          frame += hop ) {
+      double energy = 0;
+      for ( size_t i = frame; i < frame + window; ++i )
+        energy += std::abs( _samples->at( 2 * i ) ) +
+                  std::abs( _samples->at( 2 * i + 1 ) );
+      energy /= 2 * window;
+      onsets.emplace_back( std::max( 0.0, energy - previous ), frame );
+      previous = energy;
+    }
+    std::sort(
+      onsets.begin(), onsets.end(),
+      []( const auto & a, const auto & b ) { return a.first > b.first; } );
+    const size_t separation = std::max<size_t>( 1, length / ( 2 * count ) );
+    for ( const auto & onset : onsets ) {
+      if ( boundaries.size() == count + 1 )
+        break;
+      if ( onset.first <= 0 )
+        break;
+      if ( std::all_of(
+             boundaries.begin() + 1, boundaries.end() - 1, [&]( size_t frame ) {
+               return frame > onset.second ? frame - onset.second >= separation
+                                           : onset.second - frame >= separation;
+             } ) )
+        boundaries.insert( boundaries.end() - 1, onset.second );
+    }
+  }
+  if ( mode != ChopMode::Transient || boundaries.size() != count + 1 ) {
+    boundaries = { _start, _end };
+    for ( size_t i = 1; i < count; ++i ) {
+      size_t frame =
+        _start + length / count * i + std::min( i, length % count );
+      boundaries.insert( boundaries.end() - 1, frame );
+    }
+  } else {
+    std::sort( boundaries.begin() + 1, boundaries.end() - 1 );
+  }
+  std::vector<SampleRegion> result;
+  for ( size_t i = 1; i < boundaries.size(); ++i )
+    result.emplace_back( boundaries[i - 1], boundaries[i] );
+  return result;
+}
+std::vector<SampleRegion>
+SamplerSoundmaker::chop_markers( const std::vector<size_t> & markers ) const {
+  if ( _chop_index || markers.empty() || _end <= _start )
+    return {};
+  std::vector<SampleRegion> result;
+  size_t begin = _start;
+  for ( size_t marker : markers ) {
+    if ( marker <= begin || marker >= _end )
+      return {};
+    result.emplace_back( begin, marker );
+    begin = marker;
+  }
+  result.emplace_back( begin, _end );
+  return result;
+}
+void SamplerSoundmaker::set_chops( std::vector<SampleRegion> regions ) {
+  if ( _chop_index || regions.empty() )
+    return;
   _sequences = { SequenceEvents{} };
   _active_sequence = 0;
-  _chops.clear();
-  for ( size_t i = 0; i < count; ++i )
-    _chops.emplace_back( _start + ( _end - _start ) / count * i +
-                           std::min( i, ( _end - _start ) % count ),
-                         _start + ( _end - _start ) / count * ( i + 1 ) +
-                           std::min( i + 1, ( _end - _start ) % count ) );
+  _chops = std::move( regions );
 }
 bool SamplerSoundmaker::add_chops(
   const std::vector<std::pair<size_t, size_t>> & regions ) {

@@ -34,7 +34,6 @@ int main() {
   SamplerSoundmaker original;
   assert( load_sound( wav, original, 0, error ) );
   original.chop( 2 );
-  original.toggle_chop_link();
   original.select_chop( 1 );
   original.adjust_start( 1 );
   original.adjust_pitch( 7 );
@@ -96,7 +95,7 @@ int main() {
           restored.gated() );
   assert( restored.sequence_bars() == 2 );
   assert( restored.chop_count() == 2 && restored.chops()[0].first == 1 );
-  assert( restored.chop_link() && !old_valid.sound.chop_link );
+  assert( restored.chop_link() && old_valid.sound.chop_link );
   assert( restored.cherry_regions().size() == 2 );
   assert( restored.cherry_regions()[1].first == 3 );
   assert( restored.event_length( 1, 12 ) == 8 );

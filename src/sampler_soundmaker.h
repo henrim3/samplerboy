@@ -2,6 +2,8 @@
 #include "audio_soundmaker.h"
 #include <utility>
 
+enum class ChopMode { Lazy, Equal, Transient };
+
 class SamplerSoundmaker : public AudioSoundmaker {
 public:
   void set_samples( std::vector<float> samples ) override;
@@ -16,7 +18,11 @@ public:
   void toggle_chop_link() {
     _chop_link = !_chop_link;
   }
-  void chop( size_t count );
+  void chop( size_t count, ChopMode mode = ChopMode::Equal );
+  std::vector<SampleRegion> chop_regions( size_t count, ChopMode mode ) const;
+  std::vector<SampleRegion>
+  chop_markers( const std::vector<size_t> & markers ) const;
+  void set_chops( std::vector<SampleRegion> regions );
   bool add_chops( const std::vector<std::pair<size_t, size_t>> & regions );
   void select_chop( int direction );
   size_t sequence_rows() const override {
@@ -36,5 +42,5 @@ public:
 private:
   std::vector<std::pair<size_t, size_t>> _chops;
   size_t _chop_index = 0, _main_start = 0, _main_end = 0;
-  bool _chop_link = false;
+  bool _chop_link = true;
 };
