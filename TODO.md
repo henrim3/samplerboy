@@ -20,3 +20,4 @@
 - combine sampler chops in sequencer
 - switch file playback to play/pause + seek + show waveform
 - add to skill file to make it clear when a change will break previously saved projects
+- save settings

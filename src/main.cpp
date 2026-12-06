@@ -1070,7 +1070,7 @@ int main( int, char ** ) {
           view.zoom( zoom_in, item == 1 ? sound.end() : sound.start() );
         if ( trigger && sound.frames() ) {
           lock();
-          sound.toggle_playback( item == 1 );
+          sound.toggle_playback();
           unlock();
         }
         if ( !editing && !sound.frames() ) {
