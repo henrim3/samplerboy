@@ -40,6 +40,8 @@ struct ScreenState {
   size_t cherry_menu_item = 0;
   size_t cherry_start = 0, cherry_position = 0, cherry_selected = 0;
   std::vector<std::pair<size_t, size_t>> cherry_regions;
+  size_t sampler_group = 0, sampler_group_size = 0;
+  bool group_edit = false;
 };
 
 class ScreenRenderer {

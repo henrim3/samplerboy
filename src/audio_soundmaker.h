@@ -43,6 +43,9 @@ public:
   void toggle_gate() {
     _gated = !_gated;
   }
+  void set_gate( bool gated ) {
+    _gated = gated;
+  }
   void press( bool preview_end = false );
   void seek( size_t frame );
   void preview( size_t start, size_t end );

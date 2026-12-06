@@ -12,6 +12,9 @@ Build a self-contained sampler for the TrimUI Brick running Knulli. The applicat
 - Use the existing C++/SDL3/CMake stack unless the user requests a change. Keep the audio engine independent of the SDL user interface where practical, leaving room for other audio backends.
 - Design interactions for the Brick's small screen, D-pad, face buttons, and shoulder buttons. Verify actual mappings on the device rather than assuming them.
 - Menu settings use the standard edit interaction: select with Up/Down, press A to edit, use Left/Right to change the value, and press A or B to finish. Show the edit state and matching control hints consistently with existing settings.
+- Only show control hints and button prompts when the Show controls setting is enabled; apply this consistently across pages, menus, and overlays.
+- For editable fields with more than two possible values, Left/Right make fine adjustments and Up/Down make larger adjustments, following the existing Start/End adjustment behavior. Keep Up/Down selection behavior when the field is not being edited.
+- Support holding a control to repeat its action where repetition is useful, such as continuous adjustments or moving through options; choose a comfortable repeat delay and rate. Do not repeat one-shot or toggle actions where holding would cause surprising results.
 - For audio work, prioritize responsive triggering and stable playback. Avoid file I/O, allocations, and blocking operations in time-sensitive audio processing; measure latency and behavior on the target before claiming real-time performance.
 - Develop and verify on desktop when useful, but do not present a desktop build as proof of Knulli compatibility. The ARM Linux toolchain, SDL graphics and audio backends, launcher, and deployment still need device validation.
 - After changing C or C++ files, run `task format` using the root `.clang-format` configuration; report if formatting cannot run.

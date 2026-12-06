@@ -74,6 +74,7 @@ int main( int, char ** ) {
   size_t zoom_steps = 64;
   size_t snap_index = 2;
   bool gated_audition = false, audition_held = false;
+  bool group_edit = false;
   bool menu_editing = false;
   bool event_drag = false;
   size_t drag_row = 0, drag_start = 0;
@@ -98,6 +99,39 @@ int main( int, char ** ) {
   auto unlock = [&] {
     if ( stream )
       SDL_UnlockAudioDevice( stream );
+  };
+  auto each_sampler_in_group = [&]( size_t group, auto apply ) {
+    if ( !group )
+      return;
+    for ( auto & maker : tracks.soundmakers )
+      if ( maker->is_sampler && maker->group == group )
+        apply( *maker );
+  };
+  auto adjust_range = [&]( Soundmaker & maker, bool start, int delta ) {
+    if ( group_edit && maker.is_sampler )
+      return;
+    if ( start )
+      maker.sound().adjust_start( delta );
+    else
+      maker.sound().adjust_end( delta );
+  };
+  auto adjust_pitch = [&]( Soundmaker & maker, int delta ) {
+    maker.sound().adjust_pitch( delta );
+    if ( group_edit && maker.is_sampler && maker.group ) {
+      const int pitch = maker.sound().pitch();
+      each_sampler_in_group( maker.group, [&]( Soundmaker & member ) {
+        member.sound().adjust_pitch( pitch - member.sound().pitch() );
+      } );
+    }
+  };
+  auto toggle_gate = [&]( Soundmaker & maker ) {
+    maker.sound().toggle_gate();
+    if ( group_edit && maker.is_sampler && maker.group ) {
+      const bool gated = maker.sound().gated();
+      each_sampler_in_group( maker.group, [&]( Soundmaker & member ) {
+        member.sound().set_gate( gated );
+      } );
+    }
   };
   auto audition_boundary = [&]( AudioSoundmaker & target, bool start ) {
     const size_t begin = target.start(), end = target.end();
@@ -313,6 +347,8 @@ int main( int, char ** ) {
         unlock();
         if ( changed ) {
           auto & selected = *tracks.soundmakers[tracks.selected];
+          if ( !selected.is_sampler || selected.group != current.group )
+            group_edit = false;
           sampler = selected.is_sampler;
           editing = event_drag = false;
           item = 0;
@@ -331,6 +367,25 @@ int main( int, char ** ) {
                 sdl_window_focus_lost( event ) ||
                 event.type == SDL_EVENT_GAMEPAD_REMOVED )
         navigation.handle( event );
+      if ( navigation.page() != Page::Soundmaker )
+        group_edit = false;
+      if ( cancel_save && navigation.page() == Page::Soundmaker &&
+           menu == Menu::None && !cherry_pick && has_soundmaker ) {
+        if ( current.is_sampler &&
+             tracks.sampler_group_size( current.group ) > 1 ) {
+          group_edit = !group_edit;
+          message =
+            group_edit ? "Editing sampler group" : "Editing one sampler";
+        } else {
+          group_edit = false;
+          message = "Assign this sampler to a group first";
+        }
+        if ( group_edit && item < 2 ) {
+          editing = false;
+          ramp.release();
+          held_input = 0;
+        }
+      }
       if ( navigation.modifier() )
         continue;
       if ( navigation.page() == Page::Sequencer && has_soundmaker &&
@@ -395,6 +450,7 @@ int main( int, char ** ) {
                 Project saved;
                 saved.sampler = maker->is_sampler;
                 saved.route = maker->track;
+                saved.group = maker->group;
                 saved.name = maker->name;
                 saved.filename = maker->filename;
                 saved.sound = maker->sound().state();
@@ -550,28 +606,49 @@ int main( int, char ** ) {
           } else {
             const bool main_sampler =
               sampler && sampler_sound.chop_index() == 0;
-            const int link_item = main_sampler ? 2 : 1;
-            const int cherry_item = sampler ? 3 : 1;
+            const int group_item = 1;
+            const int link_item = main_sampler ? 3 : 2;
+            const int cherry_item = sampler ? ( main_sampler ? 4 : 3 ) : 1;
             const int last_item = cherry_item;
             if ( !menu_editing && up && menu_item > 0 )
               --menu_item;
             if ( !menu_editing && down && menu_item < last_item )
               ++menu_item;
             if ( confirm &&
-                 ( menu_item == 0 || ( sampler && menu_item == link_item ) ) )
+                 ( menu_item == 0 || ( sampler && menu_item == group_item ) ||
+                   ( sampler && !group_edit && menu_item == link_item ) ) )
               menu_editing = !menu_editing;
             if ( menu_item == 0 && menu_editing && ( left || right ) ) {
               lock();
               current.track = ( current.track + tracks.tracks.size() +
                                 ( right ? 1 : tracks.tracks.size() - 1 ) ) %
                               tracks.tracks.size();
+              if ( group_edit )
+                each_sampler_in_group(
+                  current.group,
+                  [&]( Soundmaker & maker ) { maker.track = current.track; } );
               unlock();
             }
-            if ( confirm && !menu_editing && main_sampler && menu_item == 1 ) {
-              previous_chop_count = chop_count;
-              chop_edit = true;
+            if ( sampler && menu_item == group_item && menu_editing &&
+                 ( left || right ) ) {
+              const size_t next_group = tracks.next_sampler_group();
+              if ( right )
+                current.group =
+                  current.group >= next_group ? 0 : current.group + 1;
+              else
+                current.group = current.group ? current.group - 1 : next_group;
+              group_edit = false;
+            }
+            if ( confirm && !menu_editing && main_sampler && menu_item == 2 ) {
+              if ( group_edit )
+                message = "Turn off group edit to change chops";
+              else {
+                previous_chop_count = chop_count;
+                chop_edit = true;
+              }
             } else if ( confirm && !menu_editing && menu_item == cherry_item ) {
               cherry_pick = true;
+              group_edit = false;
               cherry_pending = cherry_exit = false;
               cherry_regions = sound.cherry_regions();
               cherry_selected = 0;
@@ -583,8 +660,8 @@ int main( int, char ** ) {
               sound.seek( 0 );
               unlock();
             }
-            if ( menu_editing && sampler && menu_item == link_item &&
-                 ( left || right ) ) {
+            if ( menu_editing && sampler && !group_edit &&
+                 menu_item == link_item && ( left || right ) ) {
               lock();
               sampler_sound.toggle_chop_link();
               unlock();
@@ -741,6 +818,7 @@ int main( int, char ** ) {
                       auto maker = std::make_unique<Soundmaker>();
                       maker->is_sampler = saved.sampler;
                       maker->track = saved.route;
+                      maker->group = saved.group;
                       maker->filename = saved.filename;
                       if ( !load_project_sound( saved, maker->sound(), 0,
                                                 message ) ) {
@@ -859,6 +937,7 @@ int main( int, char ** ) {
                    !cherry_regions.empty() ) {
                 std::vector<std::unique_ptr<Soundmaker>> created;
                 size_t sampler_number = 1;
+                const size_t sampler_group = tracks.next_sampler_group();
                 for ( const auto & maker : tracks.soundmakers )
                   if ( maker->is_sampler )
                     ++sampler_number;
@@ -866,6 +945,7 @@ int main( int, char ** ) {
                   auto maker = std::make_unique<Soundmaker>();
                   maker->is_sampler = true;
                   maker->track = current.track;
+                  maker->group = sampler_group;
                   maker->name = "Sampler " + std::to_string( sampler_number++ );
                   maker->filename = current.filename;
                   maker->sampler.share_samples( sound );
@@ -886,6 +966,7 @@ int main( int, char ** ) {
                   unlock();
                   cherry_pick = cherry_menu = cherry_menu_editing = false;
                   sampler = has_soundmaker = true;
+                  group_edit = false;
                   item = 0;
                   auto & selected = *tracks.soundmakers[tracks.selected];
                   view.reset( selected.sound().frames() );
@@ -1024,7 +1105,11 @@ int main( int, char ** ) {
           item = 0;
         } else if ( sound.frames() ) {
           if ( confirm ) {
-            editing = !editing;
+            if ( group_edit && item < 2 ) {
+              message = "Turn off group edit to change Start/End";
+              editing = false;
+            } else
+              editing = !editing;
             ramp.release();
             held_input = 0;
           } else if ( back ) {
@@ -1041,20 +1126,20 @@ int main( int, char ** ) {
             held_input = input;
             lock();
             if ( item == 0 )
-              sound.adjust_start( view.scale( ramp.initial() ) );
+              adjust_range( current, true, view.scale( ramp.initial() ) );
             if ( item == 1 )
-              sound.adjust_end( view.scale( ramp.initial() ) );
+              adjust_range( current, false, view.scale( ramp.initial() ) );
             unlock();
             audition_boundary( sound, item == 0 );
           } else if ( item == 2 && ( left || right ) ) {
             lock();
-            sound.toggle_gate();
+            toggle_gate( current );
             unlock();
           } else if ( item == 3 && ( left || right || up || down ) ) {
             ramp.press( ( right || up ) ? 1 : -1, up || down, SDL_GetTicks() );
             held_input = input;
             lock();
-            sound.adjust_pitch( ramp.initial() );
+            adjust_pitch( current, ramp.initial() );
             unlock();
           }
         }
@@ -1154,17 +1239,17 @@ int main( int, char ** ) {
                                 cherry_menu_item % 2 == 0, delta );
       }
     }
-    if ( editing && ( item < 2 || item == 3 ) &&
+    if ( editing && ( !group_edit || item >= 2 ) && ( item < 2 || item == 3 ) &&
          navigation.page() == Page::Soundmaker ) {
       int delta = ramp.poll( SDL_GetTicks() );
       if ( delta ) {
         lock();
         if ( item == 0 )
-          sound.adjust_start( view.scale( delta ) );
+          adjust_range( current, true, view.scale( delta ) );
         else if ( item == 1 )
-          sound.adjust_end( view.scale( delta ) );
+          adjust_range( current, false, view.scale( delta ) );
         else
-          sound.adjust_pitch( delta );
+          adjust_pitch( current, delta );
         unlock();
         if ( item < 2 )
           audition_boundary( sound, item == 0 );
@@ -1247,6 +1332,10 @@ int main( int, char ** ) {
     screen_state.cherry_start = cherry_start;
     screen_state.cherry_position = sequence.sample_position;
     screen_state.cherry_selected = cherry_selected;
+    screen_state.sampler_group = current.group;
+    screen_state.sampler_group_size =
+      tracks.sampler_group_size( current.group );
+    screen_state.group_edit = group_edit;
     if ( cherry_pick )
       screen_state.cherry_regions = cherry_regions;
     screens.draw( renderer, navigation, explorer, sound, view, message,

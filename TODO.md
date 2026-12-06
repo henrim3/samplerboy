@@ -18,3 +18,8 @@
 - save settings
 - zero crossings
 - sample rate per sampler
+- add drumkit soundmaker
+- fix soundmaker playheads during sequence playback
+- link chops by default
+- limit sequence zoom out to sequence length
+- better file explorer behavior after scrolling to bottom of screen

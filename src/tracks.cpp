@@ -29,6 +29,31 @@ bool Tracks::route_selected( size_t track ) {
   return true;
 }
 
+std::vector<size_t> Tracks::sampler_groups() const {
+  std::vector<size_t> groups;
+  for ( const auto & soundmaker : soundmakers )
+    if ( soundmaker->is_sampler && soundmaker->group &&
+         std::find( groups.begin(), groups.end(), soundmaker->group ) ==
+           groups.end() )
+      groups.push_back( soundmaker->group );
+  std::sort( groups.begin(), groups.end() );
+  return groups;
+}
+
+size_t Tracks::next_sampler_group() const {
+  const auto groups = sampler_groups();
+  return groups.empty() ? 1 : groups.back() + 1;
+}
+
+size_t Tracks::sampler_group_size( size_t group ) const {
+  if ( !group )
+    return 0;
+  return static_cast<size_t>( std::count_if(
+    soundmakers.begin(), soundmakers.end(), [&]( const auto & soundmaker ) {
+      return soundmaker->is_sampler && soundmaker->group == group;
+    } ) );
+}
+
 void Tracks::toggle_transport() {
   if ( soundmakers.empty() )
     return;

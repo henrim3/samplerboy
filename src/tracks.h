@@ -11,6 +11,7 @@ struct Soundmaker {
   SamplerSoundmaker sampler;
   bool is_sampler = false;
   size_t track = 0;
+  size_t group = 0;
   std::string name;
   std::string filename;
 
@@ -28,6 +29,9 @@ public:
   void add_soundmaker( std::unique_ptr<Soundmaker> soundmaker );
   bool select_soundmaker( int direction );
   bool route_selected( size_t track );
+  std::vector<size_t> sampler_groups() const;
+  size_t next_sampler_group() const;
+  size_t sampler_group_size( size_t group ) const;
   void render( float * output, size_t frames, int rate );
   void toggle_transport();
   void adjust_tempo( int delta );

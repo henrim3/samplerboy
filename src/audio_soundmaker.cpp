@@ -35,6 +35,9 @@ bool AudioSoundmaker::apply_state( const SoundState & state ) {
                              : state.sequences;
   if ( sequences.size() > 64 || state.active_sequence >= sequences.size() )
     return false;
+  if ( !state.sequences.empty() &&
+       state.events != sequences[state.active_sequence] )
+    return false;
   for ( const auto & sequence : sequences )
     for ( size_t row = 0; row < sequence.size(); ++row ) {
       size_t end = 0;

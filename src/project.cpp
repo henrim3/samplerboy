@@ -123,7 +123,8 @@ bool save_project( const std::filesystem::path & path, const Project & project,
         return false;
       }
     for ( const auto & maker : project.soundmakers ) {
-      if ( maker.route >= project.track_gains.size() ||
+      if ( maker.route >= project.track_gains.size() || maker.group > 65535 ||
+           ( !maker.sampler && maker.group ) ||
            maker.audio.size() > max_samples - total ) {
         error = "Invalid soundmaker";
         return false;
@@ -161,7 +162,7 @@ bool save_project( const std::filesystem::path & path, const Project & project,
     return false;
   }
   if ( project.multi ) {
-    out << "SAMPLERBOY 7\n"
+    out << "SAMPLERBOY 8\n"
         << project.soundmakers.size() << ' ' << project.track_gains.size()
         << ' ' << project.selected << ' ' << project.master_db << '\n';
     for ( int gain : project.track_gains )
@@ -172,7 +173,8 @@ bool save_project( const std::filesystem::path & path, const Project & project,
       write_single( payload, maker );
       const auto data = payload.str();
       out << maker.route << ' ' << std::quoted( maker.name ) << ' '
-          << std::quoted( maker.filename ) << ' ' << data.size() << '\n';
+          << std::quoted( maker.filename ) << ' ' << maker.group << ' '
+          << data.size() << '\n';
       out.write( data.data(), static_cast<std::streamsize>( data.size() ) );
     }
   } else
@@ -216,7 +218,7 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
   };
   if ( !( in >> magic >> version ) || magic != "SAMPLERBOY" )
     return fail();
-  if ( version == 5 || version == 6 || version == 7 ) {
+  if ( version == 5 || version == 6 || version == 7 || version == 8 ) {
     size_t makers, buses;
     candidate.multi = true;
     if ( !( in >> makers >> buses >> candidate.selected >>
@@ -230,11 +232,12 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
       if ( !( in >> gain ) || gain < -60 || gain > 12 )
         return fail();
     for ( size_t i = 0; i < makers; ++i ) {
-      size_t route, length;
+      size_t route, length, group = 0;
       std::string name, filename;
       if ( !( in >> route ) ||
            ( version >= 6 && !( in >> std::quoted( name ) ) ) ||
            ( version >= 7 && !( in >> std::quoted( filename ) ) ) ||
+           ( version >= 8 && !( in >> group ) ) || group > 65535 ||
            !( in >> length ) || name.size() > 32768 || route >= buses ||
            filename.size() > 32768 || length > bytes || in.get() != '\n' )
         return fail();
@@ -246,6 +249,9 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
       if ( !read_stream( nested, length, maker, error ) || maker.multi )
         return fail();
       maker.route = route;
+      maker.group = group;
+      if ( !maker.sampler && maker.group )
+        return fail();
       maker.name = name.empty() ? "Soundmaker " + std::to_string( i + 1 )
                                 : std::move( name );
       maker.filename = std::move( filename );
