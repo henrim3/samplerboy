@@ -119,12 +119,12 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                 track_db, master_db, mixer_levels, track_gains, track_levels,
                 selected_soundmaker, soundmaker_count, routed_track,
                 soundmaker_name, sample_filename, cherry_pick, cherry_pending,
-                cherry_exit, cherry_menu, cherry_menu_editing, cherry_menu_item,
-                cherry_start, cherry_position, cherry_selected, cherry_regions,
-                sampler_group, sampler_group_size, group_edit, delete_prompt,
-                multisampler, load_option, load_append_available,
-                lazy_chop_edit, chop_markers, chop_marker_selected,
-                chop_cursor] = state;
+                cherry_exit, cherry_menu, cherry_menu_editing,
+                cherry_create_chops, cherry_menu_item, cherry_start,
+                cherry_position, cherry_selected, cherry_regions, sampler_group,
+                sampler_group_size, group_edit, delete_prompt, multisampler,
+                load_option, load_append_available, lazy_chop_edit,
+                chop_markers, chop_marker_selected, chop_cursor] = state;
   if ( navigation.page() == Page::Chop && sampler &&
        chop_mode != ChopMode::Lazy && !lazy_chop_edit ) {
     if ( _preview_sampler != sampler ||
@@ -459,7 +459,11 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                   : std::string( "0/0" ) ),
             "Start: " + ( has_regions ? std::to_string( region.first ) : "-" ),
             "End: " + ( has_regions ? std::to_string( region.second ) : "-" ),
-            has_regions ? "Create Samplers" : "No regions to create",
+            std::string( "Output: " ) +
+              ( state.cherry_create_chops ? "Chops" : "Grouped Samplers" ),
+            has_regions ? ( state.cherry_create_chops ? "Create Chops"
+                                                      : "Create Samplers" )
+                        : "No regions to create",
             "Exit Cherry Pick" };
           for ( size_t row = 0; row < std::size( labels ); ++row )
             line( 122.0f + row * 16,
@@ -468,8 +472,10 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                                  : "  " ) +
                     labels[row] );
           if ( show_controls )
-            line( 206, state.cherry_menu_editing
-                         ? "L/R: Fine  U/D: Coarse  A/B: Done"
+            line( 218, state.cherry_menu_editing
+                         ? ( state.cherry_menu_item == 3
+                               ? "L/R: Change  A/B: Done"
+                               : "L/R: Fine  U/D: Coarse  A/B: Done" )
                          : "Up/Down: Select  A: Edit  B: Back" );
         } else {
           line( 126, "CHERRY PICK  " +

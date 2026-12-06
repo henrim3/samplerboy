@@ -1397,8 +1397,9 @@ int Application::run() {
             continue;
           }
           if ( cherry_menu ) {
-            constexpr size_t create_item = 3;
-            constexpr size_t exit_item = 4;
+            constexpr size_t output_item = 3;
+            constexpr size_t create_item = 4;
+            constexpr size_t exit_item = 5;
             if ( back ) {
               if ( cherry_menu_editing )
                 cherry_menu_editing = false;
@@ -1406,7 +1407,10 @@ int Application::run() {
                 cherry_menu = false;
               ramp.release();
               held_input = 0;
-            } else if ( cherry_menu_editing && cherry_menu_item < create_item &&
+            } else if ( cherry_menu_editing &&
+                        cherry_menu_item == output_item && ( left || right ) ) {
+              cherry_create_chops = right;
+            } else if ( cherry_menu_editing && cherry_menu_item < output_item &&
                         cherry_regions.size() &&
                         ( left || right || up || down ) ) {
               ramp.press( ( right || up ) ? 1 : -1, up || down,
@@ -1426,27 +1430,44 @@ int Application::run() {
                    !cherry_regions.empty() ) {
                 std::vector<std::unique_ptr<Soundmaker>> created;
                 size_t sampler_number = 1;
-                const size_t sampler_group = tracks.next_sampler_group();
-                for ( const auto & maker : tracks.soundmakers )
-                  if ( maker->is_sampler )
+                for ( const auto & existing : tracks.soundmakers )
+                  if ( existing->is_sampler )
                     ++sampler_number;
-                for ( const auto & region : cherry_regions ) {
+                if ( cherry_create_chops && cherry_regions.size() > 64 ) {
+                  message = "Chops are limited to 64";
+                  continue;
+                }
+                if ( cherry_create_chops ) {
                   auto maker = std::make_unique<Soundmaker>();
                   maker->is_sampler = true;
                   maker->track = current.track;
-                  maker->group = sampler_group;
-                  maker->name = "Sampler " + std::to_string( sampler_number++ );
+                  maker->name = "Sampler " + std::to_string( sampler_number );
                   maker->filename = current.filename;
                   maker->sampler.share_samples( sound );
                   maker->sampler.set_sample_rate( sound.sample_rate() );
-                  SoundState state = maker->sampler.state();
-                  state.start = region.first;
-                  state.end = region.second;
-                  if ( !maker->sampler.apply_state( state ) ) {
-                    created.clear();
-                    break;
-                  }
+                  maker->sampler.set_chops( cherry_regions );
                   created.push_back( std::move( maker ) );
+                } else {
+                  const size_t sampler_group = tracks.next_sampler_group();
+                  for ( const auto & region : cherry_regions ) {
+                    auto maker = std::make_unique<Soundmaker>();
+                    maker->is_sampler = true;
+                    maker->track = current.track;
+                    maker->group = sampler_group;
+                    maker->name =
+                      "Sampler " + std::to_string( sampler_number++ );
+                    maker->filename = current.filename;
+                    maker->sampler.share_samples( sound );
+                    maker->sampler.set_sample_rate( sound.sample_rate() );
+                    SoundState state = maker->sampler.state();
+                    state.start = region.first;
+                    state.end = region.second;
+                    if ( !maker->sampler.apply_state( state ) ) {
+                      created.clear();
+                      break;
+                    }
+                    created.push_back( std::move( maker ) );
+                  }
                 }
                 if ( !created.empty() ) {
                   lock();
@@ -1856,6 +1877,7 @@ int Application::run() {
     screen_state.cherry_exit = cherry_exit;
     screen_state.cherry_menu = cherry_menu;
     screen_state.cherry_menu_editing = cherry_menu_editing;
+    screen_state.cherry_create_chops = cherry_create_chops;
     screen_state.cherry_menu_item = cherry_menu_item;
     screen_state.cherry_start = cherry_start;
     screen_state.cherry_position = sequence.sample_position;

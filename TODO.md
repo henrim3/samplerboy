@@ -17,8 +17,8 @@
 - add keyboard for file name
 - switch random names to combinations of words
 - add timestretch
-- add ability to go from cherrypicker to chops
 - automatically open last project
-- delete chops
-- make seeking similar everywhere
 - add option to extract chop to separate sampler
+- add track effects
+  - add limiter
+  - add compressor
