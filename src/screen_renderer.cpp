@@ -468,8 +468,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                                  "/" + std::to_string( sequence.count )
                              : "" ) );
     size_t first_col = sequence_column / sequence_zoom * sequence_zoom;
-    line( 20, "    Bar " + std::to_string( sequence_column / 64 + 1 ) +
-                "  Beat " +
+    line( 20, "    " + std::to_string( sequence_column / 64 + 1 ) + ":" +
                 std::to_string( ( sequence_column / 16 ) % 4 + 1 ) );
     const size_t visible = show_controls ? 10 : 13;
     size_t first = sequence_row >= visible ? sequence_row - visible + 1 : 0;
@@ -504,6 +503,13 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                               255 );
       float x = 36.0f + static_cast<float>( col - first_col ) * cell;
       SDL_RenderLine( renderer, x, 30, x, grid_bottom );
+    }
+    const size_t visible_rows = std::min(
+      visible, sequence.rows > first ? sequence.rows - first : size_t( 0 ) );
+    SDL_SetRenderDrawColor( renderer, 38, 44, 52, 255 );
+    for ( size_t row_line = 0; row_line <= visible_rows; ++row_line ) {
+      const float y = 30.0f + static_cast<float>( row_line ) * 14;
+      SDL_RenderLine( renderer, 36, y, 316, y );
     }
     SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
     for ( size_t row = first; row < sequence.rows && row < first + visible;

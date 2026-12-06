@@ -72,7 +72,7 @@ int main( int, char ** ) {
   int mixer_item = 0;
   size_t sequence_row = 0, sequence_column = 0;
   size_t zoom_steps = 64;
-  size_t snap_index = 0;
+  size_t snap_index = 2;
   bool gated_audition = false, audition_held = false;
   bool menu_editing = false;
   bool event_drag = false;
