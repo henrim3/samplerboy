@@ -17,6 +17,8 @@ public:
   void toggle_gate() override;
   void set_gate( bool gated ) override;
   bool gated() const override;
+  bool polyphonic() const override;
+  void set_polyphonic( bool polyphonic ) override;
   bool chop_link() const {
     return _chop_link;
   }
@@ -35,6 +37,7 @@ public:
   size_t sequence_rows() const override {
     return _chops.empty() ? 1 : _chops.size();
   }
+  bool polyphonic_for_row( size_t row ) const override;
   std::pair<size_t, size_t> sequence_range( size_t row ) const override;
   size_t chop_index() const {
     return _chop_index;
@@ -51,6 +54,6 @@ private:
   std::vector<SoundState::ChopParameters> _chop_parameters;
   size_t _chop_index = 0, _main_start = 0, _main_end = 0;
   int _main_pitch = 0;
-  bool _main_gated = false;
+  bool _main_gated = false, _main_polyphonic = false;
   bool _chop_link = true;
 };

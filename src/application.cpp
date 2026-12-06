@@ -801,10 +801,13 @@ int Application::run() {
             const int group_item = 1;
             const int chop_item = 2;
             const int link_item = main_sampler ? 3 : 2;
+            const int poly_item = multi_sampler ? -1
+                                  : sampler     ? link_item + 1
+                                                : 1;
             const int add_sample_item = 1;
             const int cherry_item = multi_sampler ? -1
-                                    : sampler     ? ( main_sampler ? 4 : 3 )
-                                                  : 1;
+                                    : sampler     ? poly_item + 1
+                                                  : 2;
             const int delete_chop_item =
               sampler && !main_sampler ? cherry_item + 1 : -1;
             const int delete_all_chops_item =
@@ -822,7 +825,8 @@ int Application::run() {
               ++menu_item;
             if ( confirm &&
                  ( menu_item == 0 || ( sampler && menu_item == group_item ) ||
-                   ( sampler && !group_edit && menu_item == link_item ) ) )
+                   ( sampler && !group_edit && menu_item == link_item ) ||
+                   ( menu_item == poly_item ) ) )
               menu_editing = !menu_editing;
             if ( menu_item == 0 && menu_editing && ( left || right ) ) {
               lock();
@@ -895,6 +899,11 @@ int Application::run() {
                  menu_item == link_item && ( left || right ) ) {
               lock();
               sampler_sound.toggle_chop_link();
+              unlock();
+            }
+            if ( menu_editing && menu_item == poly_item && ( left || right ) ) {
+              lock();
+              sound.set_polyphonic( !sound.polyphonic() );
               unlock();
             }
           }

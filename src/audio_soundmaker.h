@@ -11,7 +11,7 @@ using SequenceEvents = std::array<std::vector<std::uint16_t>, 65>;
 struct SoundState {
   size_t start = 0, end = 0;
   int pitch = 0, tempo = 88, sequence_bars = 4;
-  bool gated = false, chop_link = false;
+  bool gated = false, chop_link = false, polyphonic = false;
   SequenceEvents events{};
   std::vector<SequenceEvents> sequences;
   size_t active_sequence = 0;
@@ -19,6 +19,7 @@ struct SoundState {
   struct ChopParameters {
     int pitch = 0;
     bool gated = false;
+    bool polyphonic = false;
   };
   std::vector<ChopParameters> chop_parameters;
   std::vector<SampleRegion> cherry_regions;
@@ -41,7 +42,12 @@ public:
     return _pitch;
   }
   virtual bool sample_playing() const {
-    return _playing;
+    if ( _playing )
+      return true;
+    for ( const auto & voice : _voices )
+      if ( voice.playing )
+        return true;
+    return false;
   }
   virtual size_t play_position() const {
     return static_cast<size_t>( _position );
@@ -52,12 +58,19 @@ public:
   virtual void set_gate( bool gated ) {
     _gated = gated;
   }
+  virtual bool polyphonic() const {
+    return _polyphonic;
+  }
+  virtual void set_polyphonic( bool polyphonic ) {
+    _polyphonic = polyphonic;
+  }
   void press( bool preview_end = false );
   void seek( size_t frame );
   void preview( size_t start, size_t end );
   virtual void audition( size_t row, bool gated );
   virtual void stop_audition() {
     _playing = false;
+    clear_voices();
   }
   void scrub( size_t start, size_t end, double rate = 1.0 );
   void toggle_preview();
@@ -69,6 +82,7 @@ public:
   virtual void stop() {
     _playing = _transport = _trigger_step = false;
     _event_ticks = 0;
+    clear_voices();
   }
   bool place_event( size_t row, size_t step );
   void resize_event( size_t row, size_t step, size_t length );
@@ -115,6 +129,9 @@ public:
   virtual size_t sequence_rows() const {
     return 1;
   }
+  virtual bool polyphonic_for_row( size_t ) const {
+    return _polyphonic;
+  }
   virtual std::pair<size_t, size_t> sequence_range( size_t row ) const;
   size_t frames() const {
     return _samples->size() / 2;
@@ -144,13 +161,21 @@ public:
   }
 
 protected:
+  struct Voice {
+    double position = 0, pitch_rate = 1, playback_rate = 1;
+    size_t end = 0, gate_ticks = 0;
+    bool playing = false;
+  };
+  void preserve_voice();
+  void clear_voices();
   std::shared_ptr<std::vector<float>> _samples =
     std::make_shared<std::vector<float>>();
   size_t _start = 0, _end = 0;
   double _position = 0, _pitch_rate = 1;
   double _playback_rate = 1;
   int _pitch = 0;
-  bool _gated = false, _playing = false;
+  bool _gated = false, _playing = false, _polyphonic = false;
+  std::array<Voice, 7> _voices{};
   size_t _play_end = 0;
   size_t _audition_start = 0, _audition_end = 0;
   std::vector<SequenceEvents> _sequences{ 1 };

@@ -11,6 +11,7 @@ SoundState AudioSoundmaker::state() const {
   result.tempo = _tempo;
   result.sequence_bars = _sequence_bars;
   result.gated = _gated;
+  result.polyphonic = _polyphonic;
   result.events = _sequences[_active_sequence];
   result.sequences = _sequences;
   result.active_sequence = _active_sequence;
@@ -60,11 +61,13 @@ bool AudioSoundmaker::apply_state( const SoundState & state ) {
   _tempo = state.tempo;
   _sequence_bars = state.sequence_bars;
   _gated = state.gated;
+  _polyphonic = state.polyphonic;
   _sequences = sequences;
   _active_sequence = state.active_sequence;
   _cherry_regions = state.cherry_regions;
   _transport = _playing = _trigger_step = false;
   _event_ticks = _phase = _sequence_step = 0;
+  clear_voices();
   return true;
 }
 
@@ -83,6 +86,8 @@ void AudioSoundmaker::set_samples( std::vector<float> samples ) {
   _position = 0;
   _playing = false;
   _pitch = 0;
+  _polyphonic = false;
+  clear_voices();
   _pitch_rate = 1;
   _playback_rate = 1;
 }
@@ -101,6 +106,8 @@ void AudioSoundmaker::share_samples( const AudioSoundmaker & other ) {
   _position = 0;
   _playing = false;
   _pitch = 0;
+  _polyphonic = false;
+  clear_voices();
   _pitch_rate = 1;
   _playback_rate = 1;
 }
@@ -123,6 +130,10 @@ void AudioSoundmaker::adjust_end( int delta ) {
     _end += std::min( frames() - _end, static_cast<size_t>( delta ) );
 }
 void AudioSoundmaker::press( bool preview_end ) {
+  if ( _polyphonic )
+    preserve_voice();
+  else
+    clear_voices();
   _playback_rate = 1;
   _event_ticks = 0;
   _position =
@@ -133,12 +144,14 @@ void AudioSoundmaker::press( bool preview_end ) {
   _playing = _start < _end;
 }
 void AudioSoundmaker::seek( size_t frame ) {
+  clear_voices();
   _playback_rate = 1;
   _position = std::min( frame, frames() );
   _play_end = frames();
   _playing = false;
 }
 void AudioSoundmaker::preview( size_t start, size_t end ) {
+  clear_voices();
   _playback_rate = 1;
   _position = std::min( start, frames() );
   _play_end = std::min( end, frames() );
@@ -152,10 +165,15 @@ void AudioSoundmaker::audition( size_t row, bool gated ) {
        range.second == _audition_end && _playing && _position >= range.first &&
        _position < range.second ) {
     _playing = false;
+    clear_voices();
     return;
   }
   _audition_start = range.first;
   _audition_end = range.second;
+  if ( polyphonic_for_row( row ) )
+    preserve_voice();
+  else
+    clear_voices();
   _playback_rate = 1;
   _event_ticks = 0;
   _position = range.first;
@@ -167,9 +185,10 @@ void AudioSoundmaker::scrub( size_t start, size_t end, double rate ) {
   _playback_rate = std::max( 0.25, rate );
 }
 void AudioSoundmaker::toggle_preview() {
-  if ( _playing )
+  if ( _playing ) {
     _playing = false;
-  else if ( _position < frames() ) {
+    clear_voices();
+  } else if ( _position < frames() ) {
     if ( _play_end > frames() )
       _play_end = frames();
     _playing = true;
@@ -178,12 +197,32 @@ void AudioSoundmaker::toggle_preview() {
 void AudioSoundmaker::toggle_playback( bool preview_end ) {
   if ( _playing ) {
     _playing = false;
+    clear_voices();
   } else
     press( preview_end );
 }
 void AudioSoundmaker::release() {
-  if ( _gated )
+  if ( _gated ) {
     _playing = false;
+    clear_voices();
+  }
+}
+
+void AudioSoundmaker::preserve_voice() {
+  if ( !_playing )
+    return;
+  auto voice =
+    std::find_if( _voices.begin(), _voices.end(),
+                  []( const Voice & item ) { return !item.playing; } );
+  if ( voice == _voices.end() )
+    voice = _voices.begin();
+  *voice = { _position, _pitch_rate,  _playback_rate,
+             _play_end, _event_ticks, true };
+}
+
+void AudioSoundmaker::clear_voices() {
+  for ( auto & voice : _voices )
+    voice.playing = false;
 }
 std::pair<size_t, size_t> AudioSoundmaker::sequence_range( size_t ) const {
   return { _start, _end };
@@ -194,8 +233,10 @@ void AudioSoundmaker::toggle_transport() {
   _phase = 0;
   _trigger_step = false;
   _event_ticks = 0;
-  if ( !_transport )
+  if ( !_transport ) {
     _playing = false;
+    clear_voices();
+  }
 }
 void AudioSoundmaker::sync_transport( const AudioSoundmaker & other ) {
   _tempo = other._tempo;
@@ -206,6 +247,7 @@ void AudioSoundmaker::sync_transport( const AudioSoundmaker & other ) {
   _trigger_step = other._trigger_step;
   _event_ticks = 0;
   _playing = false;
+  clear_voices();
 }
 bool AudioSoundmaker::remove_event( size_t row, size_t step ) {
   if ( row >= sequence_rows() || step >= sequence_length )
@@ -270,6 +312,7 @@ bool AudioSoundmaker::create_sequence() {
   _active_sequence = _sequences.size() - 1;
   _sequence_step = _phase = _event_ticks = 0;
   _trigger_step = _playing = false;
+  clear_voices();
   return true;
 }
 bool AudioSoundmaker::delete_sequence() {
@@ -281,6 +324,7 @@ bool AudioSoundmaker::delete_sequence() {
     _active_sequence = _sequences.size() - 1;
   _sequence_step = _phase = _event_ticks = 0;
   _trigger_step = _playing = false;
+  clear_voices();
   return true;
 }
 bool AudioSoundmaker::change_sequence( int delta ) {
@@ -294,6 +338,7 @@ bool AudioSoundmaker::change_sequence( int delta ) {
                          static_cast<long long>( count ) );
   _sequence_step = _phase = _event_ticks = 0;
   _trigger_step = _playing = false;
+  clear_voices();
   return true;
 }
 void AudioSoundmaker::adjust_tempo( int delta ) {
@@ -321,8 +366,15 @@ void AudioSoundmaker::render( float * output, size_t count, int output_rate ) {
       _trigger_step = false;
       if ( _event_ticks && --_event_ticks == 0 )
         _playing = false;
+      for ( auto & voice : _voices )
+        if ( voice.playing && voice.gate_ticks && --voice.gate_ticks == 0 )
+          voice.playing = false;
       for ( size_t row = 0; row < sequence_rows(); ++row ) {
         if ( event_length( row, _sequence_step ) ) {
+          if ( polyphonic_for_row( row ) )
+            preserve_voice();
+          else
+            clear_voices();
           const auto range = sequence_range( row );
           _position = range.first;
           _play_end = range.second;
@@ -331,23 +383,28 @@ void AudioSoundmaker::render( float * output, size_t count, int output_rate ) {
         }
       }
     }
+    auto render_voice = [&]( double & position, size_t end, double pitch_rate,
+                             double playback_rate ) {
+      if ( position >= end || position >= frames() )
+        return false;
+      const size_t frame = static_cast<size_t>( position );
+      const size_t next = std::min( frame + 1, std::min( end, frames() ) - 1 );
+      const float fraction = static_cast<float>( position - frame );
+      for ( size_t channel = 0; channel < 2; ++channel )
+        output[2 * i + channel] +=
+          ( *_samples )[2 * frame + channel] * ( 1 - fraction ) +
+          ( *_samples )[2 * next + channel] * fraction;
+      position += pitch_rate * playback_rate * _sample_rate / output_rate;
+      return position < end && position < frames();
+    };
     if ( _playing ) {
-      if ( _position >= _play_end || _position >= frames() )
-        _playing = false;
-      else {
-        const size_t frame = static_cast<size_t>( _position );
-        const size_t next =
-          std::min( frame + 1, std::min( _play_end, frames() ) - 1 );
-        const float fraction = static_cast<float>( _position - frame );
-        for ( size_t channel = 0; channel < 2; ++channel )
-          output[2 * i + channel] =
-            ( *_samples )[2 * frame + channel] * ( 1 - fraction ) +
-            ( *_samples )[2 * next + channel] * fraction;
-        _position += _pitch_rate * _playback_rate * _sample_rate / output_rate;
-        if ( _position >= _play_end || _position >= frames() )
-          _playing = false;
-      }
+      _playing =
+        render_voice( _position, _play_end, _pitch_rate, _playback_rate );
     }
+    for ( auto & voice : _voices )
+      if ( voice.playing )
+        voice.playing = render_voice( voice.position, voice.end,
+                                      voice.pitch_rate, voice.playback_rate );
     if ( _transport ) {
       _phase += static_cast<unsigned long long>( _tempo ) * ticks_per_beat;
       const auto beat = static_cast<unsigned long long>( output_rate ) * 60;

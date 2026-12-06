@@ -898,60 +898,59 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                        "Delete soundmaker" );
         } else {
           const bool main_sampler = sampler && sampler->chop_index() == 0;
-          if ( sampler ) {
-            line(
-              112,
-              std::string( menu_item == 1 ? ( menu_editing ? "* " : "> " )
-                                          : "  " ) +
-                "Group: " +
-                ( sampler_group ? std::to_string( sampler_group ) : "None" ) );
-            const int link_item = main_sampler ? 3 : 2;
-            if ( main_sampler ) {
-              if ( group_edit )
-                SDL_SetRenderDrawColor( renderer, 125, 130, 140, 255 );
-              line( 128,
-                    std::string( !group_edit && menu_item == 2 ? "> " : "  " ) +
-                      ( group_edit ? "Chop: Single only" : "Chop" ) );
-              if ( group_edit )
-                SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
-            }
-            if ( group_edit )
-              SDL_SetRenderDrawColor( renderer, 125, 130, 140, 255 );
-            line(
-              main_sampler ? 144 : 128,
-              std::string( !group_edit && menu_item == link_item
-                             ? ( menu_editing ? "* " : "> " )
-                             : "  " ) +
-                ( group_edit
-                    ? "Link chops: Single only"
-                    : "Link chops: " +
-                        std::string( sampler->chop_link() ? "On" : "Off" ) ) );
-            if ( group_edit )
-              SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
-          }
-          const int cherry_item = sampler ? ( main_sampler ? 4 : 3 ) : 1;
-          line( sampler ? ( main_sampler ? 160 : 144 ) : 112,
-                std::string( menu_item == cherry_item ? "> " : "  " ) +
-                  "Cherry Pick" );
+          const int link_item = main_sampler ? 3 : 2;
+          const int poly_item = sampler ? link_item + 1 : 1;
+          const int cherry_item = poly_item + 1;
           const int delete_chop_item =
             sampler && !main_sampler ? cherry_item + 1 : -1;
-          if ( delete_chop_item >= 0 )
-            line( 160,
-                  std::string( menu_item == delete_chop_item ? "> " : "  " ) +
-                    "Delete chop" );
           const int delete_all_chops_item =
             sampler && sampler->chop_count()
               ? cherry_item + 1 + ( delete_chop_item >= 0 )
               : -1;
-          if ( delete_all_chops_item >= 0 )
-            line( 176, std::string(
-                         menu_item == delete_all_chops_item ? "> " : "  " ) +
-                         "Delete all chops" );
           const int delete_item = cherry_item + 1 + ( delete_chop_item >= 0 ) +
                                   ( delete_all_chops_item >= 0 );
-          line( sampler ? ( delete_all_chops_item >= 0 ? 192 : 176 ) : 128,
-                std::string( menu_item == delete_item ? "> " : "  " ) +
-                  "Delete soundmaker" );
+          std::vector<std::pair<int, std::string>> items{
+            { 0, "Track: " + std::to_string( routed_track + 1 ) } };
+          if ( sampler ) {
+            items.emplace_back(
+              1, "Group: " + ( sampler_group ? std::to_string( sampler_group )
+                                             : "None" ) );
+            if ( main_sampler )
+              items.emplace_back( 2,
+                                  group_edit ? "Chop: Single only" : "Chop" );
+            items.emplace_back(
+              link_item,
+              group_edit
+                ? "Link chops: Single only"
+                : "Link chops: " +
+                    std::string( sampler->chop_link() ? "On" : "Off" ) );
+          }
+          items.emplace_back(
+            poly_item,
+            "Voices: " + std::string( sound.polyphonic() ? "Poly" : "Mono" ) );
+          items.emplace_back( cherry_item, "Cherry Pick" );
+          if ( delete_chop_item >= 0 )
+            items.emplace_back( delete_chop_item, "Delete chop" );
+          if ( delete_all_chops_item >= 0 )
+            items.emplace_back( delete_all_chops_item, "Delete all chops" );
+          items.emplace_back( delete_item, "Delete soundmaker" );
+          for ( size_t row = 0; row < items.size(); ++row ) {
+            const int id = items[row].first;
+            const bool disabled =
+              sampler && group_edit && ( id == 2 || id == link_item );
+            const bool editable = id == 0 || ( sampler && id == 1 ) ||
+                                  ( sampler && id == link_item ) ||
+                                  id == poly_item;
+            if ( disabled )
+              SDL_SetRenderDrawColor( renderer, 125, 130, 140, 255 );
+            line( 96.0f + row * 16,
+                  std::string( !disabled && menu_item == id
+                                 ? ( editable && menu_editing ? "* " : "> " )
+                                 : "  " ) +
+                    items[row].second );
+            if ( disabled )
+              SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+          }
         }
       } else if ( navigation.page() == Page::Chop && has_soundmaker &&
                   sampler ) {
@@ -978,39 +977,49 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
         navigation.page() == Page::Soundmaker &&
         ( menu_item == 0 || ( sampler && menu_item == 1 ) ||
           ( sampler && !group_edit &&
-            menu_item == ( sampler->chop_index() == 0 ? 3 : 2 ) ) );
-      const int delete_soundmaker_item = state.multisampler ? 2
-                                         : sampler
-                                           ? ( sampler->chop_count() ? 6 : 5 )
-                                           : 2;
-      line( soundmaker_menu        ? 220
-            : menu == Menu::Global ? 176
-                                   : 184,
-            menu == Menu::ConfirmDelete               ? "A: Delete   B: Cancel"
-            : navigation.page() == Page::EffectsMixer ? "A: Select   B: Back"
-            : navigation.page() == Page::Soundmaker && sampler &&
-                sampler->chop_index() > 0 && menu_item == 4
-              ? "A: Delete   B: Back"
-            : navigation.page() == Page::Soundmaker && sampler &&
-                sampler->chop_count() && menu_item == 5
-              ? "A: Delete   B: Back"
-            : navigation.page() == Page::Chop && menu_item == 2 &&
-                !( chop_mode == ChopMode::Lazy && chop_markers.empty() )
-              ? "A: Apply   B: Back"
-            : navigation.page() == Page::Chop
-              ? ( menu_editing ? "A: Done  Left/Right: Change"
-                               : "A: Edit  Up/Down: Select" )
-            : navigation.page() == Page::Soundmaker &&
-                menu_item == delete_soundmaker_item
-              ? "A: Select   B: Back"
-            : soundmaker_menu && sampler && sampler->chop_index() == 0 &&
-                menu_item == 2
-              ? ( group_edit ? "Group edit: Chop disabled"
-                             : "A: Open Chop   B: Back" )
-            : soundmaker_edit_item
-              ? ( menu_editing ? "A: Done  Left/Right: Change"
-                               : "A: Edit  Up/Down: Select" )
-              : "B: Back" );
+            menu_item == ( sampler->chop_index() == 0 ? 3 : 2 ) ) ||
+          ( !state.multisampler &&
+            menu_item ==
+              ( sampler ? sampler->chop_index() == 0 ? 4 : 3 : 1 ) ) );
+      const bool main_sampler = sampler && sampler->chop_index() == 0;
+      const int cherry_item = sampler ? ( main_sampler ? 5 : 4 ) : 2;
+      const int delete_chop_item =
+        sampler && !main_sampler ? cherry_item + 1 : -1;
+      const int delete_all_chops_item =
+        sampler && sampler->chop_count()
+          ? cherry_item + 1 + ( delete_chop_item >= 0 )
+          : -1;
+      const int delete_soundmaker_item =
+        state.multisampler ? 2
+                           : cherry_item + 1 + ( delete_chop_item >= 0 ) +
+                               ( delete_all_chops_item >= 0 );
+      line(
+        soundmaker_menu        ? 220
+        : menu == Menu::Global ? 176
+                               : 184,
+        menu == Menu::ConfirmDelete               ? "A: Delete   B: Cancel"
+        : navigation.page() == Page::EffectsMixer ? "A: Select   B: Back"
+        : navigation.page() == Page::Soundmaker && menu_item == delete_chop_item
+          ? "A: Delete   B: Back"
+        : navigation.page() == Page::Soundmaker &&
+            menu_item == delete_all_chops_item
+          ? "A: Delete   B: Back"
+        : navigation.page() == Page::Chop && menu_item == 2 &&
+            !( chop_mode == ChopMode::Lazy && chop_markers.empty() )
+          ? "A: Apply   B: Back"
+        : navigation.page() == Page::Chop
+          ? ( menu_editing ? "A: Done  Left/Right: Change"
+                           : "A: Edit  Up/Down: Select" )
+        : navigation.page() == Page::Soundmaker &&
+            menu_item == delete_soundmaker_item
+          ? "A: Select   B: Back"
+        : soundmaker_menu && sampler && sampler->chop_index() == 0 &&
+            menu_item == 2
+          ? ( group_edit ? "Group edit: Chop disabled"
+                         : "A: Open Chop   B: Back" )
+        : soundmaker_edit_item ? ( menu_editing ? "A: Done  Left/Right: Change"
+                                                : "A: Edit  Up/Down: Select" )
+                               : "B: Back" );
     }
   }
   if ( show_controls )

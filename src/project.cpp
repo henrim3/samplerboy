@@ -56,12 +56,12 @@ bool valid_project_name( const std::string & name ) {
 
 static void write_single( std::ostream & out, const Project & project ) {
   const auto & s = project.sound;
-  out << "SAMPLERBOY 15\n"
+  out << "SAMPLERBOY 16\n"
       << std::quoted( project.name ) << '\n'
       << project.sampler << ' ' << project.multisampler << ' ' << s.start << ' '
       << s.end << ' ' << s.pitch << ' ' << s.tempo << ' ' << s.gated << ' '
       << s.sequence_bars << ' ' << project.track_db << ' ' << project.master_db
-      << ' ' << s.chop_link << '\n'
+      << ' ' << s.chop_link << ' ' << s.polyphonic << '\n'
       << s.cherry_regions.size() << '\n';
   for ( const auto & region : s.cherry_regions )
     out << region.first << ' ' << region.second << '\n';
@@ -70,7 +70,8 @@ static void write_single( std::ostream & out, const Project & project ) {
     out << chop.first << ' ' << chop.second << '\n';
   out << s.chop_parameters.size() << '\n';
   for ( const auto & params : s.chop_parameters )
-    out << params.pitch << ' ' << params.gated << '\n';
+    out << params.pitch << ' ' << params.gated << ' ' << params.polyphonic
+        << '\n';
   size_t count = 0;
   for ( const auto & row : s.events )
     for ( auto length : row )
@@ -232,7 +233,7 @@ bool save_project( const std::filesystem::path & path, const Project & project,
 static bool read_stream( std::istream & in, std::uintmax_t bytes,
                          Project & project, std::string & error ) {
   std::string magic, sample;
-  int version, sampler, gated, chop_link = 0;
+  int version, sampler, gated, chop_link = 0, polyphonic = 0;
   size_t count;
   Project candidate;
   auto fail = [&] {
@@ -289,7 +290,7 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
   }
   if ( ( version != 1 && version != 2 && version != 3 && version != 4 &&
          version != 8 && version != 9 && version != 10 && version != 11 &&
-         version != 12 && version != 14 && version != 15 ) ||
+         version != 12 && version != 14 && version != 15 && version != 16 ) ||
        !( in >> std::quoted( sample ) ) || sample.size() > 32768 ||
        !( in >> sampler ) ||
        ( version >= 12 && !( in >> candidate.multisampler ) ) ||
@@ -304,6 +305,9 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
     return fail();
   if ( version >= 8 &&
        ( !( in >> chop_link ) || ( chop_link != 0 && chop_link != 1 ) ) )
+    return fail();
+  if ( version >= 16 &&
+       ( !( in >> polyphonic ) || ( polyphonic != 0 && polyphonic != 1 ) ) )
     return fail();
   candidate.sound.chop_link = version >= 8 ? chop_link != 0 : true;
   if ( version == 9 ) {
@@ -338,6 +342,7 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
     return fail();
   candidate.sampler = sampler != 0;
   candidate.sound.gated = gated != 0;
+  candidate.sound.polyphonic = polyphonic != 0;
   candidate.sample = std::filesystem::u8path( sample );
   candidate.name = sample;
   if ( !candidate.sampler && count )
@@ -353,11 +358,14 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
       return fail();
     candidate.sound.chop_parameters.resize( count );
     for ( auto & params : candidate.sound.chop_parameters ) {
-      int gated;
+      int gated, polyphonic = 0;
       if ( !( in >> params.pitch >> gated ) || params.pitch < -24 ||
-           params.pitch > 24 || ( gated != 0 && gated != 1 ) )
+           params.pitch > 24 || ( gated != 0 && gated != 1 ) ||
+           ( version >= 16 && ( !( in >> polyphonic ) ||
+                                ( polyphonic != 0 && polyphonic != 1 ) ) ) )
         return fail();
       params.gated = gated != 0;
+      params.polyphonic = polyphonic != 0;
     }
   }
   const size_t stored_sequence_length = version < 14

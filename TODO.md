@@ -11,7 +11,6 @@
 - sample rate per sampler
 - add drumkit soundmaker
 - fix soundmaker playheads during sequence playback
-- link chops by default
 - better file explorer behavior after scrolling to bottom of screen
 - add favorite file locations
 - scroll long file names
@@ -23,4 +22,3 @@
 - delete chops
 - make seeking similar everywhere
 - add option to extract chop to separate sampler
-- add mono/poly option to soundmaker/chops
