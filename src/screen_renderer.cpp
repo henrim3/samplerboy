@@ -521,7 +521,8 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                   ? "Selected: " + std::to_string( chop_marker_selected + 1 ) +
                       " Frame " + std::to_string( chop_cursor )
                   : "New marker Frame " + std::to_string( chop_cursor ) );
-              line( 178, "A: Mark  R2+L/R: Select marker" );
+              if ( show_controls )
+                line( 178, "A: Mark  R2+L/R: Select marker" );
             } else {
               const char * cursor = menu_editing ? "* " : "> ";
               line( 146, std::string( menu_item == 0 ? cursor : "  " ) +
@@ -530,9 +531,10 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                 line( 162, std::string( menu_item == 1 ? "> " : "  " ) +
                              ( chop_markers.empty() ? "Start Lazy chop"
                                                     : "Edit Lazy chops" ) );
-                if ( chop_markers.empty() )
-                  line( 178, "A: Mark boundaries as you listen" );
-                else
+                if ( chop_markers.empty() ) {
+                  if ( show_controls )
+                    line( 178, "A: Mark boundaries as you listen" );
+                } else
                   line( 178, std::string( menu_item == 2 ? "> " : "  " ) +
                                "Apply chops" );
               } else {

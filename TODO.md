@@ -23,3 +23,4 @@
 - automatically open last project
 - delete chops
 - make seeking similar everywhere
+- add option to extract chop to separate sampler

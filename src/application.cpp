@@ -215,8 +215,7 @@ int Application::run() {
     message = "Applied " + std::to_string( chop_count ) + " Lazy chops";
   };
   auto mark_lazy_chop = [&]( SamplerSoundmaker & target ) {
-    if ( chop_markers.mark( target.start(), target.end(), cherry_cursor ) )
-      message = "Marked chop boundary";
+    chop_markers.mark( target.start(), target.end(), cherry_cursor );
   };
   while ( running ) {
     SDL_Event event;
