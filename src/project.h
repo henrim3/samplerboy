@@ -21,9 +21,11 @@ struct Project {
   std::vector<std::array<int, 4>> track_effects;
   std::vector<std::array<int, 4>> track_pre_gain;
   std::vector<std::array<CompressorSettings, 4>> track_compressor;
+  std::vector<std::array<EqualizerSettings, 4>> track_equalizer;
   std::array<int, 4> master_effects{};
   std::array<int, 4> master_pre_gain{};
   std::array<CompressorSettings, 4> master_compressor{};
+  std::array<EqualizerSettings, 4> master_equalizer{};
   std::vector<Project> soundmakers;
   std::vector<Project> pads;
   std::string name;

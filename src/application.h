@@ -76,6 +76,8 @@ private:
   bool limiter_editing = false;
   int compressor_parameter = 0;
   bool compressor_editing = false;
+  int equalizer_band = 0;
+  bool equalizer_editing = false;
   size_t sequence_row = 0, sequence_column = 0;
   size_t zoom_steps = AudioSoundmaker::ticks_per_bar;
   size_t snap_index = 2;

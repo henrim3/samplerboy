@@ -64,6 +64,9 @@ struct ScreenState {
   int compressor_parameter = 0;
   bool compressor_editing = false;
   EffectMeters compressor_meters;
+  EqualizerSettings equalizer_settings;
+  int equalizer_band = 0;
+  bool equalizer_editing = false;
 };
 
 class ScreenRenderer {

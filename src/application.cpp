@@ -540,6 +540,10 @@ int Application::run() {
                 for ( size_t slot = 0; slot < compressor.size(); ++slot )
                   compressor[slot] = bus->compressor_settings( slot );
                 project.track_compressor.push_back( compressor );
+                std::array<EqualizerSettings, 4> equalizer{};
+                for ( size_t slot = 0; slot < equalizer.size(); ++slot )
+                  equalizer[slot] = bus->equalizer_settings( slot );
+                project.track_equalizer.push_back( equalizer );
               }
               for ( size_t slot = 0; slot < project.master_effects.size();
                     ++slot )
@@ -553,6 +557,10 @@ int Application::run() {
                     ++slot )
                 project.master_compressor[slot] =
                   tracks.master.compressor_settings( slot );
+              for ( size_t slot = 0; slot < project.master_equalizer.size();
+                    ++slot )
+                project.master_equalizer[slot] =
+                  tracks.master.equalizer_settings( slot );
               lock();
               for ( const auto & maker : tracks.soundmakers ) {
                 Project saved;
@@ -1158,6 +1166,10 @@ int Application::run() {
             compressor_parameter = 0;
             compressor_editing = false;
             navigation.show( Page::Compressor );
+          } else if ( effect == Effect::Equalizer ) {
+            equalizer_band = 0;
+            equalizer_editing = false;
+            navigation.show( Page::Equalizer );
           }
         } else if ( confirm ) {
           lock();
@@ -1176,7 +1188,7 @@ int Application::run() {
         if ( back )
           navigation.show( Page::TrackEffects );
         else if ( up || down )
-          effect_option = ( effect_option + ( up ? 2 : 1 ) ) % 3;
+          effect_option = ( effect_option + ( up ? 3 : 1 ) ) % 4;
         else if ( confirm ) {
           lock();
           Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
@@ -1190,6 +1202,8 @@ int Application::run() {
                       ? "Limiter added"
                     : effect_option == static_cast<int>( Effect::Compressor )
                       ? "Compressor added"
+                    : effect_option == static_cast<int>( Effect::Equalizer )
+                      ? "Equalizer added"
                       : "Effect removed";
         }
       } else if ( navigation.page() == Page::Limiter ) {
@@ -1262,6 +1276,39 @@ int Application::run() {
           }
           bus.set_compressor_settings( static_cast<size_t>( effect_slot ),
                                        settings );
+          unlock();
+        }
+      } else if ( navigation.page() == Page::Equalizer ) {
+        if ( back ) {
+          if ( equalizer_editing )
+            equalizer_editing = false;
+          else
+            navigation.show( Page::TrackEffects );
+        } else if ( confirm ) {
+          equalizer_editing = !equalizer_editing;
+        } else if ( !equalizer_editing && ( up || down ) ) {
+          equalizer_band = ( equalizer_band + ( up ? 2 : 1 ) ) % 3;
+        } else if ( equalizer_editing && ( left || right || up || down ) ) {
+          lock();
+          Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
+                          ? *tracks.tracks[mixer_item]
+                          : tracks.master;
+          auto settings =
+            bus.equalizer_settings( static_cast<size_t>( effect_slot ) );
+          int * values[]{ &settings.low_db, &settings.mid_db,
+                          &settings.high_db };
+          int * frequencies[]{ &settings.low_hz, &settings.mid_hz,
+                               &settings.high_hz };
+          *values[equalizer_band] += right ? 1 : left ? -1 : 0;
+          const int frequency = *frequencies[equalizer_band];
+          *frequencies[equalizer_band] =
+            std::clamp( frequency + ( up     ? 1
+                                      : down ? -1
+                                             : 0 ) *
+                                      std::max( 1, frequency / 20 ),
+                        20, 20000 );
+          bus.set_equalizer_settings( static_cast<size_t>( effect_slot ),
+                                      settings );
           unlock();
         }
       } else if ( navigation.page() == Page::EffectsMixer ) {
@@ -1499,6 +1546,7 @@ int Application::run() {
                   for ( size_t slot = 0; slot < 4; ++slot ) {
                     tracks.master.set_pre_gain_db( slot, 0 );
                     tracks.master.set_compressor_settings( slot, {} );
+                    tracks.master.set_equalizer_settings( slot, {} );
                   }
                   mixer_item =
                     std::min( mixer_item, static_cast<int>( track_count ) );
@@ -1535,6 +1583,7 @@ int Application::run() {
                     for ( size_t slot = 0; slot < 4; ++slot ) {
                       bus->set_pre_gain_db( slot, 0 );
                       bus->set_compressor_settings( slot, {} );
+                      bus->set_equalizer_settings( slot, {} );
                     }
                   }
                   if ( project.multi ) {
@@ -1553,6 +1602,10 @@ int Application::run() {
                         for ( size_t slot = 0; slot < 4; ++slot )
                           tracks.tracks[i]->set_compressor_settings(
                             slot, project.track_compressor[i][slot] );
+                      if ( i < project.track_equalizer.size() )
+                        for ( size_t slot = 0; slot < 4; ++slot )
+                          tracks.tracks[i]->set_equalizer_settings(
+                            slot, project.track_equalizer[i][slot] );
                     }
                     std::array<Effect, 4> effects{};
                     for ( size_t slot = 0; slot < effects.size(); ++slot )
@@ -1565,6 +1618,9 @@ int Application::run() {
                     for ( size_t slot = 0; slot < 4; ++slot )
                       tracks.master.set_compressor_settings(
                         slot, project.master_compressor[slot] );
+                    for ( size_t slot = 0; slot < 4; ++slot )
+                      tracks.master.set_equalizer_settings(
+                        slot, project.master_equalizer[slot] );
                   }
                   tracks.master.set_master_db( project.master_db );
                   unlock();
@@ -2319,6 +2375,14 @@ int Application::run() {
       screen_state.compressor_editing = compressor_editing;
       screen_state.compressor_meters =
         bus.take_effect_meters( static_cast<size_t>( effect_slot ) );
+    } else if ( navigation.page() == Page::Equalizer ) {
+      Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
+                      ? *tracks.tracks[mixer_item]
+                      : tracks.master;
+      screen_state.equalizer_settings =
+        bus.equalizer_settings( static_cast<size_t>( effect_slot ) );
+      screen_state.equalizer_band = equalizer_band;
+      screen_state.equalizer_editing = equalizer_editing;
     }
     screen_state.selected_soundmaker = tracks.selected;
     screen_state.soundmaker_count = tracks.soundmakers.size();

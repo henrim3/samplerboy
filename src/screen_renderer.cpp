@@ -131,7 +131,8 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                 lazy_chop_edit, chop_markers, chop_marker_selected, chop_cursor,
                 limiter_pre_gain, limiter_editing, limiter_meters,
                 compressor_settings, compressor_parameter, compressor_editing,
-                compressor_meters] = state;
+                compressor_meters, equalizer_settings, equalizer_band,
+                equalizer_editing] = state;
   if ( navigation.page() == Page::Chop && sampler &&
        chop_mode != ChopMode::Lazy && !lazy_chop_edit ) {
     if ( _preview_sampler != sampler ||
@@ -288,7 +289,8 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
               navigation.page() == Page::TrackEffects ||
               navigation.page() == Page::EffectSelector ||
               navigation.page() == Page::Limiter ||
-              navigation.page() == Page::Compressor ) {
+              navigation.page() == Page::Compressor ||
+              navigation.page() == Page::Equalizer ) {
     draw_mixer_screens( renderer, navigation, state, _meter, _effect_meter );
   } else
     line( 110, navigation.title() );

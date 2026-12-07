@@ -13,6 +13,7 @@ enum class Page {
   EffectSelector,
   Limiter,
   Compressor,
+  Equalizer,
   FileExplorer
 };
 

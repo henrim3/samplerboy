@@ -10,7 +10,7 @@
 - add favorite file locations
 - scroll long file names
 - automatically open last project
-- add track effects
-  - add limiter
-  - add compressor
 add looping
+- don't wrap around chops/multisampler samples
+- don't include file name in title next to multisampler /
+- show x/n on chop/multisampler page title

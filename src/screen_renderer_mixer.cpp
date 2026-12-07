@@ -86,6 +86,7 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
     for ( size_t slot = 0; slot < effects.size(); ++slot ) {
       const char * name = effects[slot] == Effect::Limiter      ? "Limiter"
                           : effects[slot] == Effect::Compressor ? "Compressor"
+                          : effects[slot] == Effect::Equalizer  ? "3-Band EQ"
                                                                 : "Empty";
       line( 68.0f + slot * 28,
             std::string(
@@ -101,6 +102,8 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
           std::string( state.effect_option == 1 ? "> " : "  " ) + "Limiter" );
     line( 128, std::string( state.effect_option == 2 ? "> " : "  " ) +
                  "Compressor" );
+    line( 148,
+          std::string( state.effect_option == 3 ? "> " : "  " ) + "3-Band EQ" );
     if ( state.show_controls )
       line( 220, "Up/Down: Choose  A: Add  B: Back" );
   } else if ( navigation.page() == Page::Limiter ) {
@@ -200,5 +203,53 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
       line( 220, state.compressor_editing
                    ? "L/R Fine  U/D Coarse  A: Done  B: Back"
                    : "U/D: Parameter  A: Edit  B: Effects" );
+  } else if ( navigation.page() == Page::Equalizer ) {
+    line( 4, "3-Band Equalizer" );
+    const int values[]{ state.equalizer_settings.low_db,
+                        state.equalizer_settings.mid_db,
+                        state.equalizer_settings.high_db };
+    const int frequencies[]{ state.equalizer_settings.low_hz,
+                             state.equalizer_settings.mid_hz,
+                             state.equalizer_settings.high_hz };
+    const char * labels[]{ "LOW", "MID", "HIGH" };
+    for ( int band = 0; band < 3; ++band ) {
+      const float y = 48.0f + band * 58;
+      SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+      SDL_RenderDebugText(
+        renderer, 12, y,
+        ( std::string( state.equalizer_band == band
+                         ? ( state.equalizer_editing ? "* " : "> " )
+                         : "  " ) +
+          labels[band] )
+          .c_str() );
+      SDL_RenderDebugText( renderer, 184, y,
+                           ( std::string( values[band] > 0 ? "+" : "" ) +
+                             std::to_string( values[band] ) + " dB  " +
+                             std::to_string( frequencies[band] ) + " Hz" )
+                             .c_str() );
+      SDL_SetRenderDrawColor( renderer, 45, 50, 58, 255 );
+      SDL_FRect background{ 18, y + 14, 284, 8 };
+      SDL_RenderFillRect( renderer, &background );
+      SDL_SetRenderDrawColor( renderer, 100, 110, 125, 255 );
+      SDL_RenderLine( renderer, 160, y + 12, 160, y + 24 );
+      SDL_SetRenderDrawColor( renderer, values[band] < 0 ? 95 : 80,
+                              values[band] < 0 ? 160 : 220,
+                              values[band] < 0 ? 245 : 125, 255 );
+      const float width = std::abs( values[band] ) * ( 142.0f / 12.0f );
+      SDL_FRect fill{ values[band] < 0 ? 160 - width : 160, y + 14, width, 8 };
+      SDL_RenderFillRect( renderer, &fill );
+      SDL_SetRenderDrawColor( renderer, 80, 88, 100, 255 );
+      SDL_FRect frequency_axis{ 18, y + 31, 284, 3 };
+      SDL_RenderFillRect( renderer, &frequency_axis );
+      const float position =
+        std::log( frequencies[band] / 20.0f ) / std::log( 20000.0f / 20.0f );
+      const float x = 18 + position * 284;
+      SDL_SetRenderDrawColor( renderer, 100, 200, 255, 255 );
+      SDL_RenderLine( renderer, x, y + 27, x, y + 37 );
+    }
+    if ( state.show_controls )
+      line( 220, state.equalizer_editing
+                   ? "L/R: Gain  U/D: Frequency  A: Done  B: Back"
+                   : "U/D: Band  A: Edit  B: Effects" );
   }
 }

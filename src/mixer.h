@@ -3,7 +3,7 @@
 #include <atomic>
 #include <cstddef>
 
-enum class Effect : int { None, Limiter, Compressor };
+enum class Effect : int { None, Limiter, Compressor, Equalizer };
 
 struct CompressorSettings {
   int threshold_db = -18;
@@ -11,6 +11,11 @@ struct CompressorSettings {
   int attack_ms = 10;
   int release_ms = 100;
   int post_gain_db = 0;
+};
+
+struct EqualizerSettings {
+  int low_db = 0, mid_db = 0, high_db = 0;
+  int low_hz = 120, mid_hz = 1000, high_hz = 8000;
 };
 
 struct MixerLevels {
@@ -51,6 +56,9 @@ public:
   CompressorSettings compressor_settings( size_t slot ) const;
   void set_compressor_settings( size_t slot,
                                 const CompressorSettings & settings );
+  EqualizerSettings equalizer_settings( size_t slot ) const;
+  void set_equalizer_settings( size_t slot,
+                               const EqualizerSettings & settings );
   EffectMeters take_effect_meters( size_t slot );
   void process( float * stereo, size_t frames );
   MixerLevels take_levels();
@@ -69,6 +77,15 @@ private:
   std::array<std::atomic<int>, 4> _attack_coefficient{}, _release_coefficient{},
     _post_gain{ 1000000, 1000000, 1000000, 1000000 };
   std::array<float, 4> _compressor_envelope{};
+  struct EqCoefficients {
+    std::array<std::atomic<int>, 5> value{ 1000000, 0, 0, 0, 0 };
+  };
+  struct EqState {
+    float x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  };
+  std::array<std::array<std::array<std::atomic<int>, 2>, 3>, 4> _eq_settings{};
+  std::array<std::array<EqCoefficients, 3>, 4> _eq_coefficients{};
+  std::array<std::array<std::array<EqState, 3>, 4>, 2> _eq_state{};
   std::array<std::atomic<int>, 4> _effect_input{}, _effect_reduction{},
     _effect_output{};
 };

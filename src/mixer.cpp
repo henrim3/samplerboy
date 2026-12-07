@@ -18,8 +18,10 @@ static void maximum( std::atomic<int> & meter, int value ) {
 }
 
 Mixer::Mixer() {
-  for ( size_t slot = 0; slot < 4; ++slot )
+  for ( size_t slot = 0; slot < 4; ++slot ) {
     set_compressor_settings( slot, {} );
+    set_equalizer_settings( slot, {} );
+  }
 }
 
 void Mixer::set_track_db( int db ) {
@@ -69,6 +71,35 @@ EffectMeters Mixer::take_effect_meters( size_t slot ) {
            _effect_reduction.at( slot ).exchange( 0 ) / 1000.0f,
            _effect_output.at( slot ).exchange( 0 ) / 1000000.0f };
 }
+EqualizerSettings Mixer::equalizer_settings( size_t slot ) const {
+  auto & settings = _eq_settings.at( slot );
+  return { settings[0][0].load(), settings[1][0].load(),
+           settings[2][0].load(), settings[0][1].load(),
+           settings[1][1].load(), settings[2][1].load() };
+}
+void Mixer::set_equalizer_settings( size_t slot,
+                                    const EqualizerSettings & settings ) {
+  const int values[]{ settings.low_db, settings.mid_db, settings.high_db };
+  const int frequencies[]{ settings.low_hz, settings.mid_hz, settings.high_hz };
+  for ( size_t band = 0; band < 3; ++band ) {
+    const int db = std::clamp( values[band], -12, 12 );
+    const int hz = std::clamp( frequencies[band], 20, 20000 );
+    _eq_settings.at( slot )[band][0].store( db );
+    _eq_settings.at( slot )[band][1].store( hz );
+    const double a = std::pow( 10.0, db / 40.0 );
+    const double omega = 2.0 * 3.141592653589793 * hz / 48000.0;
+    const double alpha =
+      std::sin( omega ) / ( 2.0 * ( band == 1 ? 1.2 : 0.8 ) );
+    const double a0 = 1.0 + alpha / a;
+    const double coefficients[]{
+      ( 1.0 + alpha * a ) / a0, -2.0 * std::cos( omega ) / a0,
+      ( 1.0 - alpha * a ) / a0, -2.0 * std::cos( omega ) / a0,
+      ( 1.0 - alpha / a ) / a0 };
+    for ( size_t i = 0; i < 5; ++i )
+      _eq_coefficients.at( slot )[band].value[i].store(
+        static_cast<int>( coefficients[i] * 1000000 ) );
+  }
+}
 void Mixer::process( float * stereo, size_t frames ) {
   float track = _track_gain.load( std::memory_order_relaxed ) / 1000000.0f;
   float master = _master_gain.load( std::memory_order_relaxed ) / 1000000.0f;
@@ -88,14 +119,38 @@ void Mixer::process( float * stereo, size_t frames ) {
     release[slot] =
       _release_coefficient[slot].load( std::memory_order_relaxed ) / 1000000.0f;
   }
+  std::array<std::array<std::array<float, 5>, 3>, 4> eq_coefficients{};
+  for ( size_t slot = 0; slot < _effects.size(); ++slot )
+    for ( size_t band = 0; band < 3; ++band )
+      for ( size_t i = 0; i < 5; ++i )
+        eq_coefficients[slot][band][i] =
+          _eq_coefficients[slot][band].value[i].load(
+            std::memory_order_relaxed ) /
+          1000000.0f;
   for ( size_t i = 0; i < frames; ++i ) {
     float l = stereo[2 * i] * track, r = stereo[2 * i + 1] * track;
     tl = std::max( tl, std::abs( l ) );
     tr = std::max( tr, std::abs( r ) );
     l *= master;
     r *= master;
-    for ( size_t slot = 0; slot < _effects.size(); ++slot )
-      if ( _effects[slot] == Effect::Limiter ) {
+    for ( size_t slot = 0; slot < _effects.size(); ++slot ) {
+      if ( _effects[slot] == Effect::Equalizer ) {
+        float * channels[]{ &l, &r };
+        for ( size_t channel = 0; channel < 2; ++channel )
+          for ( size_t band = 0; band < 3; ++band ) {
+            auto & state = _eq_state[channel][slot][band];
+            const auto & c = eq_coefficients[slot][band];
+            const float input = *channels[channel];
+            const float output = c[0] * input + c[1] * state.x1 +
+                                 c[2] * state.x2 - c[3] * state.y1 -
+                                 c[4] * state.y2;
+            state.x2 = state.x1;
+            state.x1 = input;
+            state.y2 = state.y1;
+            state.y1 = output;
+            *channels[channel] = output;
+          }
+      } else if ( _effects[slot] == Effect::Limiter ) {
         l *= pre_gain[slot];
         r *= pre_gain[slot];
         const float input = std::max( std::abs( l ), std::abs( r ) );
@@ -131,6 +186,7 @@ void Mixer::process( float * stereo, size_t frames ) {
         output_peaks[slot] = std::max(
           output_peaks[slot], std::max( std::abs( l ), std::abs( r ) ) );
       }
+    }
     stereo[2 * i] = l;
     stereo[2 * i + 1] = r;
     ml = std::max( ml, std::abs( l ) );
