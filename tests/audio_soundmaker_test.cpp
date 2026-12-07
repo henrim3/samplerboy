@@ -63,6 +63,28 @@ int main() {
   granular.render( granular_tone.data(), 2000, 1000 );
   assert( !granular.sample_playing() );
   assert( zero_crossings( granular_tone ) > varispeed_crossings + 30 );
+
+  AudioSoundmaker envelope;
+  envelope.set_samples( std::vector<float>( 40, 1 ) );
+  envelope.set_sample_rate( 1000 );
+  envelope.set_attack_ms( 4 );
+  envelope.set_release_ms( 4 );
+  float enveloped[40];
+  envelope.press();
+  envelope.render( enveloped, 20, 1000 );
+  assert( std::abs( enveloped[0] - 0.25f ) < 0.001f );
+  assert( std::abs( enveloped[6] - 1.0f ) < 0.001f );
+  assert( std::abs( enveloped[32] - 1.0f ) < 0.001f );
+  assert( std::abs( enveloped[38] - 0.25f ) < 0.001f );
+
+  envelope.set_gate( true );
+  envelope.press();
+  envelope.render( enveloped, 4, 1000 );
+  envelope.release();
+  envelope.render( enveloped, 4, 1000 );
+  assert( std::abs( enveloped[0] - 1.0f ) < 0.001f );
+  assert( std::abs( enveloped[6] - 0.25f ) < 0.001f );
+  assert( !envelope.sample_playing() );
   WaveformView view;
   view.reset( 31200 );
   assert( view.scale( 1 ) == 25 && view.scale( -10 ) == -250 );

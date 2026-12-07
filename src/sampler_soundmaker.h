@@ -17,6 +17,12 @@ public:
   void toggle_gate() override;
   void set_gate( bool gated ) override;
   bool gated() const override;
+  int attack_ms() const override;
+  int release_ms() const override;
+  int attack_ms_for_row( size_t row ) const override;
+  int release_ms_for_row( size_t row ) const override;
+  void set_attack_ms( int ms ) override;
+  void set_release_ms( int ms ) override;
   bool polyphonic() const override;
   void set_polyphonic( bool polyphonic ) override;
   StretchMode stretch_mode() const override;
@@ -71,6 +77,7 @@ private:
   StretchAlgorithm _main_stretch_algorithm = StretchAlgorithm::Varispeed;
   int _main_stretch_percent = 100;
   int _main_stretch_beats = 1;
+  int _main_attack_ms = 0, _main_release_ms = 0;
   bool _main_gated = false, _main_polyphonic = false;
   bool _chop_link = true;
 };

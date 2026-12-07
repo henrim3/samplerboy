@@ -133,7 +133,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                 limiter_pre_gain, limiter_editing, limiter_meters,
                 compressor_settings, compressor_parameter, compressor_editing,
                 compressor_meters, equalizer_settings, equalizer_band,
-                equalizer_editing] = state;
+                equalizer_editing, attack_ms, release_ms] = state;
   if ( navigation.page() == Page::Chop && sampler &&
        chop_mode != ChopMode::Lazy && !lazy_chop_edit ) {
     if ( _preview_sampler != sampler ||
@@ -413,6 +413,14 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                        "Rename: " + soundmaker_name );
           line( 160, std::string( menu_item == 4 ? "> " : "  " ) +
                        "Delete soundmaker" );
+          line( 176,
+                std::string( menu_item == 5 ? ( menu_editing ? "* " : "> " )
+                                            : "  " ) +
+                  "Attack: " + std::to_string( state.attack_ms ) + " ms" );
+          line( 192,
+                std::string( menu_item == 6 ? ( menu_editing ? "* " : "> " )
+                                            : "  " ) +
+                  "Release: " + std::to_string( state.release_ms ) + " ms" );
         } else {
           const bool main_sampler = sampler && sampler->chop_index() == 0;
           const int link_item = main_sampler ? 3 : 2;
@@ -433,6 +441,8 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                                   ( delete_chop_item >= 0 ) +
                                   ( delete_all_chops_item >= 0 );
           const int delete_item = rename_item + 1;
+          const int attack_item = delete_item + 1;
+          const int release_item = delete_item + 2;
           std::vector<std::pair<int, std::string>> items{
             { 0, "Track: " + std::to_string( routed_track + 1 ) } };
           if ( sampler ) {
@@ -469,6 +479,12 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
             items.emplace_back( delete_all_chops_item, "Delete all chops" );
           items.emplace_back( rename_item, "Rename: " + soundmaker_name );
           items.emplace_back( delete_item, "Delete soundmaker" );
+          items.emplace_back( attack_item,
+                              "Attack: " + std::to_string( state.attack_ms ) +
+                                " ms" );
+          items.emplace_back( release_item,
+                              "Release: " + std::to_string( state.release_ms ) +
+                                " ms" );
           const size_t visible_rows = 7;
           size_t selected_row = 0;
           while ( selected_row < items.size() &&
@@ -486,7 +502,8 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
               sampler && group_edit && ( id == 2 || id == link_item );
             const bool editable = id == 0 || ( sampler && id == 1 ) ||
                                   ( sampler && id == link_item ) ||
-                                  id == poly_item || id == sample_rate_item;
+                                  id == poly_item || id == sample_rate_item ||
+                                  id == attack_item || id == release_item;
             if ( disabled )
               SDL_SetRenderDrawColor( renderer, 125, 130, 140, 255 );
             line( 96.0f + ( row - first_row ) * 16,
@@ -531,6 +548,16 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
         ( menu_item == 0 || ( sampler && menu_item == 1 ) ||
           ( sampler && !group_edit && menu_item == link_item ) ||
           ( sampler && menu_item == sample_rate_item ) ||
+          menu_item ==
+            ( state.multisampler
+                ? 5
+                : cherry_item + 1 + ( sampler && !main_sampler ) * 2 +
+                    ( sampler && sampler->chop_count() ) + 2 ) ||
+          menu_item ==
+            ( state.multisampler
+                ? 6
+                : cherry_item + 1 + ( sampler && !main_sampler ) * 2 +
+                    ( sampler && sampler->chop_count() ) + 3 ) ||
           ( !state.multisampler && menu_item == poly_item ) );
       const int extract_chop_item =
         sampler && !main_sampler ? cherry_item + 1 : -1;
@@ -547,6 +574,8 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
           : cherry_item + 1 + ( extract_chop_item >= 0 ) +
               ( delete_chop_item >= 0 ) + ( delete_all_chops_item >= 0 );
       const int delete_soundmaker_item = rename_soundmaker_item + 1;
+      const int attack_soundmaker_item = delete_soundmaker_item + 1;
+      const int release_soundmaker_item = delete_soundmaker_item + 2;
       line( soundmaker_menu        ? 220
             : menu == Menu::Global ? 176
                                    : 184,
@@ -567,6 +596,10 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
             : navigation.page() == Page::Soundmaker &&
                 menu_item == delete_soundmaker_item
               ? "A: Select   B: Back"
+            : soundmaker_menu && ( menu_item == attack_soundmaker_item ||
+                                   menu_item == release_soundmaker_item )
+              ? ( menu_editing ? "A/B: Done  L/R: Fine  U/D: Coarse"
+                               : "A: Edit  Up/Down: Select" )
             : navigation.page() == Page::Soundmaker &&
                 menu_item == rename_soundmaker_item
               ? "A: Rename   B: Back"

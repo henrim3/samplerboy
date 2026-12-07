@@ -19,6 +19,7 @@ struct SoundState {
   StretchAlgorithm stretch_algorithm = StretchAlgorithm::Varispeed;
   int stretch_percent = 100;
   int stretch_beats = 1;
+  int attack_ms = 0, release_ms = 0;
   int sample_rate_reduction = 0;
   SequenceEvents events{};
   std::vector<SequenceEvents> sequences;
@@ -32,6 +33,7 @@ struct SoundState {
     StretchAlgorithm stretch_algorithm = StretchAlgorithm::Varispeed;
     int stretch_percent = 100;
     int stretch_beats = 1;
+    int attack_ms = 0, release_ms = 0;
   };
   std::vector<ChopParameters> chop_parameters;
   std::vector<SampleRegion> cherry_regions;
@@ -95,6 +97,24 @@ public:
   virtual void set_gate( bool gated ) {
     _gated = gated;
   }
+  virtual int attack_ms() const {
+    return _attack_ms;
+  }
+  virtual int release_ms() const {
+    return _release_ms;
+  }
+  virtual void set_attack_ms( int ms ) {
+    _attack_ms = std::clamp( ms, 0, 5000 );
+  }
+  virtual void set_release_ms( int ms ) {
+    _release_ms = std::clamp( ms, 0, 5000 );
+  }
+  virtual int attack_ms_for_row( size_t ) const {
+    return attack_ms();
+  }
+  virtual int release_ms_for_row( size_t ) const {
+    return release_ms();
+  }
   virtual bool polyphonic() const {
     return _polyphonic;
   }
@@ -119,6 +139,7 @@ public:
   virtual void stop() {
     _playing = _transport = _trigger_step = false;
     _event_ticks = 0;
+    _release_active = false;
     clear_voices();
   }
   bool place_event( size_t row, size_t step );
@@ -209,6 +230,7 @@ protected:
     size_t end = 0, gate_ticks = 0;
     StretchAlgorithm stretch_algorithm = StretchAlgorithm::Varispeed;
     StretchMode stretch_mode = StretchMode::Off;
+    int attack_ms = 0, release_ms = 0;
     bool playing = false;
   };
   void preserve_voice();
@@ -234,11 +256,15 @@ protected:
   StretchAlgorithm _stretch_algorithm = StretchAlgorithm::Varispeed;
   int _stretch_percent = 100;
   int _stretch_beats = 1;
+  int _attack_ms = 0, _release_ms = 0;
   double _elapsed = 0;
   size_t _play_start = 0;
   StretchAlgorithm _play_stretch_algorithm = StretchAlgorithm::Varispeed;
   StretchMode _play_stretch_mode = StretchMode::Off;
+  int _play_attack_ms = 0, _play_release_ms = 0;
   bool _gated = false, _playing = false, _polyphonic = false;
+  bool _release_active = false;
+  double _release_elapsed = 0;
   std::array<Voice, 7> _voices{};
   size_t _play_end = 0;
   size_t _audition_start = 0, _audition_end = 0;

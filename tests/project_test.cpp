@@ -35,6 +35,8 @@ int main() {
   SamplerSoundmaker original;
   assert( load_sound( wav, original, 0, error ) );
   original.set_stretch_mode( StretchMode::Percent );
+  original.set_attack_ms( 23 );
+  original.set_release_ms( 45 );
   original.set_stretch_algorithm( StretchAlgorithm::Granular );
   original.adjust_stretch_percent( 25 );
   original.chop( 2 );
@@ -43,6 +45,8 @@ int main() {
   original.set_stretch_algorithm( StretchAlgorithm::Varispeed );
   original.adjust_stretch_percent( -10 );
   original.set_stretch_beats( 8 );
+  original.set_attack_ms( 7 );
+  original.set_release_ms( 11 );
   original.adjust_start( 1 );
   original.adjust_pitch( 7 );
   original.adjust_tempo( 17 );
@@ -146,6 +150,7 @@ int main() {
           !restored.gated() );
   assert( restored.sequence_bars() == 2 );
   assert( restored.chop_count() == 2 && restored.chops()[0].first == 1 );
+  assert( restored.attack_ms() == 23 && restored.release_ms() == 45 );
   assert( restored.chop_link() && old_valid.sound.chop_link );
   assert( restored.cherry_regions().size() == 2 );
   assert( restored.cherry_regions()[1].first == 3 );
@@ -155,11 +160,14 @@ int main() {
   assert( restored.event_length( 1, 12 ) == 8 );
   assert( restored.sample_rate() == 8000 );
   restored.select_chop( 1 );
+  assert( restored.attack_ms() == 7 && restored.release_ms() == 11 );
   assert( restored.stretch_mode() == StretchMode::Beats );
   assert( restored.stretch_algorithm() == StretchAlgorithm::Varispeed );
   assert( restored.stretch_percent() == 115 );
   assert( restored.stretch_beats() == 8 );
   assert( restored.pitch() == 7 && restored.gated() );
+  restored.set_attack_ms( 0 );
+  restored.set_release_ms( 0 );
   restored.press();
   float output[2];
   restored.render( output, 1 );
@@ -186,6 +194,8 @@ int main() {
   SamplerSoundmaker after_delete;
   assert( load_project_sound( read, after_delete, 0, error ) );
   after_delete.select_chop( 1 );
+  after_delete.set_attack_ms( 0 );
+  after_delete.set_release_ms( 0 );
   after_delete.press();
   after_delete.render( output, 1 );
   assert( output[0] < -0.4f && output[0] > -0.6f );

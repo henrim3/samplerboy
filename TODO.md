@@ -18,8 +18,9 @@
 - switch delete cherry pick region to menu
 - add attack and release
 - switch background to black
-- double length, half length for sequences
 - duplicate sequence
 - sequencer select tool (copy, paste)
 - change order of multisampler samples
 - project saving not working on brick
+- group time stretching
+- add delete file option

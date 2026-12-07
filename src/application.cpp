@@ -1039,7 +1039,9 @@ int Application::run() {
                 : cherry_item + 1 + ( extract_chop_item >= 0 ) +
                     ( delete_chop_item >= 0 ) + ( delete_all_chops_item >= 0 );
             const int delete_item = rename_item + 1;
-            const int last_item = delete_item;
+            const int attack_item = delete_item + 1;
+            const int release_item = delete_item + 2;
+            const int last_item = release_item;
             if ( !menu_editing && ( up || repeat_up ) && menu_item > 0 )
               --menu_item;
             if ( !menu_editing && ( down || repeat_down ) &&
@@ -1050,6 +1052,9 @@ int Application::run() {
                    ( sampler && !group_edit && menu_item == link_item ) ||
                    ( menu_item == poly_item ) ||
                    ( sampler && menu_item == sample_rate_item ) ) )
+              menu_editing = !menu_editing;
+            if ( confirm &&
+                 ( menu_item == attack_item || menu_item == release_item ) )
               menu_editing = !menu_editing;
             if ( menu_item == 0 && menu_editing &&
                  ( left || right || repeat_left || repeat_right ) ) {
@@ -1195,6 +1200,28 @@ int Application::run() {
                                   static_cast<int>( choices.size() ) - 1 );
               lock();
               sampler_sound.set_sample_rate_reduction( choices[index] );
+              unlock();
+            }
+            if ( menu_editing &&
+                 ( menu_item == attack_item || menu_item == release_item ) &&
+                 ( left || right || up || down || repeat_left || repeat_right ||
+                   repeat_up || repeat_down ) ) {
+              const int delta = ( right || repeat_right ? 1
+                                  : left || repeat_left ? -1
+                                                        : 0 ) +
+                                ( up || repeat_up       ? 10
+                                  : down || repeat_down ? -10
+                                                        : 0 );
+              lock();
+              AudioSoundmaker * target = &current.edit_sound();
+              if ( multi_sampler )
+                if ( auto * pad = current.multisampler.pad(
+                       current.multisampler.active_pad() ) )
+                  target = &pad->sound;
+              if ( menu_item == attack_item )
+                target->set_attack_ms( target->attack_ms() + delta );
+              else
+                target->set_release_ms( target->release_ms() + delta );
               unlock();
             }
           }
@@ -2518,6 +2545,16 @@ int Application::run() {
     screen_state.soundmaker_count = tracks.soundmakers.size();
     screen_state.routed_track = current.track;
     screen_state.multisampler = multi_sampler;
+    if ( multi_sampler ) {
+      if ( const auto * pad =
+             current.multisampler.pad( current.multisampler.active_pad() ) ) {
+        screen_state.attack_ms = pad->sound.attack_ms();
+        screen_state.release_ms = pad->sound.release_ms();
+      }
+    } else {
+      screen_state.attack_ms = edit_sound.attack_ms();
+      screen_state.release_ms = edit_sound.release_ms();
+    }
     screen_state.load_append_available =
       popup && multi_sampler && !startup_file_browser;
     screen_state.load_option = load_option;

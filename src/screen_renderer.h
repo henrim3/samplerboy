@@ -68,6 +68,7 @@ struct ScreenState {
   EqualizerSettings equalizer_settings;
   int equalizer_band = 0;
   bool equalizer_editing = false;
+  int attack_ms = 0, release_ms = 0;
 };
 
 class ScreenRenderer {
