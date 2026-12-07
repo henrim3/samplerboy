@@ -118,7 +118,8 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                 sequence_row, sequence_column, sequence_zoom, sequence_snap,
                 menu, sequence, save_name, save_error, keyboard_row,
                 keyboard_column, keyboard_uppercase, mixer_item, track_db,
-                master_db, mixer_levels, track_gains, track_levels,
+                master_db, effect_slot, effect_option, mixer_levels,
+                track_gains, track_effects, master_effects, track_levels,
                 selected_soundmaker, soundmaker_count, routed_track,
                 soundmaker_name, sample_filename, cherry_pick, cherry_pending,
                 cherry_exit, cherry_menu, cherry_menu_editing,
@@ -126,8 +127,8 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                 cherry_start, cherry_position, cherry_selected, cherry_regions,
                 sampler_group, sampler_group_size, group_edit, delete_prompt,
                 multisampler, load_option, load_append_available,
-                lazy_chop_edit, chop_markers, chop_marker_selected,
-                chop_cursor] = state;
+                lazy_chop_edit, chop_markers, chop_marker_selected, chop_cursor,
+                limiter_pre_gain, limiter_editing, limiter_meters] = state;
   if ( navigation.page() == Page::Chop && sampler &&
        chop_mode != ChopMode::Lazy && !lazy_chop_edit ) {
     if ( _preview_sampler != sampler ||
@@ -159,6 +160,10 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
   _meter.track_right = decay( _meter.track_right, mixer_levels.track_right );
   _meter.master_left = decay( _meter.master_left, mixer_levels.master_left );
   _meter.master_right = decay( _meter.master_right, mixer_levels.master_right );
+  _limiter_meter.input = decay( _limiter_meter.input, limiter_meters.input );
+  _limiter_meter.reduction_db =
+    decay( _limiter_meter.reduction_db, limiter_meters.reduction_db );
+  _limiter_meter.output = decay( _limiter_meter.output, limiter_meters.output );
   WaveformView display_view = view;
   if ( state.cherry_pick )
     display_view.follow( state.cherry_position );
@@ -868,7 +873,65 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
     SDL_RenderDebugText( renderer, master_x, 194,
                          std::to_string( master_db ).c_str() );
     if ( show_controls )
-      line( 220, "Left/Right: Track  A: Route" );
+      line( 220, "Left/Right: Bus  A: Effects" );
+  } else if ( navigation.page() == Page::TrackEffects ) {
+    const bool master = mixer_item >= static_cast<int>( track_gains.size() );
+    line( 4, master
+               ? "Master Effects"
+               : "Track " + std::to_string( mixer_item + 1 ) + " Effects" );
+    const auto & effects =
+      master ? state.master_effects
+             : state.track_effects[static_cast<size_t>( mixer_item )];
+    for ( size_t slot = 0; slot < effects.size(); ++slot ) {
+      const char * name =
+        effects[slot] == Effect::Limiter ? "Limiter" : "Empty";
+      line( 68.0f + slot * 28,
+            std::string(
+              state.effect_slot == static_cast<int>( slot ) ? "> " : "  " ) +
+              "Slot " + std::to_string( slot + 1 ) + ": " + name );
+    }
+    if ( show_controls )
+      line( 220, "Up/Down: Slot  A: Choose  B: Mixer" );
+  } else if ( navigation.page() == Page::EffectSelector ) {
+    line( 4, "Choose effect" );
+    line( 88, std::string( state.effect_option == 0 ? "> " : "  " ) + "None" );
+    line( 108,
+          std::string( state.effect_option == 1 ? "> " : "  " ) + "Limiter" );
+    if ( show_controls )
+      line( 220, "Up/Down: Choose  A: Add  B: Back" );
+  } else if ( navigation.page() == Page::Limiter ) {
+    line( 4, "Limiter" );
+    line( 32, std::string( limiter_editing ? "* " : "> " ) +
+                "Pre-gain: " + std::to_string( limiter_pre_gain ) + " dB" );
+    auto meter = [&]( float x, const char * label, float value, float max_value,
+                      const std::string & reading ) {
+      SDL_SetRenderDrawColor( renderer, 45, 50, 58, 255 );
+      SDL_FRect background{ x, 82, 64, 104 };
+      SDL_RenderFillRect( renderer, &background );
+      const float height = std::clamp( value / max_value, 0.0f, 1.0f ) * 100;
+      SDL_SetRenderDrawColor( renderer, 80, 220, 125, 255 );
+      SDL_FRect fill{ x + 3, 183 - height, 58, height };
+      SDL_RenderFillRect( renderer, &fill );
+      SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+      SDL_RenderDebugText( renderer, x, 66, label );
+      SDL_RenderDebugText( renderer, x, 194, reading.c_str() );
+    };
+    const float input_db = _limiter_meter.input > 0
+                             ? 20.0f * std::log10( _limiter_meter.input )
+                             : -60.0f;
+    const float output_db = _limiter_meter.output > 0
+                              ? 20.0f * std::log10( _limiter_meter.output )
+                              : -60.0f;
+    meter( 20, "INPUT", std::clamp( ( input_db + 60 ) / 66, 0.0f, 1.0f ), 1.0f,
+           std::to_string( static_cast<int>( input_db ) ) + " dB" );
+    meter( 128, "REDUCTION", _limiter_meter.reduction_db, 24.0f,
+           std::to_string( static_cast<int>( _limiter_meter.reduction_db ) ) +
+             " dB" );
+    meter( 236, "OUTPUT", std::clamp( ( output_db + 60 ) / 66, 0.0f, 1.0f ),
+           1.0f, std::to_string( static_cast<int>( output_db ) ) + " dB" );
+    if ( show_controls )
+      line( 220, limiter_editing ? "L/R: 1 dB  U/D: 5 dB  A: Done  B: Back"
+                                 : "A: Edit pre-gain  B: Effects" );
   } else
     line( 110, navigation.title() );
   if ( menu != Menu::None ) {

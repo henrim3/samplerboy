@@ -54,6 +54,12 @@ const char * page_title( Page page ) {
       return "Sequencer";
     case Page::EffectsMixer:
       return "Mixer";
+    case Page::TrackEffects:
+      return "Track Effects";
+    case Page::EffectSelector:
+      return "Add Effect";
+    case Page::Limiter:
+      return "Limiter";
     case Page::FileExplorer:
       return "File Explorer";
   }

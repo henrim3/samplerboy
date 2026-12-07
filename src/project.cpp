@@ -145,6 +145,10 @@ bool save_project( const std::filesystem::path & path, const Project & project,
   if ( project.multi ) {
     size_t total = 0;
     if ( project.track_gains.empty() || project.track_gains.size() > 64 ||
+         ( !project.track_effects.empty() &&
+           project.track_effects.size() != project.track_gains.size() ) ||
+         ( !project.track_pre_gain.empty() &&
+           project.track_pre_gain.size() != project.track_gains.size() ) ||
          project.soundmakers.size() > 256 ||
          ( !project.soundmakers.empty() &&
            project.selected >= project.soundmakers.size() ) ||
@@ -155,6 +159,17 @@ bool save_project( const std::filesystem::path & path, const Project & project,
     for ( int gain : project.track_gains )
       if ( gain < -60 || gain > 12 ) {
         error = "Invalid track gain";
+        return false;
+      }
+    for ( const auto & slots : project.track_effects )
+      for ( int effect : slots )
+        if ( effect < 0 || effect > 1 ) {
+          error = "Invalid track effect";
+          return false;
+        }
+    for ( int effect : project.master_effects )
+      if ( effect < 0 || effect > 1 ) {
+        error = "Invalid master effect";
         return false;
       }
     for ( const auto & maker : project.soundmakers ) {
@@ -175,6 +190,17 @@ bool save_project( const std::filesystem::path & path, const Project & project,
           error = "Invalid multisampler pad";
           return false;
         }
+        for ( const auto & slots : project.track_pre_gain )
+          for ( int db : slots )
+            if ( db < -24 || db > 24 ) {
+              error = "Invalid limiter pre-gain";
+              return false;
+            }
+        for ( int db : project.master_pre_gain )
+          if ( db < -24 || db > 24 ) {
+            error = "Invalid master limiter pre-gain";
+            return false;
+          }
         total += pad.audio.size();
       }
     }
@@ -209,11 +235,31 @@ bool save_project( const std::filesystem::path & path, const Project & project,
     return false;
   }
   if ( project.multi ) {
-    out << "SAMPLERBOY 13\n"
+    out << "SAMPLERBOY 21\n"
         << project.soundmakers.size() << ' ' << project.track_gains.size()
         << ' ' << project.selected << ' ' << project.master_db << '\n';
     for ( int gain : project.track_gains )
       out << gain << ' ';
+    out << '\n';
+    for ( size_t track = 0; track < project.track_gains.size(); ++track ) {
+      for ( int effect : project.track_effects.empty()
+                           ? std::array<int, 4>{}
+                           : project.track_effects[track] )
+        out << effect << ' ';
+      out << '\n';
+    }
+    for ( int effect : project.master_effects )
+      out << effect << ' ';
+    out << '\n';
+    for ( size_t track = 0; track < project.track_gains.size(); ++track ) {
+      for ( int db : project.track_pre_gain.empty()
+                       ? std::array<int, 4>{}
+                       : project.track_pre_gain[track] )
+        out << db << ' ';
+      out << '\n';
+    }
+    for ( int db : project.master_pre_gain )
+      out << db << ' ';
     out << '\n';
     for ( const auto & maker : project.soundmakers ) {
       std::ostringstream payload( std::ios::binary | std::ios::out );
@@ -266,7 +312,7 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
   if ( !( in >> magic >> version ) || magic != "SAMPLERBOY" )
     return fail();
   if ( version == 5 || version == 6 || version == 7 || version == 8 ||
-       version == 13 ) {
+       version == 13 || version == 20 || version == 21 ) {
     size_t makers, buses;
     candidate.multi = true;
     if ( !( in >> makers >> buses >> candidate.selected >>
@@ -279,6 +325,26 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
     for ( auto & gain : candidate.track_gains )
       if ( !( in >> gain ) || gain < -60 || gain > 12 )
         return fail();
+    candidate.track_effects.resize( buses );
+    if ( version >= 20 ) {
+      for ( auto & slots : candidate.track_effects )
+        for ( auto & effect : slots )
+          if ( !( in >> effect ) || effect < 0 || effect > 1 )
+            return fail();
+      for ( auto & effect : candidate.master_effects )
+        if ( !( in >> effect ) || effect < 0 || effect > 1 )
+          return fail();
+      if ( version >= 21 ) {
+        candidate.track_pre_gain.resize( buses );
+        for ( auto & slots : candidate.track_pre_gain )
+          for ( auto & db : slots )
+            if ( !( in >> db ) || db < -24 || db > 24 )
+              return fail();
+        for ( auto & db : candidate.master_pre_gain )
+          if ( !( in >> db ) || db < -24 || db > 24 )
+            return fail();
+      }
+    }
     for ( size_t i = 0; i < makers; ++i ) {
       size_t route, length, group = 0;
       std::string name, filename;

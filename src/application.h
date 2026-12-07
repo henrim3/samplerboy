@@ -71,6 +71,9 @@ private:
   ChopMode chop_mode = ChopMode::Lazy;
   int item = 0;
   int mixer_item = 0;
+  int effect_slot = 0;
+  int effect_option = 0;
+  bool limiter_editing = false;
   size_t sequence_row = 0, sequence_column = 0;
   size_t zoom_steps = AudioSoundmaker::ticks_per_bar;
   size_t snap_index = 2;

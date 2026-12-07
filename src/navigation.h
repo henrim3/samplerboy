@@ -9,6 +9,9 @@ enum class Page {
   TimeStretch,
   Sequencer,
   EffectsMixer,
+  TrackEffects,
+  EffectSelector,
+  Limiter,
   FileExplorer
 };
 

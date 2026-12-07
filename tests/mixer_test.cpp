@@ -123,4 +123,25 @@ int main() {
   mixer.set_track_db( -100 );
   mixer.set_master_db( 100 );
   assert( mixer.track_db() == -60 && mixer.master_db() == 12 );
+
+  Mixer limiter;
+  limiter.set_effect( 0, Effect::Limiter );
+  limiter.set_pre_gain_db( 0, 6 );
+  float limited[] = { 1.0f, -1.0f };
+  limiter.process( limited, 1 );
+  assert( std::abs( limited[0] - 1.0f ) < 0.001f );
+  assert( std::abs( limited[1] + 1.0f ) < 0.001f );
+  auto limiter_meters = limiter.take_limiter_meters( 0 );
+  assert( limiter_meters.input > 1.9f && limiter_meters.input < 2.1f );
+  assert( limiter_meters.reduction_db > 5.8f &&
+          limiter_meters.reduction_db < 6.2f );
+  assert( limiter_meters.output == 1.0f );
+  limiter.set_pre_gain_db( 0, 0 );
+  float below_ceiling[] = { 0.5f, -0.25f };
+  limiter.process( below_ceiling, 1 );
+  assert( std::abs( below_ceiling[0] - 0.5f ) < 0.001f );
+  limiter_meters = limiter.take_limiter_meters( 0 );
+  assert( limiter_meters.reduction_db == 0.0f );
+  limiter.set_pre_gain_db( 0, 100 );
+  assert( limiter.pre_gain_db( 0 ) == 24 );
 }

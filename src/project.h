@@ -1,5 +1,6 @@
 #pragma once
 #include "audio_soundmaker.h"
+#include <array>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -16,6 +17,10 @@ struct Project {
   bool multi = false;
   size_t selected = 0, route = 0, group = 0;
   std::vector<int> track_gains;
+  std::vector<std::array<int, 4>> track_effects;
+  std::vector<std::array<int, 4>> track_pre_gain;
+  std::array<int, 4> master_effects{};
+  std::array<int, 4> master_pre_gain{};
   std::vector<Project> soundmakers;
   std::vector<Project> pads;
   std::string name;

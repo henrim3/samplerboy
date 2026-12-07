@@ -61,6 +61,32 @@ int main() {
   Project read;
   assert( read_project( path, read, error ) );
   assert( read.track_db == -6 && read.master_db == 3 );
+  Project effects;
+  effects.multi = true;
+  effects.track_gains = { 0, -6 };
+  effects.track_effects = { { 1, 0, 0, 0 }, { 0, 1, 0, 0 } };
+  effects.track_pre_gain = { { 12, 0, 0, 0 }, { 0, -3, 0, 0 } };
+  effects.master_effects = { 1, 0, 0, 0 };
+  effects.master_pre_gain = { 6, 0, 0, 0 };
+  auto effects_path = dir / "effects.samplerboy";
+  assert( save_project( effects_path, effects, error ) );
+  Project restored_effects;
+  assert( read_project( effects_path, restored_effects, error ) );
+  assert( restored_effects.track_effects == effects.track_effects );
+  assert( restored_effects.track_pre_gain == effects.track_pre_gain );
+  assert( restored_effects.master_effects == effects.master_effects );
+  assert( restored_effects.master_pre_gain == effects.master_pre_gain );
+  auto version20 = dir / "effects-v20.samplerboy";
+  {
+    std::ofstream file( version20 );
+    file << "SAMPLERBOY 20\n0 1 0 0\n0\n0 0 0 0\n0 0 0 0\n";
+  }
+  Project old_effects;
+  assert( read_project( version20, old_effects, error ) );
+  assert( old_effects.track_effects.size() == 1 &&
+          old_effects.track_effects[0][0] == 0 );
+  assert( old_effects.track_pre_gain.empty() &&
+          old_effects.master_pre_gain[0] == 0 );
   auto legacy_valid = dir / "old.samplerboy";
   {
     std::ofstream file( legacy_valid );

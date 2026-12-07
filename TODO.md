@@ -13,3 +13,4 @@
 - add track effects
   - add limiter
   - add compressor
+add looping
