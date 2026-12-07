@@ -1039,9 +1039,7 @@ int Application::run() {
                 : cherry_item + 1 + ( extract_chop_item >= 0 ) +
                     ( delete_chop_item >= 0 ) + ( delete_all_chops_item >= 0 );
             const int delete_item = rename_item + 1;
-            const int attack_item = delete_item + 1;
-            const int release_item = delete_item + 2;
-            const int last_item = release_item;
+            const int last_item = delete_item;
             if ( !menu_editing && ( up || repeat_up ) && menu_item > 0 )
               --menu_item;
             if ( !menu_editing && ( down || repeat_down ) &&
@@ -1052,9 +1050,6 @@ int Application::run() {
                    ( sampler && !group_edit && menu_item == link_item ) ||
                    ( menu_item == poly_item ) ||
                    ( sampler && menu_item == sample_rate_item ) ) )
-              menu_editing = !menu_editing;
-            if ( confirm &&
-                 ( menu_item == attack_item || menu_item == release_item ) )
               menu_editing = !menu_editing;
             if ( menu_item == 0 && menu_editing &&
                  ( left || right || repeat_left || repeat_right ) ) {
@@ -1200,28 +1195,6 @@ int Application::run() {
                                   static_cast<int>( choices.size() ) - 1 );
               lock();
               sampler_sound.set_sample_rate_reduction( choices[index] );
-              unlock();
-            }
-            if ( menu_editing &&
-                 ( menu_item == attack_item || menu_item == release_item ) &&
-                 ( left || right || up || down || repeat_left || repeat_right ||
-                   repeat_up || repeat_down ) ) {
-              const int delta = ( right || repeat_right ? 1
-                                  : left || repeat_left ? -1
-                                                        : 0 ) +
-                                ( up || repeat_up       ? 10
-                                  : down || repeat_down ? -10
-                                                        : 0 );
-              lock();
-              AudioSoundmaker * target = &current.edit_sound();
-              if ( multi_sampler )
-                if ( auto * pad = current.multisampler.pad(
-                       current.multisampler.active_pad() ) )
-                  target = &pad->sound;
-              if ( menu_item == attack_item )
-                target->set_attack_ms( target->attack_ms() + delta );
-              else
-                target->set_release_ms( target->release_ms() + delta );
               unlock();
             }
           }
@@ -2208,7 +2181,7 @@ int Application::run() {
             view.zoom( zoom_in, cherry_cursor );
           continue;
         }
-        int last_item = 3;
+        int last_item = 5;
         if ( ( sampler || multi_sampler ) && r2 ) {
           if ( left || right || repeat_left || repeat_right ) {
             lock();
@@ -2281,6 +2254,22 @@ int Application::run() {
             held_input = input;
             lock();
             adjust_pitch( current, ramp.initial() );
+            unlock();
+          } else if ( ( item == 4 || item == 5 ) &&
+                      ( left || right || up || down ) ) {
+            ramp.press( ( right || up ) ? 1 : -1, up || down, SDL_GetTicks() );
+            held_input = input;
+            lock();
+            AudioSoundmaker * target = &edit_sound;
+            if ( multi_sampler )
+              if ( auto * pad = current.multisampler.pad(
+                     current.multisampler.active_pad() ) )
+                target = &pad->sound;
+            const int delta = ramp.initial();
+            if ( item == 4 )
+              target->set_attack_ms( target->attack_ms() + delta );
+            else
+              target->set_release_ms( target->release_ms() + delta );
             unlock();
           }
         }
@@ -2377,6 +2366,23 @@ int Application::run() {
           adjust_stretch_bars( edit_sound, delta );
         else
           adjust_stretch_percent( edit_sound, delta );
+        unlock();
+      }
+    }
+    if ( navigation.page() == Page::Soundmaker && editing &&
+         ( item == 4 || item == 5 ) ) {
+      const int delta = ramp.poll( SDL_GetTicks() );
+      if ( delta ) {
+        lock();
+        AudioSoundmaker * target = &edit_sound;
+        if ( multi_sampler )
+          if ( auto * pad =
+                 current.multisampler.pad( current.multisampler.active_pad() ) )
+            target = &pad->sound;
+        if ( item == 4 )
+          target->set_attack_ms( target->attack_ms() + delta );
+        else
+          target->set_release_ms( target->release_ms() + delta );
         unlock();
       }
     }

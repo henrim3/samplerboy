@@ -398,33 +398,33 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
         }
       } else {
         const bool range_locked = state.group_edit && sampler;
-        line( 126, state.sample_filename.empty() ? "Embedded audio"
+        line( 122, state.sample_filename.empty() ? "Embedded audio"
                                                  : state.sample_filename );
         if ( range_locked )
           SDL_SetRenderDrawColor( renderer, 125, 130, 140, 255 );
-        line( 146,
-              std::string( state.item == 0 ? ( state.editing ? "* " : "> " )
-                                           : "  " ) +
-                "Start: " + std::to_string( sound.start() ) +
-                ( range_locked ? " (single only)" : "" ) );
-        line( 162,
-              std::string( state.item == 1 ? ( state.editing ? "* " : "> " )
-                                           : "  " ) +
-                "End:   " + std::to_string( sound.end() ) +
-                ( range_locked ? " (single only)" : "" ) );
+        auto row = [&]( int index, const std::string & value ) {
+          line( 134 + index * 12,
+                std::string( state.item == index
+                               ? ( state.editing ? "* " : "> " )
+                               : "  " ) +
+                  value );
+        };
+        row( 0, "Start: " + std::to_string( sound.start() ) +
+                  ( range_locked ? " (single only)" : "" ) );
+        row( 1, "End: " + std::to_string( sound.end() ) +
+                  ( range_locked ? " (single only)" : "" ) );
         if ( range_locked )
           SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
-        line( 178,
-              std::string( state.item == 2 ? ( state.editing ? "* " : "> " )
-                                           : "  " ) +
-                "Mode:  " + ( sound.gated() ? "Gated" : "One shot" ) );
-        line( 194,
-              std::string( state.item == 3 ? ( state.editing ? "* " : "> " )
-                                           : "  " ) +
-                "Pitch: " + std::to_string( sound.pitch() ) + " semitones" );
+        row( 2,
+             "Mode: " + std::string( sound.gated() ? "Gated" : "One shot" ) );
+        row( 3, "Pitch: " + std::to_string( sound.pitch() ) + " semitones" );
+        row( 4, "Attack: " + std::to_string( state.attack_ms ) + " ms" );
+        row( 5, "Release: " + std::to_string( state.release_ms ) + " ms" );
         if ( state.show_controls )
-          line( 220, sampler ? "A: Edit  X: Play  Y: Group"
-                             : "A: Edit  X: Play/Pause" );
+          line( 220, state.editing && ( state.item == 4 || state.item == 5 )
+                       ? "A/B: Done  L/R: Fine  U/D: Coarse"
+                     : sampler ? "A: Edit  X: Play  Y: Group"
+                               : "A: Edit  X: Play/Pause" );
       }
     }
   } else {

@@ -82,7 +82,14 @@ inline bool SDL_CreateWindowAndRenderer( const char * title, int width,
 inline void SDL_RenderDebugText( SDL_Renderer * renderer, float x, float y,
                                  const char * text ) {
   Uint8 red, green, blue, alpha;
-  if ( SDL_GetRenderDrawColor( renderer, &red, &green, &blue, &alpha ) == 0 )
-    stringRGBA( renderer, static_cast<Sint16>( x ), static_cast<Sint16>( y ),
-                text, red, green, blue, alpha );
+  float scale_x, scale_y;
+  SDL_RenderGetScale( renderer, &scale_x, &scale_y );
+  constexpr float text_scale = 0.75f;
+  if ( SDL_GetRenderDrawColor( renderer, &red, &green, &blue, &alpha ) == 0 ) {
+    SDL_RenderSetScale( renderer, scale_x * text_scale, scale_y * text_scale );
+    stringRGBA( renderer, static_cast<Sint16>( x / text_scale ),
+                static_cast<Sint16>( y / text_scale ), text, red, green, blue,
+                alpha );
+    SDL_RenderSetScale( renderer, scale_x, scale_y );
+  }
 }
