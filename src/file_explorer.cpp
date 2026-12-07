@@ -45,6 +45,8 @@ void FileExplorer::load( const std::filesystem::path & path ) {
     }
   }
   _path = path;
+  if ( _tab_index == 0 )
+    _regular_path = path;
   _entries = std::move( entries );
   _selected = 0;
   sort_entries();
@@ -161,16 +163,42 @@ bool FileExplorer::add_favorite() {
   return true;
 }
 
-bool FileExplorer::cycle_favorite( int direction ) {
+bool FileExplorer::remove_favorite() {
+  const auto directory = normalized( _path );
+  auto favorite = std::find( _favorites.begin(), _favorites.end(), directory );
+  if ( favorite == _favorites.end() ) {
+    _message = "Not a favorite";
+    return false;
+  }
+  const size_t index = static_cast<size_t>( favorite - _favorites.begin() );
+  const bool removing_active_tab = _tab_index == index + 1;
+  _favorites.erase( favorite );
+  if ( removing_active_tab ) {
+    _regular_path = _path;
+    _tab_index = 0;
+  } else if ( _tab_index > index + 1 )
+    --_tab_index;
+  std::ofstream favorites( favorites_file(), std::ios::trunc );
+  for ( const auto & path : _favorites )
+    favorites << std::quoted( path.u8string() ) << '\n';
+  _message = favorites ? "Removed favorite" : "Favorite removed; save failed";
+  return true;
+}
+
+bool FileExplorer::is_favorite() const {
+  const auto directory = normalized( _path );
+  return std::find( _favorites.begin(), _favorites.end(), directory ) !=
+         _favorites.end();
+}
+
+bool FileExplorer::cycle_tab( int direction ) {
   if ( _favorites.empty() || direction == 0 )
     return false;
-  const auto current = normalized( _path );
-  auto it = std::find( _favorites.begin(), _favorites.end(), current );
-  size_t index = it == _favorites.end()
-                   ? ( direction > 0 ? _favorites.size() - 1 : 0 )
-                   : static_cast<size_t>( it - _favorites.begin() );
-  index = direction > 0 ? ( index + 1 ) % _favorites.size()
-                        : ( index + _favorites.size() - 1 ) % _favorites.size();
-  load( _favorites[index] );
-  return _path == _favorites[index];
+  const size_t count = tab_count();
+  _tab_index = direction > 0 ? ( _tab_index + 1 ) % count
+                             : ( _tab_index + count - 1 ) % count;
+  const auto & path =
+    _tab_index == 0 ? _regular_path : _favorites[_tab_index - 1];
+  load( path );
+  return _path == path;
 }

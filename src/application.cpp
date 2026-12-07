@@ -441,7 +441,7 @@ int Application::run() {
         continue;
       if ( navigation.page() == Page::FileExplorer && r2 && ( left || right ) &&
            menu == Menu::None && !popup && !select_control.held() ) {
-        if ( explorer.cycle_favorite( right ? 1 : -1 ) )
+        if ( explorer.cycle_tab( right ? 1 : -1 ) )
           message.clear();
         else
           message = explorer.favorite_count() ? explorer.message()
@@ -723,17 +723,23 @@ int Application::run() {
             settings.show_controls = !settings.show_controls;
         } else if ( navigation.page() == Page::FileExplorer ) {
           menu_item = std::min( menu_item, 2 );
-          if ( menu_item == 2 ) {
-            if ( up )
-              --menu_item;
-            else if ( confirm ) {
-              explorer.add_favorite();
+          if ( !menu_editing && up && menu_item > 0 )
+            --menu_item;
+          if ( !menu_editing && down && menu_item < 2 )
+            ++menu_item;
+          if ( confirm && menu_item == 2 ) {
+            if ( !menu_editing ) {
+              if ( explorer.is_favorite() )
+                explorer.remove_favorite();
+              else
+                explorer.add_favorite();
               message = explorer.message();
               menu = Menu::None;
               menu_item = 0;
             }
           } else {
-            select_menu_item( menu_item, menu_editing, 1, up, down, confirm );
+            if ( confirm )
+              menu_editing = !menu_editing;
             if ( menu_editing && ( left || right ) ) {
               if ( menu_item == 0 ) {
                 int sort = static_cast<int>( explorer.sort() );

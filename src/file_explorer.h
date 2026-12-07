@@ -15,7 +15,15 @@ public:
     load( path );
   }
   bool add_favorite();
-  bool cycle_favorite( int direction );
+  bool remove_favorite();
+  bool cycle_tab( int direction );
+  bool is_favorite() const;
+  size_t tab_index() const {
+    return _tab_index + 1;
+  }
+  size_t tab_count() const {
+    return _favorites.size() + 1;
+  }
   size_t favorite_count() const {
     return _favorites.size();
   }
@@ -46,8 +54,10 @@ private:
   void load( const std::filesystem::path & path );
   void sort_entries();
   std::filesystem::path _path;
+  std::filesystem::path _regular_path;
   std::vector<std::filesystem::directory_entry> _entries;
   std::vector<std::filesystem::path> _favorites;
+  size_t _tab_index = 0;
   size_t _selected = 0;
   FileSort _sort = FileSort::Alphabetical;
   bool _descending = false;

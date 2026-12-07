@@ -224,7 +224,8 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
     if ( show_controls )
       line( 164, "Up/Down: Choose  A: Select" );
   } else if ( navigation.page() == Page::FileExplorer ) {
-    line( 4, "File Explorer" );
+    line( 4, "File Explorer   Tab " + std::to_string( explorer.tab_index() ) +
+               "/" + std::to_string( explorer.tab_count() ) );
     auto path = explorer.path().u8string();
     if ( path.size() > 39 )
       path = "..." + path.substr( path.size() - 36 );
@@ -265,7 +266,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
     line( show_controls ? 202 : 220,
           message.empty() ? explorer.message() : message );
     if ( show_controls )
-      line( 220, "R2+L/R: Favorites  A: Open  B: Back" );
+      line( 220, "R2+L/R: Tabs  A: Open  B: Back" );
   } else if ( navigation.page() == Page::Soundmaker ||
               navigation.page() == Page::Chop ||
               navigation.page() == Page::TimeStretch ) {
@@ -941,7 +942,8 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
               names[static_cast<int>( explorer.sort() )],
             std::string( "Direction: " ) +
               ( explorer.descending() ? "Descending" : "Ascending" ),
-            "Add current dir to favorites" },
+            explorer.is_favorite() ? "Remove current dir from favorites"
+                                   : "Add current dir to favorites" },
           menu_item, menu_editing, show_controls );
       } else if ( navigation.page() == Page::Sequencer ) {
         settings_menu(
