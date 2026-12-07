@@ -220,6 +220,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
     line( 88, std::string( startup_item == 0 ? "> " : "  " ) + "New project" );
     line( 108, std::string( startup_item == 1 ? "> " : "  " ) +
                  "Open existing project" );
+    line( 128, std::string( startup_item == 2 ? "> " : "  " ) + "Exit" );
     if ( show_controls )
       line( 164, "Up/Down: Choose  A: Select" );
   } else if ( navigation.page() == Page::FileExplorer ) {
@@ -876,7 +877,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                                  navigation.page() == Page::Soundmaker &&
                                  has_soundmaker;
     menu_box( renderer, 50,
-              menu == Menu::Global ? 112
+              menu == Menu::Global ? 128
               : name_keyboard_menu ? 190
               : soundmaker_menu    ? 190
                                    : 150 );
@@ -888,8 +889,8 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
     } else if ( menu == Menu::Global ) {
       line( 70, "Global menu  " + system_usage() );
       const char * items[] = { "Settings", "Save project", "New project",
-                               "Quit" };
-      for ( int i = 0; i < 4; ++i )
+                               "Quit", "Start screen" };
+      for ( int i = 0; i < 5; ++i )
         line( 88.0f + i * 16,
               std::string( menu_item == i ? "> " : "  " ) + items[i] );
     } else if ( menu == Menu::Settings ) {

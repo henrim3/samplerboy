@@ -419,16 +419,6 @@ int Application::run() {
         navigation.handle( event );
       if ( navigation.page() != Page::Soundmaker )
         group_edit = false;
-      if ( y && navigation.page() == Page::FileExplorer &&
-           startup_file_browser ) {
-        popup = false;
-        startup_file_browser = false;
-        menu = Menu::None;
-        menu_editing = false;
-        menu_item = 0;
-        navigation.show( Page::Startup );
-        continue;
-      }
       if ( cancel_save && navigation.page() == Page::Soundmaker &&
            menu == Menu::None && !cherry_pick && !lazy_chop_edit &&
            has_soundmaker ) {
@@ -664,11 +654,11 @@ int Application::run() {
           } else
             menu = Menu::None;
         } else if ( menu == Menu::Global ) {
-          if ( menu_item > 3 )
+          if ( menu_item > 4 )
             menu_item = 0;
           if ( up && menu_item > 0 )
             --menu_item;
-          if ( down && menu_item < 3 )
+          if ( down && menu_item < 4 )
             ++menu_item;
           if ( confirm ) {
             if ( menu_item == 1 ) {
@@ -685,6 +675,11 @@ int Application::run() {
             } else if ( menu_item == 3 ) {
               menu = Menu::QuitProject;
               menu_item = 0;
+            } else if ( menu_item == 4 ) {
+              menu = Menu::None;
+              menu_item = 0;
+              menu_editing = false;
+              navigation.show( Page::Startup );
             }
           }
         } else if ( menu == Menu::QuitProject ) {
@@ -716,6 +711,7 @@ int Application::run() {
           if ( menu_editing && ( left || right ) )
             settings.show_controls = !settings.show_controls;
         } else if ( navigation.page() == Page::FileExplorer ) {
+          menu_item = std::min( menu_item, 1 );
           select_menu_item( menu_item, menu_editing, 1, up, down, confirm );
           if ( menu_editing && ( left || right ) ) {
             if ( menu_item == 0 ) {
@@ -1103,12 +1099,14 @@ int Application::run() {
             tracks.master.set_master_db( tracks.master.master_db() + delta );
         }
       } else if ( navigation.page() == Page::Startup ) {
-        if ( up || down )
-          startup_item = startup_item == 0 ? 1 : 0;
+        if ( up )
+          startup_item = ( startup_item + 2 ) % 3;
+        else if ( down )
+          startup_item = ( startup_item + 1 ) % 3;
         if ( confirm ) {
           if ( startup_item == 0 )
             new_project();
-          else {
+          else if ( startup_item == 1 ) {
             const auto projects = std::filesystem::current_path() / "projects";
             std::error_code error;
             std::filesystem::create_directories( projects, error );
@@ -1120,7 +1118,8 @@ int Application::run() {
               navigation.show( Page::FileExplorer );
               message.clear();
             }
-          }
+          } else
+            running = false;
         }
       } else if ( navigation.page() == Page::FileExplorer ) {
         event_drag = false;

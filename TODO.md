@@ -7,7 +7,6 @@
 - zero crossings
 - sample rate per sampler
 - fix soundmaker playheads during sequence playback
-- better file explorer behavior after scrolling to bottom of screen
 - add favorite file locations
 - scroll long file names
 - switch random names to combinations of words
