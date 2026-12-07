@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -8,10 +9,16 @@
 
 using SampleRegion = std::pair<size_t, size_t>;
 using SequenceEvents = std::array<std::vector<std::uint16_t>, 65>;
+enum class StretchMode : int { Off, Percent, Beats };
+enum class StretchAlgorithm : int { Varispeed, Granular };
 struct SoundState {
   size_t start = 0, end = 0;
   int pitch = 0, tempo = 88, sequence_bars = 4;
   bool gated = false, chop_link = false, polyphonic = false;
+  StretchMode stretch_mode = StretchMode::Off;
+  StretchAlgorithm stretch_algorithm = StretchAlgorithm::Varispeed;
+  int stretch_percent = 100;
+  int stretch_beats = 1;
   SequenceEvents events{};
   std::vector<SequenceEvents> sequences;
   size_t active_sequence = 0;
@@ -20,6 +27,10 @@ struct SoundState {
     int pitch = 0;
     bool gated = false;
     bool polyphonic = false;
+    StretchMode stretch_mode = StretchMode::Off;
+    StretchAlgorithm stretch_algorithm = StretchAlgorithm::Varispeed;
+    int stretch_percent = 100;
+    int stretch_beats = 1;
   };
   std::vector<ChopParameters> chop_parameters;
   std::vector<SampleRegion> cherry_regions;
@@ -40,6 +51,25 @@ public:
   virtual void adjust_pitch( int semitones );
   virtual int pitch() const {
     return _pitch;
+  }
+  virtual StretchMode stretch_mode() const {
+    return _stretch_mode;
+  }
+  virtual int stretch_percent() const {
+    return _stretch_percent;
+  }
+  virtual int stretch_beats() const {
+    return _stretch_beats;
+  }
+  virtual StretchAlgorithm stretch_algorithm() const {
+    return _stretch_algorithm;
+  }
+  virtual void set_stretch_algorithm( StretchAlgorithm algorithm );
+  virtual void set_stretch_mode( StretchMode mode );
+  virtual void adjust_stretch_percent( int delta );
+  virtual void set_stretch_beats( int beats );
+  void set_tempo( int tempo ) {
+    _tempo = std::clamp( tempo, 40, 240 );
   }
   virtual bool sample_playing() const {
     if ( _playing )
@@ -163,17 +193,40 @@ public:
 protected:
   struct Voice {
     double position = 0, pitch_rate = 1, playback_rate = 1;
+    double elapsed = 0;
+    size_t start = 0;
     size_t end = 0, gate_ticks = 0;
+    StretchAlgorithm stretch_algorithm = StretchAlgorithm::Varispeed;
+    StretchMode stretch_mode = StretchMode::Off;
     bool playing = false;
   };
   void preserve_voice();
   void clear_voices();
+  virtual double stretch_rate( size_t start, size_t end ) const;
+  virtual double stretch_rate_for_row( size_t row, size_t start,
+                                       size_t end ) const {
+    return stretch_rate( start, end );
+  }
+  virtual StretchAlgorithm stretch_algorithm_for_row( size_t ) const {
+    return stretch_algorithm();
+  }
+  virtual StretchMode stretch_mode_for_row( size_t ) const {
+    return stretch_mode();
+  }
   std::shared_ptr<std::vector<float>> _samples =
     std::make_shared<std::vector<float>>();
   size_t _start = 0, _end = 0;
   double _position = 0, _pitch_rate = 1;
   double _playback_rate = 1;
   int _pitch = 0;
+  StretchMode _stretch_mode = StretchMode::Off;
+  StretchAlgorithm _stretch_algorithm = StretchAlgorithm::Varispeed;
+  int _stretch_percent = 100;
+  int _stretch_beats = 1;
+  double _elapsed = 0;
+  size_t _play_start = 0;
+  StretchAlgorithm _play_stretch_algorithm = StretchAlgorithm::Varispeed;
+  StretchMode _play_stretch_mode = StretchMode::Off;
   bool _gated = false, _playing = false, _polyphonic = false;
   std::array<Voice, 7> _voices{};
   size_t _play_end = 0;

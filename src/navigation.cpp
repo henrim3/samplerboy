@@ -47,6 +47,8 @@ const char * page_title( Page page ) {
       return "Soundmaker";
     case Page::Chop:
       return "Chop";
+    case Page::TimeStretch:
+      return "Time Stretch";
     case Page::Sequencer:
       return "Sequencer";
     case Page::EffectsMixer:

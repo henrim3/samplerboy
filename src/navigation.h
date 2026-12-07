@@ -6,6 +6,7 @@ enum class Page {
   Startup,
   Soundmaker,
   Chop,
+  TimeStretch,
   Sequencer,
   EffectsMixer,
   FileExplorer

@@ -3,8 +3,10 @@
 #include "load_wav.h"
 #include "waveform_view.h"
 #include <cassert>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <utility>
 
 int main() {
   AudioSoundmaker sequences;
@@ -26,6 +28,41 @@ int main() {
   resampled.render( resampled_audio, 4, 4 );
   assert( resampled_audio[0] == 0 && resampled_audio[2] == 0.5f &&
           resampled_audio[4] == 1 && resampled_audio[6] == 0.5f );
+
+  std::vector<float> tone( 1000 * 2 );
+  for ( size_t frame = 0; frame < 1000; ++frame ) {
+    const float sample = static_cast<float>(
+      std::sin( 2.0 * 3.141592653589793 * 50 * frame / 1000 ) );
+    tone[2 * frame] = tone[2 * frame + 1] = sample;
+  }
+  auto zero_crossings = []( const std::vector<float> & audio ) {
+    size_t count = 0;
+    for ( size_t frame = 1; frame < audio.size() / 2; ++frame )
+      count += audio[2 * ( frame - 1 )] <= 0 && audio[2 * frame] > 0;
+    return count;
+  };
+  AudioSoundmaker varispeed;
+  varispeed.set_samples( tone );
+  varispeed.set_sample_rate( 1000 );
+  varispeed.set_stretch_mode( StretchMode::Percent );
+  varispeed.adjust_stretch_percent( 100 );
+  varispeed.press();
+  std::vector<float> stretched_tone( 2000 * 2 );
+  varispeed.render( stretched_tone.data(), 2000, 1000 );
+  assert( !varispeed.sample_playing() );
+  const size_t varispeed_crossings = zero_crossings( stretched_tone );
+
+  AudioSoundmaker granular;
+  granular.set_samples( std::move( tone ) );
+  granular.set_sample_rate( 1000 );
+  granular.set_stretch_mode( StretchMode::Percent );
+  granular.adjust_stretch_percent( 100 );
+  granular.set_stretch_algorithm( StretchAlgorithm::Granular );
+  granular.press();
+  std::vector<float> granular_tone( 2000 * 2 );
+  granular.render( granular_tone.data(), 2000, 1000 );
+  assert( !granular.sample_playing() );
+  assert( zero_crossings( granular_tone ) > varispeed_crossings + 30 );
   WaveformView view;
   view.reset( 31200 );
   assert( view.scale( 1 ) == 25 && view.scale( -10 ) == -250 );

@@ -1,5 +1,6 @@
 #include "sampler_soundmaker.h"
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <utility>
 
@@ -11,6 +12,10 @@ SoundState SamplerSoundmaker::state() const {
   result.pitch = _main_pitch;
   result.gated = _main_gated;
   result.polyphonic = _main_polyphonic;
+  result.stretch_mode = _main_stretch_mode;
+  result.stretch_algorithm = _main_stretch_algorithm;
+  result.stretch_percent = _main_stretch_percent;
+  result.stretch_beats = _main_stretch_beats;
   if ( _chop_index ) {
     result.chops[_chop_index - 1] = { _start, _end };
     result.start = _main_start;
@@ -26,7 +31,13 @@ bool SamplerSoundmaker::apply_state( const SoundState & state ) {
        state.chop_parameters.size() != state.chops.size() )
     return false;
   for ( const auto & params : state.chop_parameters )
-    if ( params.pitch < -24 || params.pitch > 24 )
+    if ( params.pitch < -24 || params.pitch > 24 ||
+         static_cast<int>( params.stretch_mode ) < 0 ||
+         static_cast<int>( params.stretch_mode ) > 2 ||
+         static_cast<int>( params.stretch_algorithm ) < 0 ||
+         static_cast<int>( params.stretch_algorithm ) > 1 ||
+         params.stretch_percent < 25 || params.stretch_percent > 400 ||
+         params.stretch_beats < 1 || params.stretch_beats > 16 )
       return false;
   if ( !AudioSoundmaker::apply_state( state ) )
     return false;
@@ -34,12 +45,18 @@ bool SamplerSoundmaker::apply_state( const SoundState & state ) {
   _chop_parameters = state.chop_parameters;
   if ( _chop_parameters.empty() )
     _chop_parameters.resize( _chops.size(),
-                             { state.pitch, state.gated, state.polyphonic } );
+                             { state.pitch, state.gated, state.polyphonic,
+                               state.stretch_mode, state.stretch_algorithm,
+                               state.stretch_percent, state.stretch_beats } );
   _chop_link = state.chop_link;
   _chop_index = 0;
   _main_start = state.start;
   _main_end = state.end;
   _main_pitch = state.pitch;
+  _main_stretch_mode = state.stretch_mode;
+  _main_stretch_algorithm = state.stretch_algorithm;
+  _main_stretch_percent = state.stretch_percent;
+  _main_stretch_beats = state.stretch_beats;
   _main_gated = state.gated;
   _main_polyphonic = state.polyphonic;
   return true;
@@ -95,10 +112,84 @@ void SamplerSoundmaker::set_polyphonic( bool polyphonic ) {
   }
 }
 
+StretchMode SamplerSoundmaker::stretch_mode() const {
+  return _chop_index ? _chop_parameters[_chop_index - 1].stretch_mode
+                     : _main_stretch_mode;
+}
+int SamplerSoundmaker::stretch_percent() const {
+  return _chop_index ? _chop_parameters[_chop_index - 1].stretch_percent
+                     : _main_stretch_percent;
+}
+int SamplerSoundmaker::stretch_beats() const {
+  return _chop_index ? _chop_parameters[_chop_index - 1].stretch_beats
+                     : _main_stretch_beats;
+}
+StretchAlgorithm SamplerSoundmaker::stretch_algorithm() const {
+  return _chop_index ? _chop_parameters[_chop_index - 1].stretch_algorithm
+                     : _main_stretch_algorithm;
+}
+void SamplerSoundmaker::set_stretch_mode( StretchMode mode ) {
+  AudioSoundmaker::set_stretch_mode( mode );
+  if ( _chop_index )
+    _chop_parameters[_chop_index - 1].stretch_mode = mode;
+  else
+    _main_stretch_mode = mode;
+}
+void SamplerSoundmaker::set_stretch_algorithm( StretchAlgorithm algorithm ) {
+  AudioSoundmaker::set_stretch_algorithm( algorithm );
+  if ( _chop_index )
+    _chop_parameters[_chop_index - 1].stretch_algorithm = algorithm;
+  else
+    _main_stretch_algorithm = algorithm;
+}
+void SamplerSoundmaker::adjust_stretch_percent( int delta ) {
+  AudioSoundmaker::adjust_stretch_percent( delta );
+  if ( _chop_index )
+    _chop_parameters[_chop_index - 1].stretch_percent =
+      AudioSoundmaker::stretch_percent();
+  else
+    _main_stretch_percent = AudioSoundmaker::stretch_percent();
+}
+void SamplerSoundmaker::set_stretch_beats( int beats ) {
+  AudioSoundmaker::set_stretch_beats( beats );
+  if ( _chop_index )
+    _chop_parameters[_chop_index - 1].stretch_beats =
+      AudioSoundmaker::stretch_beats();
+  else
+    _main_stretch_beats = AudioSoundmaker::stretch_beats();
+}
+
 bool SamplerSoundmaker::polyphonic_for_row( size_t row ) const {
   return _chops.empty()
            ? _main_polyphonic
            : row < _chop_parameters.size() && _chop_parameters[row].polyphonic;
+}
+
+double SamplerSoundmaker::stretch_rate_for_row( size_t row, size_t start,
+                                                size_t end ) const {
+  if ( _chops.empty() || row >= _chop_parameters.size() )
+    return AudioSoundmaker::stretch_rate( start, end );
+  const auto mode = _chop_parameters[row].stretch_mode;
+  const double pitch_rate = std::pow( 2.0, _chop_parameters[row].pitch / 12.0 );
+  if ( mode == StretchMode::Off || start >= end )
+    return 1.0;
+  if ( mode == StretchMode::Percent )
+    return 100.0 / _chop_parameters[row].stretch_percent / pitch_rate;
+  const double target_frames = static_cast<double>( sample_rate() ) * 60.0 *
+                               _chop_parameters[row].stretch_beats /
+                               std::max( 1, tempo() );
+  return static_cast<double>( end - start ) / target_frames / pitch_rate;
+}
+StretchAlgorithm
+SamplerSoundmaker::stretch_algorithm_for_row( size_t row ) const {
+  return _chops.empty() || row >= _chop_parameters.size()
+           ? AudioSoundmaker::stretch_algorithm()
+           : _chop_parameters[row].stretch_algorithm;
+}
+StretchMode SamplerSoundmaker::stretch_mode_for_row( size_t row ) const {
+  return _chops.empty() || row >= _chop_parameters.size()
+           ? AudioSoundmaker::stretch_mode()
+           : _chop_parameters[row].stretch_mode;
 }
 
 void SamplerSoundmaker::adjust_start( int delta ) {
@@ -144,6 +235,10 @@ void SamplerSoundmaker::set_samples( std::vector<float> samples ) {
   _chop_index = 0;
   _chop_link = true;
   _main_pitch = AudioSoundmaker::pitch();
+  _main_stretch_mode = AudioSoundmaker::stretch_mode();
+  _main_stretch_algorithm = AudioSoundmaker::stretch_algorithm();
+  _main_stretch_percent = AudioSoundmaker::stretch_percent();
+  _main_stretch_beats = AudioSoundmaker::stretch_beats();
   _main_gated = AudioSoundmaker::gated();
   _main_polyphonic = AudioSoundmaker::polyphonic();
 }
@@ -154,6 +249,10 @@ void SamplerSoundmaker::share_samples( const AudioSoundmaker & other ) {
   _chop_index = 0;
   _chop_link = true;
   _main_pitch = AudioSoundmaker::pitch();
+  _main_stretch_mode = AudioSoundmaker::stretch_mode();
+  _main_stretch_algorithm = AudioSoundmaker::stretch_algorithm();
+  _main_stretch_percent = AudioSoundmaker::stretch_percent();
+  _main_stretch_beats = AudioSoundmaker::stretch_beats();
   _main_gated = AudioSoundmaker::gated();
   _main_polyphonic = AudioSoundmaker::polyphonic();
 }
@@ -235,6 +334,10 @@ SamplerSoundmaker SamplerSoundmaker::extract_current_range() const {
   if ( _end <= _start || _end > frames() )
     return extracted;
   const int extracted_pitch = pitch();
+  const auto extracted_stretch_mode = stretch_mode();
+  const auto extracted_stretch_algorithm = stretch_algorithm();
+  const int extracted_stretch_percent = stretch_percent();
+  const int extracted_stretch_beats = stretch_beats();
   const bool extracted_gated = gated();
   const bool extracted_polyphonic = polyphonic();
   extracted.set_samples( std::vector<float>(
@@ -242,6 +345,10 @@ SamplerSoundmaker SamplerSoundmaker::extract_current_range() const {
     samples().begin() + static_cast<std::ptrdiff_t>( _end * 2 ) ) );
   extracted.set_sample_rate( sample_rate() );
   extracted.adjust_pitch( extracted_pitch );
+  extracted.set_stretch_mode( extracted_stretch_mode );
+  extracted.set_stretch_algorithm( extracted_stretch_algorithm );
+  extracted.adjust_stretch_percent( extracted_stretch_percent - 100 );
+  extracted.set_stretch_beats( extracted_stretch_beats );
   extracted.set_gate( extracted_gated );
   extracted.set_polyphonic( extracted_polyphonic );
   return extracted;
@@ -253,7 +360,9 @@ void SamplerSoundmaker::set_chops( std::vector<SampleRegion> regions ) {
   _active_sequence = 0;
   _chops = std::move( regions );
   _chop_parameters.assign( _chops.size(),
-                           { _main_pitch, _main_gated, _main_polyphonic } );
+                           { _main_pitch, _main_gated, _main_polyphonic,
+                             _main_stretch_mode, _main_stretch_algorithm,
+                             _main_stretch_percent, _main_stretch_beats } );
 }
 bool SamplerSoundmaker::delete_chop( size_t index ) {
   if ( index >= _chops.size() )
@@ -267,6 +376,11 @@ bool SamplerSoundmaker::delete_chop( size_t index ) {
     AudioSoundmaker::adjust_pitch( _main_pitch - AudioSoundmaker::pitch() );
     AudioSoundmaker::set_gate( _main_gated );
     AudioSoundmaker::set_polyphonic( _main_polyphonic );
+    AudioSoundmaker::set_stretch_mode( _main_stretch_mode );
+    AudioSoundmaker::set_stretch_algorithm( _main_stretch_algorithm );
+    AudioSoundmaker::adjust_stretch_percent(
+      _main_stretch_percent - AudioSoundmaker::stretch_percent() );
+    AudioSoundmaker::set_stretch_beats( _main_stretch_beats );
   } else if ( _chop_index > index + 1 )
     --_chop_index;
   _sequences = { SequenceEvents{} };
@@ -280,6 +394,11 @@ void SamplerSoundmaker::clear_chops() {
     AudioSoundmaker::adjust_pitch( _main_pitch - AudioSoundmaker::pitch() );
     AudioSoundmaker::set_gate( _main_gated );
     AudioSoundmaker::set_polyphonic( _main_polyphonic );
+    AudioSoundmaker::set_stretch_mode( _main_stretch_mode );
+    AudioSoundmaker::set_stretch_algorithm( _main_stretch_algorithm );
+    AudioSoundmaker::adjust_stretch_percent(
+      _main_stretch_percent - AudioSoundmaker::stretch_percent() );
+    AudioSoundmaker::set_stretch_beats( _main_stretch_beats );
   }
   _chops.clear();
   _chop_parameters.clear();
@@ -296,7 +415,9 @@ bool SamplerSoundmaker::add_chops(
       return false;
   _chops.insert( _chops.end(), regions.begin(), regions.end() );
   _chop_parameters.resize( _chops.size(),
-                           { _main_pitch, _main_gated, _main_polyphonic } );
+                           { _main_pitch, _main_gated, _main_polyphonic,
+                             _main_stretch_mode, _main_stretch_algorithm,
+                             _main_stretch_percent, _main_stretch_beats } );
   return true;
 }
 void SamplerSoundmaker::select_chop( int direction ) {
@@ -313,11 +434,19 @@ void SamplerSoundmaker::select_chop( int direction ) {
     _main_pitch = AudioSoundmaker::pitch();
     _main_gated = AudioSoundmaker::gated();
     _main_polyphonic = AudioSoundmaker::polyphonic();
+    _main_stretch_mode = AudioSoundmaker::stretch_mode();
+    _main_stretch_algorithm = AudioSoundmaker::stretch_algorithm();
+    _main_stretch_percent = AudioSoundmaker::stretch_percent();
+    _main_stretch_beats = AudioSoundmaker::stretch_beats();
   } else {
     _chops[_chop_index - 1] = { _start, _end };
     _chop_parameters[_chop_index - 1] = { AudioSoundmaker::pitch(),
                                           AudioSoundmaker::gated(),
-                                          AudioSoundmaker::polyphonic() };
+                                          AudioSoundmaker::polyphonic(),
+                                          AudioSoundmaker::stretch_mode(),
+                                          AudioSoundmaker::stretch_algorithm(),
+                                          AudioSoundmaker::stretch_percent(),
+                                          AudioSoundmaker::stretch_beats() };
   }
   _chop_index = next;
   if ( next == 0 ) {
@@ -326,6 +455,11 @@ void SamplerSoundmaker::select_chop( int direction ) {
     AudioSoundmaker::adjust_pitch( _main_pitch - AudioSoundmaker::pitch() );
     AudioSoundmaker::set_gate( _main_gated );
     AudioSoundmaker::set_polyphonic( _main_polyphonic );
+    AudioSoundmaker::set_stretch_mode( _main_stretch_mode );
+    AudioSoundmaker::set_stretch_algorithm( _main_stretch_algorithm );
+    AudioSoundmaker::adjust_stretch_percent(
+      _main_stretch_percent - AudioSoundmaker::stretch_percent() );
+    AudioSoundmaker::set_stretch_beats( _main_stretch_beats );
   } else {
     _start = _chops[next - 1].first;
     _end = _chops[next - 1].second;
@@ -333,6 +467,15 @@ void SamplerSoundmaker::select_chop( int direction ) {
                                    AudioSoundmaker::pitch() );
     AudioSoundmaker::set_gate( _chop_parameters[next - 1].gated );
     AudioSoundmaker::set_polyphonic( _chop_parameters[next - 1].polyphonic );
+    AudioSoundmaker::set_stretch_mode(
+      _chop_parameters[next - 1].stretch_mode );
+    AudioSoundmaker::set_stretch_algorithm(
+      _chop_parameters[next - 1].stretch_algorithm );
+    AudioSoundmaker::adjust_stretch_percent(
+      _chop_parameters[next - 1].stretch_percent -
+      AudioSoundmaker::stretch_percent() );
+    AudioSoundmaker::set_stretch_beats(
+      _chop_parameters[next - 1].stretch_beats );
   }
   _playing = false;
 }

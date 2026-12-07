@@ -19,6 +19,14 @@ public:
   bool gated() const override;
   bool polyphonic() const override;
   void set_polyphonic( bool polyphonic ) override;
+  StretchMode stretch_mode() const override;
+  int stretch_percent() const override;
+  int stretch_beats() const override;
+  StretchAlgorithm stretch_algorithm() const override;
+  void set_stretch_mode( StretchMode mode ) override;
+  void set_stretch_algorithm( StretchAlgorithm algorithm ) override;
+  void adjust_stretch_percent( int delta ) override;
+  void set_stretch_beats( int beats ) override;
   bool chop_link() const {
     return _chop_link;
   }
@@ -39,6 +47,10 @@ public:
     return _chops.empty() ? 1 : _chops.size();
   }
   bool polyphonic_for_row( size_t row ) const override;
+  double stretch_rate_for_row( size_t row, size_t start,
+                               size_t end ) const override;
+  StretchAlgorithm stretch_algorithm_for_row( size_t row ) const override;
+  StretchMode stretch_mode_for_row( size_t row ) const override;
   std::pair<size_t, size_t> sequence_range( size_t row ) const override;
   size_t chop_index() const {
     return _chop_index;
@@ -55,6 +67,10 @@ private:
   std::vector<SoundState::ChopParameters> _chop_parameters;
   size_t _chop_index = 0, _main_start = 0, _main_end = 0;
   int _main_pitch = 0;
+  StretchMode _main_stretch_mode = StretchMode::Off;
+  StretchAlgorithm _main_stretch_algorithm = StretchAlgorithm::Varispeed;
+  int _main_stretch_percent = 100;
+  int _main_stretch_beats = 1;
   bool _main_gated = false, _main_polyphonic = false;
   bool _chop_link = true;
 };

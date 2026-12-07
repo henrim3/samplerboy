@@ -90,6 +90,38 @@ int Application::run() {
       } );
     }
   };
+  auto adjust_stretch_type = []( AudioSoundmaker & sound, int delta ) {
+    const StretchMode current = sound.stretch_mode();
+    const int type = current == StretchMode::Off       ? 0
+                     : current == StretchMode::Percent ? 1
+                                                       : 2;
+    const int next = std::clamp( type + ( delta > 0 ? 1 : -1 ), 0, 2 );
+    if ( next == 0 )
+      sound.set_stretch_mode( StretchMode::Off );
+    else if ( next == 1 )
+      sound.set_stretch_mode( StretchMode::Percent );
+    else if ( type != 2 )
+      sound.set_stretch_mode( StretchMode::Beats );
+  };
+  auto adjust_stretch_bars = []( AudioSoundmaker & sound, int delta ) {
+    const int beats = sound.stretch_beats();
+    const int bars = beats / 4;
+    const int remainder = beats % 4;
+    const int next_bars = std::clamp( bars + ( delta > 0 ? 1 : -1 ), 0, 4 );
+    sound.set_stretch_beats( std::clamp( next_bars * 4 + remainder, 1, 16 ) );
+  };
+  auto adjust_stretch_beats = []( AudioSoundmaker & sound, int delta ) {
+    const int beats = sound.stretch_beats();
+    const int bars = beats / 4;
+    const int remainder = beats % 4;
+    const int next_remainder =
+      std::clamp( remainder + ( delta > 0 ? 1 : -1 ), 0, 3 );
+    sound.set_stretch_beats( std::clamp( bars * 4 + next_remainder, 1, 16 ) );
+  };
+  auto adjust_stretch_percent = []( AudioSoundmaker & sound, int delta ) {
+    if ( sound.stretch_mode() == StretchMode::Percent )
+      sound.adjust_stretch_percent( delta );
+  };
   auto toggle_gate = [&]( Soundmaker & maker ) {
     if ( maker.is_multisampler ) {
       maker.sound().toggle_gate();
@@ -302,12 +334,14 @@ int Application::run() {
           ramp.release();
         event_drag = false;
       }
-      if ( select && !lazy_chop_edit && !select_control.held() ) {
+      if ( select && !lazy_chop_edit &&
+           navigation.page() != Page::TimeStretch && !select_control.held() ) {
         select_control.press( SDL_GetTicks() );
         ramp.release();
         held_input = 0;
       }
       if ( select_up && !lazy_chop_edit &&
+           navigation.page() != Page::TimeStretch &&
            select_control.release( SDL_GetTicks(), menu ) ) {
         if ( chop_edit )
           chop_count = previous_chop_count;
@@ -806,9 +840,8 @@ int Application::run() {
                                   : sampler     ? link_item + 1
                                                 : 1;
             const int add_sample_item = 1;
-            const int cherry_item = multi_sampler ? -1
-                                    : sampler     ? poly_item + 1
-                                                  : 2;
+            const int stretch_page_item = multi_sampler ? 2 : poly_item + 1;
+            const int cherry_item = multi_sampler ? -1 : stretch_page_item + 1;
             const int extract_chop_item =
               sampler && !main_sampler ? cherry_item + 1 : -1;
             const int delete_chop_item =
@@ -820,7 +853,7 @@ int Application::run() {
                 : -1;
             const int delete_item =
               multi_sampler
-                ? 2
+                ? 3
                 : cherry_item + 1 + ( extract_chop_item >= 0 ) +
                     ( delete_chop_item >= 0 ) + ( delete_all_chops_item >= 0 );
             const int last_item = delete_item;
@@ -867,6 +900,13 @@ int Application::run() {
                         menu_item == add_sample_item ) {
               menu = Menu::None;
               navigation.show( Page::FileExplorer );
+            } else if ( confirm && !menu_editing &&
+                        menu_item == stretch_page_item ) {
+              menu = Menu::None;
+              menu_item = 0;
+              menu_editing = false;
+              navigation.show( Page::TimeStretch );
+              view.fit( edit_sound.start(), edit_sound.end() );
             } else if ( confirm && !menu_editing && menu_item == cherry_item ) {
               cherry_pick = true;
               group_edit = false;
@@ -1419,6 +1459,61 @@ int Application::run() {
         }
         if ( has_soundmaker && ( zoom_in || zoom_out ) )
           view.zoom( zoom_in, lazy_chop_edit ? cherry_cursor : sound.start() );
+      } else if ( navigation.page() == Page::TimeStretch ) {
+        event_drag = false;
+        if ( back ) {
+          navigation.show( Page::Soundmaker );
+          menu_item = 0;
+          menu_editing = false;
+          ramp.release();
+          held_input = 0;
+        } else if ( confirm ) {
+          menu_editing = !menu_editing;
+          ramp.release();
+          held_input = 0;
+        } else if ( !menu_editing && up && menu_item > 0 ) {
+          --menu_item;
+        } else if ( !menu_editing && down &&
+                    menu_item <
+                      ( edit_sound.stretch_mode() == StretchMode::Beats
+                          ? 3
+                          : 2 ) ) {
+          ++menu_item;
+        } else if ( menu_editing && menu_item == 0 &&
+                    ( left || right || up || down ) ) {
+          ramp.press( ( right || up ) ? 1 : -1, up || down, SDL_GetTicks() );
+          held_input = input;
+          const int delta = ( right || up ) ? 1 : -1;
+          lock();
+          adjust_stretch_type( edit_sound, delta );
+          unlock();
+        } else if ( menu_editing && menu_item == 1 &&
+                    ( left || right || up || down ) && input != held_input ) {
+          held_input = input;
+          lock();
+          edit_sound.set_stretch_algorithm( edit_sound.stretch_algorithm() ==
+                                                StretchAlgorithm::Varispeed
+                                              ? StretchAlgorithm::Granular
+                                              : StretchAlgorithm::Varispeed );
+          unlock();
+        } else if ( menu_editing && ( menu_item == 2 || menu_item == 3 ) &&
+                    ( left || right || up || down ) ) {
+          ramp.press( ( right || up ) ? 1 : -1, up || down, SDL_GetTicks() );
+          held_input = input;
+          const int delta = up ? 10 : down ? -10 : right ? 1 : -1;
+          lock();
+          if ( menu_item == 3 )
+            adjust_stretch_beats( edit_sound, delta );
+          else if ( edit_sound.stretch_mode() == StretchMode::Beats )
+            adjust_stretch_bars( edit_sound, delta );
+          else
+            adjust_stretch_percent( edit_sound, delta );
+          unlock();
+        } else if ( trigger ) {
+          lock();
+          edit_sound.toggle_playback();
+          unlock();
+        }
       } else if ( navigation.page() == Page::Soundmaker ) {
         event_drag = false;
         if ( cherry_pick ) {
@@ -1737,7 +1832,8 @@ int Application::run() {
         cherry_seek_cursor = cherry_cursor;
       }
     }
-    if ( !cherry_pick && select_control.update( SDL_GetTicks(), menu ) ) {
+    if ( !cherry_pick && navigation.page() != Page::TimeStretch &&
+         select_control.update( SDL_GetTicks(), menu ) ) {
       if ( chop_edit )
         chop_count = previous_chop_count;
       chop_edit = false;
@@ -1781,6 +1877,22 @@ int Application::run() {
       int delta = ramp.poll( SDL_GetTicks() );
       if ( delta )
         adjust_chop_mode( delta );
+    }
+    if ( navigation.page() == Page::TimeStretch && menu_editing &&
+         ( menu_item == 0 || menu_item == 2 || menu_item == 3 ) ) {
+      const int delta = ramp.poll( SDL_GetTicks() );
+      if ( delta ) {
+        lock();
+        if ( menu_item == 0 )
+          adjust_stretch_type( edit_sound, delta );
+        else if ( menu_item == 3 )
+          adjust_stretch_beats( edit_sound, delta );
+        else if ( edit_sound.stretch_mode() == StretchMode::Beats )
+          adjust_stretch_bars( edit_sound, delta );
+        else
+          adjust_stretch_percent( edit_sound, delta );
+        unlock();
+      }
     }
     if ( event_drag && navigation.page() == Page::Sequencer &&
          menu == Menu::None ) {
@@ -1830,6 +1942,7 @@ int Application::run() {
     }
     SequenceView sequence{};
     if ( navigation.page() == Page::Soundmaker ||
+         navigation.page() == Page::TimeStretch ||
          ( navigation.page() == Page::Chop && lazy_chop_edit ) ) {
       lock();
       sequence.playing = sound.transport_playing();

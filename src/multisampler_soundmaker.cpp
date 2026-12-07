@@ -51,6 +51,8 @@ void MultiSamplerSoundmaker::render( float * output, size_t count,
   std::fill_n( output, count * 2, 0.0f );
   if ( output_rate <= 0 )
     output_rate = _sample_rate;
+  for ( auto & entry : _pads )
+    entry.sound.set_tempo( _tempo );
   float sample[2];
   for ( size_t i = 0; i < count; ++i ) {
     if ( _transport && ( _phase == 0 || _trigger_step ) ) {

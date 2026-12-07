@@ -118,4 +118,28 @@ int main() {
   audio.press();
   audio.render( audio_out, 1 );
   assert( audio_out[0] == 9 && audio.frames() == 1 );
+
+  SamplerSoundmaker independent_stretch;
+  independent_stretch.set_samples( { 1, 1, 2, 2, 3, 3, 4, 4 } );
+  independent_stretch.set_stretch_mode( StretchMode::Percent );
+  independent_stretch.set_stretch_algorithm( StretchAlgorithm::Granular );
+  independent_stretch.adjust_stretch_percent( 50 );
+  independent_stretch.chop( 2 );
+  independent_stretch.select_chop( 1 );
+  independent_stretch.set_stretch_mode( StretchMode::Beats );
+  independent_stretch.set_stretch_algorithm( StretchAlgorithm::Varispeed );
+  independent_stretch.adjust_stretch_percent( -25 );
+  independent_stretch.set_stretch_beats( 13 );
+  independent_stretch.select_chop( -1 );
+  assert( independent_stretch.stretch_mode() == StretchMode::Percent );
+  assert( independent_stretch.stretch_algorithm() ==
+          StretchAlgorithm::Granular );
+  assert( independent_stretch.stretch_percent() == 150 );
+  independent_stretch.set_stretch_mode( StretchMode::Off );
+  independent_stretch.select_chop( 1 );
+  assert( independent_stretch.stretch_mode() == StretchMode::Beats );
+  assert( independent_stretch.stretch_algorithm() ==
+          StretchAlgorithm::Varispeed );
+  assert( independent_stretch.stretch_percent() == 125 );
+  assert( independent_stretch.stretch_beats() == 13 );
 }
