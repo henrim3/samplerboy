@@ -15,7 +15,8 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
   };
   if ( navigation.page() == Page::EffectsMixer ) {
     SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
-    line( 4, "Mixer" );
+    line( 4,
+          state.has_soundmaker ? "Mixer: " + state.soundmaker_name : "Mixer" );
     auto draw_meter = [&]( float x, float value ) {
       float db = value > 0 ? 20.0f * std::log10( value ) : -60.0f;
       float level = std::clamp( ( db + 60.0f ) / 60.0f, 0.0f, 1.0f );
