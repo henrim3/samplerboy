@@ -11,7 +11,8 @@ void Navigation::handle( const SDL_Event & event ) {
     const bool down = event.type == SDL_EVENT_KEY_DOWN;
     if ( event.key.keysym.sym == SDLK_P ) {
       _keyboard_r1 = down;
-    } else if ( down && !event.key.repeat && _keyboard_r1 ) {
+    } else if ( down && !event.key.repeat && _keyboard_r1 &&
+                _page != Page::Startup ) {
       if ( event.key.keysym.sym == SDLK_A )
         _page = Page::Soundmaker;
       if ( event.key.keysym.sym == SDLK_W )
@@ -26,7 +27,7 @@ void Navigation::handle( const SDL_Event & event ) {
     const bool down = event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
     if ( event.cbutton.button == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER ) {
       _gamepad_r1 = down;
-    } else if ( down && _gamepad_r1 ) {
+    } else if ( down && _gamepad_r1 && _page != Page::Startup ) {
       if ( event.cbutton.button == SDL_GAMEPAD_BUTTON_DPAD_LEFT )
         _page = Page::Soundmaker;
       if ( event.cbutton.button == SDL_GAMEPAD_BUTTON_DPAD_UP )
