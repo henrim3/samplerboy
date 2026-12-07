@@ -216,7 +216,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
       _peak_length = display_view.length();
     }
   }
-  SDL_SetRenderDrawColor( renderer, 25, 30, 40, 255 );
+  SDL_SetRenderDrawColor( renderer, 0, 0, 0, 255 );
   SDL_RenderClear( renderer );
   SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
   int output_width = 0, output_height = 0;

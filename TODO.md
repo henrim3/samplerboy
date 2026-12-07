@@ -18,7 +18,6 @@
 - switch delete cherry pick region to menu
 - add attack and release
 - switch background to black
-- duplicate sequence
 - sequencer select tool (copy, paste)
 - change order of multisampler samples
 - project saving not working on brick
