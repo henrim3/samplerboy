@@ -25,8 +25,13 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
              ? ( stretch_page ? "Time Stretch  " + state.soundmaker_name
                  : chop_page  ? "Chop  " + state.soundmaker_name
                  : sampler && sampler->chop_index()
-                   ? "Chop " + std::to_string( sampler->chop_index() ) + ": " +
-                       state.soundmaker_name
+                   ? state.soundmaker_name + " (" +
+                       std::to_string( sampler->chop_index() ) + "/" +
+                       std::to_string( sampler->chop_count() ) + ")"
+                 : state.multisampler
+                   ? state.soundmaker_name + " (" +
+                       std::to_string( state.sample_index ) + "/" +
+                       std::to_string( state.sample_count ) + ")"
                    : state.soundmaker_name )
              : ( stretch_page ? "Time Stretch  No soundmaker"
                  : chop_page  ? "Chop  No sampler"

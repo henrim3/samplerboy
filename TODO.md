@@ -11,6 +11,5 @@
 - scroll long file names
 - automatically open last project
 add looping
-- don't wrap around chops/multisampler samples
-- don't include file name in title next to multisampler /
+- don't include file name in title next to multisampler
 - show x/n on chop/multisampler page title

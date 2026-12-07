@@ -41,6 +41,7 @@ struct ScreenState {
   size_t selected_soundmaker, soundmaker_count, routed_track;
   std::string soundmaker_name;
   std::string sample_filename;
+  size_t sample_index = 0, sample_count = 0;
   bool cherry_pick = false, cherry_pending = false, cherry_exit = false;
   bool cherry_menu = false, cherry_menu_editing = false;
   bool cherry_create_chops = false;

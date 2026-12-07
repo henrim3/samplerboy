@@ -122,13 +122,14 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                 master_db, effect_slot, effect_option, mixer_levels,
                 track_gains, track_effects, master_effects, track_levels,
                 selected_soundmaker, soundmaker_count, routed_track,
-                soundmaker_name, sample_filename, cherry_pick, cherry_pending,
-                cherry_exit, cherry_menu, cherry_menu_editing,
-                cherry_create_chops, cherry_chops_available, cherry_menu_item,
-                cherry_start, cherry_position, cherry_selected, cherry_regions,
-                sampler_group, sampler_group_size, group_edit, delete_prompt,
-                multisampler, load_option, load_append_available,
-                lazy_chop_edit, chop_markers, chop_marker_selected, chop_cursor,
+                soundmaker_name, sample_filename, sample_index, sample_count,
+                cherry_pick, cherry_pending, cherry_exit, cherry_menu,
+                cherry_menu_editing, cherry_create_chops,
+                cherry_chops_available, cherry_menu_item, cherry_start,
+                cherry_position, cherry_selected, cherry_regions, sampler_group,
+                sampler_group_size, group_edit, delete_prompt, multisampler,
+                load_option, load_append_available, lazy_chop_edit,
+                chop_markers, chop_marker_selected, chop_cursor,
                 limiter_pre_gain, limiter_editing, limiter_meters,
                 compressor_settings, compressor_parameter, compressor_editing,
                 compressor_meters, equalizer_settings, equalizer_band,
@@ -231,12 +232,12 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
     line( 88, std::string( startup_item == 0 ? "> " : "  " ) + "New project" );
     line( 108, std::string( startup_item == 1 ? "> " : "  " ) +
                  "Open existing project" );
-    line( 128, std::string( startup_item == 2 ? "> " : "  " ) + "Exit" );
+    line( 128, std::string( startup_item == 2 ? "> " : "  " ) + "Quit" );
     if ( show_controls )
       line( 164, "Up/Down: Choose  A: Select" );
   } else if ( navigation.page() == Page::FileExplorer ) {
-    line( 4, "File Explorer   Tab " + std::to_string( explorer.tab_index() ) +
-               "/" + std::to_string( explorer.tab_count() ) );
+    line( 4, "File Explorer   (" + std::to_string( explorer.tab_index() ) +
+               "/" + std::to_string( explorer.tab_count() ) + ")" );
     auto path = explorer.path().u8string();
     if ( path.size() > 39 )
       path = "..." + path.substr( path.size() - 36 );

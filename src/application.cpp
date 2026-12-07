@@ -339,13 +339,13 @@ int Application::run() {
           ramp.release();
         event_drag = false;
       }
-      if ( select && !lazy_chop_edit &&
+      if ( select && navigation.page() != Page::Startup && !lazy_chop_edit &&
            navigation.page() != Page::TimeStretch && !select_control.held() ) {
         select_control.press( SDL_GetTicks() );
         ramp.release();
         held_input = 0;
       }
-      if ( select_up && !lazy_chop_edit &&
+      if ( select_up && navigation.page() != Page::Startup && !lazy_chop_edit &&
            navigation.page() != Page::TimeStretch &&
            select_control.release( SDL_GetTicks(), menu ) ) {
         if ( chop_edit )
@@ -2163,6 +2163,7 @@ int Application::run() {
       }
     }
     if ( !cherry_pick && navigation.page() != Page::TimeStretch &&
+         navigation.page() != Page::Startup &&
          select_control.update( SDL_GetTicks(), menu ) ) {
       if ( chop_edit )
         chop_count = previous_chop_count;
@@ -2395,8 +2396,9 @@ int Application::run() {
     if ( multi_sampler )
       if ( const auto * pad =
              current.multisampler.pad( current.multisampler.active_pad() ) ) {
-        screen_state.soundmaker_name += " / " + pad->name;
         screen_state.sample_filename = pad->name;
+        screen_state.sample_index = current.multisampler.active_pad() + 1;
+        screen_state.sample_count = current.multisampler.pads().size();
       }
     if ( screen_state.sample_filename.empty() )
       screen_state.sample_filename = current.filename;
