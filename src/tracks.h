@@ -23,6 +23,11 @@ struct Soundmaker {
       return multisampler;
     return is_sampler ? static_cast<AudioSoundmaker &>( sampler ) : audio;
   }
+  const AudioSoundmaker & sound() const {
+    if ( is_multisampler )
+      return multisampler;
+    return is_sampler ? static_cast<const AudioSoundmaker &>( sampler ) : audio;
+  }
   AudioSoundmaker & edit_sound() {
     if ( is_multisampler ) {
       auto * pad = multisampler.pad( multisampler.active_pad() );

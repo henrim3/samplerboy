@@ -378,7 +378,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
               ( sequence.bars == 1 ? " bar" : " bars" ),
             std::string( "X audition: " ) +
               ( sequence.gated_audition ? "Gated" : "Play/Stop" ),
-            "New sequence",
+            "Export sequence to WAV", "New sequence",
             sequence.count > 1
               ? "Delete sequence " + std::to_string( sequence.index + 1 )
               : "Delete sequence (keep one)" },

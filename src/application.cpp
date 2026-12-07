@@ -814,16 +814,24 @@ int Application::run() {
           if ( menu_item >= 4 ) {
             if ( !menu_editing && ( up || repeat_up ) && menu_item > 0 )
               --menu_item;
-            if ( !menu_editing && ( down || repeat_down ) && menu_item < 5 )
+            if ( !menu_editing && ( down || repeat_down ) && menu_item < 6 )
               ++menu_item;
             if ( confirm && !menu_editing && menu_item == 4 &&
                  has_soundmaker ) {
+              menu = Menu::None;
+              if ( export_sequence_wav( tracks, project_name,
+                                        std::filesystem::current_path() /
+                                          "exports",
+                                        stream, message ) )
+                popup = true;
+            } else if ( confirm && !menu_editing && menu_item == 5 &&
+                        has_soundmaker ) {
               lock();
               timeline.create_sequence();
               unlock();
               sequence_row = sequence_column = 0;
               event_drag = false;
-            } else if ( confirm && !menu_editing && menu_item == 5 &&
+            } else if ( confirm && !menu_editing && menu_item == 6 &&
                         has_soundmaker ) {
               if ( timeline.sequence_count() > 1 ) {
                 delete_target = DeleteTarget::Sequence;

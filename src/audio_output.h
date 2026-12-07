@@ -19,3 +19,6 @@ bool load_project_sound( const Project & project, AudioSoundmaker & sound,
                          SDL_AudioDeviceID stream, std::string & message );
 bool copy_sound( const AudioSoundmaker & source, AudioSoundmaker & target,
                  SDL_AudioDeviceID stream, std::string & message );
+bool export_sequence_wav( Tracks & tracks, const std::string & project_name,
+                          const std::filesystem::path & directory,
+                          SDL_AudioDeviceID stream, std::string & message );

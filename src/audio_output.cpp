@@ -3,6 +3,8 @@
 #include "multisampler_soundmaker.h"
 #include "sampler_soundmaker.h"
 #include <algorithm>
+#include <cmath>
+#include <fstream>
 #include <utility>
 
 static void SDLCALL audio_callback( void * data, Uint8 * bytes, int length ) {
@@ -107,4 +109,87 @@ bool copy_sound( const AudioSoundmaker & source, AudioSoundmaker & target,
     SDL_UnlockAudioDevice( stream );
   message.clear();
   return true;
+}
+
+static void write_u16( std::ostream & file, std::uint16_t value ) {
+  file.put( static_cast<char>( value ) );
+  file.put( static_cast<char>( value >> 8 ) );
+}
+
+static void write_u32( std::ostream & file, std::uint32_t value ) {
+  write_u16( file, static_cast<std::uint16_t>( value ) );
+  write_u16( file, static_cast<std::uint16_t>( value >> 16 ) );
+}
+
+bool export_sequence_wav( Tracks & tracks, const std::string & project_name,
+                          const std::filesystem::path & directory,
+                          SDL_AudioDeviceID stream, std::string & message ) {
+  constexpr int rate = 48000;
+  if ( tracks.soundmakers.empty() ) {
+    message = "No soundmakers to export";
+    return false;
+  }
+  const auto state = tracks.soundmakers.front()->sound().state();
+  const std::uint64_t frames = static_cast<std::uint64_t>( rate ) * 60 * 4 *
+                               state.sequence_bars / state.tempo;
+  if ( frames > ( UINT32_MAX - 36 ) / 4 ) {
+    message = "Sequence is too long to export";
+    return false;
+  }
+  std::error_code error;
+  std::filesystem::create_directories( directory, error );
+  if ( error ) {
+    message = "Could not create exports directory";
+    return false;
+  }
+  auto path = directory / ( project_name + ".wav" );
+  for ( size_t suffix = 1; std::filesystem::exists( path, error ); ++suffix ) {
+    if ( error ) {
+      message = "Could not check export filename";
+      return false;
+    }
+    path =
+      directory / ( project_name + " - " + std::to_string( suffix ) + ".wav" );
+  }
+  std::ofstream file( path, std::ios::binary );
+  if ( !file ) {
+    message = "Could not create WAV export";
+    return false;
+  }
+  file.write( "RIFF", 4 );
+  write_u32( file, static_cast<std::uint32_t>( 36 + frames * 4 ) );
+  file.write( "WAVEfmt ", 8 );
+  write_u32( file, 16 );
+  write_u16( file, 1 );
+  write_u16( file, 2 );
+  write_u32( file, rate );
+  write_u32( file, rate * 4 );
+  write_u16( file, 4 );
+  write_u16( file, 16 );
+  file.write( "data", 4 );
+  write_u32( file, static_cast<std::uint32_t>( frames * 4 ) );
+  float samples[1024];
+  if ( stream )
+    SDL_PauseAudioDevice( stream, 1 );
+  for ( auto & maker : tracks.soundmakers )
+    maker->sound().stop();
+  for ( auto & maker : tracks.soundmakers )
+    maker->sound().toggle_transport();
+  for ( std::uint64_t remaining = frames; remaining; ) {
+    const size_t count =
+      static_cast<size_t>( std::min<std::uint64_t>( remaining, 512 ) );
+    tracks.render( samples, count, rate );
+    for ( size_t i = 0; i < count * 2; ++i ) {
+      const auto sample = static_cast<std::int16_t>(
+        std::lrint( std::clamp( samples[i], -1.0f, 1.0f ) * 32767.0f ) );
+      write_u16( file, static_cast<std::uint16_t>( sample ) );
+    }
+    remaining -= count;
+  }
+  for ( auto & maker : tracks.soundmakers )
+    maker->sound().stop();
+  if ( stream )
+    SDL_PauseAudioDevice( stream, 0 );
+  message = file ? "Exported " + path.filename().string() : "WAV export failed";
+  return static_cast<bool>( file );
 }

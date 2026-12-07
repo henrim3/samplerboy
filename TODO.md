@@ -9,3 +9,16 @@
 - scroll long file names
 - automatically open last project
 - add looping
+- add ghost notes (onion skin)
+- change order of file explorer favorites
+- add battery indicator
+- show current soundmaker on tracks page
+- add chromatic soundmaker
+- add mute/solo track
+- switch delete cherry pick region to menu
+- add attack and release
+- switch background to black
+- double length, half length for sequences
+- duplicate sequence
+- sequencer select tool
+- change order of multisampler samples
