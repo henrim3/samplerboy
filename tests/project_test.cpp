@@ -64,18 +64,35 @@ int main() {
   Project effects;
   effects.multi = true;
   effects.track_gains = { 0, -6 };
-  effects.track_effects = { { 1, 0, 0, 0 }, { 0, 1, 0, 0 } };
+  effects.track_effects = { { 1, 2, 0, 0 }, { 0, 1, 0, 0 } };
   effects.track_pre_gain = { { 12, 0, 0, 0 }, { 0, -3, 0, 0 } };
+  effects.track_compressor = { { CompressorSettings{},
+                                 { -24, 80, 5, 250, 3 },
+                                 CompressorSettings{},
+                                 CompressorSettings{} },
+                               { CompressorSettings{}, CompressorSettings{},
+                                 CompressorSettings{}, CompressorSettings{} } };
   effects.master_effects = { 1, 0, 0, 0 };
   effects.master_pre_gain = { 6, 0, 0, 0 };
+  effects.master_compressor[0] = { -30, 60, 2, 400, -2 };
   auto effects_path = dir / "effects.samplerboy";
   assert( save_project( effects_path, effects, error ) );
   Project restored_effects;
   assert( read_project( effects_path, restored_effects, error ) );
   assert( restored_effects.track_effects == effects.track_effects );
   assert( restored_effects.track_pre_gain == effects.track_pre_gain );
+  assert( restored_effects.track_compressor[0][1].threshold_db == -24 &&
+          restored_effects.track_compressor[0][1].ratio_tenths == 80 &&
+          restored_effects.track_compressor[0][1].attack_ms == 5 &&
+          restored_effects.track_compressor[0][1].release_ms == 250 &&
+          restored_effects.track_compressor[0][1].post_gain_db == 3 );
   assert( restored_effects.master_effects == effects.master_effects );
   assert( restored_effects.master_pre_gain == effects.master_pre_gain );
+  assert( restored_effects.master_compressor[0].threshold_db == -30 &&
+          restored_effects.master_compressor[0].ratio_tenths == 60 &&
+          restored_effects.master_compressor[0].attack_ms == 2 &&
+          restored_effects.master_compressor[0].release_ms == 400 &&
+          restored_effects.master_compressor[0].post_gain_db == -2 );
   auto version20 = dir / "effects-v20.samplerboy";
   {
     std::ofstream file( version20 );

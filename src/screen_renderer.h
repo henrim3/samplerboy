@@ -59,7 +59,11 @@ struct ScreenState {
   size_t chop_marker_selected = 0, chop_cursor = 0;
   int limiter_pre_gain = 0;
   bool limiter_editing = false;
-  LimiterMeters limiter_meters;
+  EffectMeters limiter_meters;
+  CompressorSettings compressor_settings;
+  int compressor_parameter = 0;
+  bool compressor_editing = false;
+  EffectMeters compressor_meters;
 };
 
 class ScreenRenderer {
@@ -79,7 +83,7 @@ private:
   size_t _peak_begin = 0, _peak_length = 0;
   size_t _file_first = 0;
   MixerLevels _meter;
-  LimiterMeters _limiter_meter;
+  EffectMeters _effect_meter;
   const SamplerSoundmaker * _preview_sampler = nullptr;
   size_t _preview_start = 0, _preview_end = 0, _preview_selected = 0;
   int _preview_count = 0;

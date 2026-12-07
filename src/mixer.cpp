@@ -17,6 +17,11 @@ static void maximum( std::atomic<int> & meter, int value ) {
   }
 }
 
+Mixer::Mixer() {
+  for ( size_t slot = 0; slot < 4; ++slot )
+    set_compressor_settings( slot, {} );
+}
+
 void Mixer::set_track_db( int db ) {
   db = std::clamp( db, -60, 12 );
   _track_gain.store(
@@ -31,20 +36,58 @@ void Mixer::set_master_db( int db ) {
 }
 void Mixer::set_pre_gain_db( size_t slot, int db ) {
   db = std::clamp( db, -24, 24 );
-  _pre_gain[slot].store(
+  _pre_gain.at( slot ).store(
     static_cast<int>( std::pow( 10.0, db / 20.0 ) * 1000000 ) );
-  _pre_gain_db[slot].store( db );
+  _pre_gain_db.at( slot ).store( db );
 }
-LimiterMeters Mixer::take_limiter_meters( size_t slot ) {
-  return { _limiter_input.at( slot ).exchange( 0 ) / 1000000.0f,
-           _limiter_reduction.at( slot ).exchange( 0 ) / 1000.0f,
-           _limiter_output.at( slot ).exchange( 0 ) / 1000000.0f };
+CompressorSettings Mixer::compressor_settings( size_t slot ) const {
+  return { _threshold_db.at( slot ).load(), _ratio_tenths.at( slot ).load(),
+           _attack_ms.at( slot ).load(), _release_ms.at( slot ).load(),
+           _post_gain_db.at( slot ).load() };
+}
+void Mixer::set_compressor_settings( size_t slot,
+                                     const CompressorSettings & settings ) {
+  const int threshold = std::clamp( settings.threshold_db, -60, 0 );
+  const int ratio = std::clamp( settings.ratio_tenths, 10, 200 );
+  const int attack = std::clamp( settings.attack_ms, 1, 100 );
+  const int release = std::clamp( settings.release_ms, 10, 1000 );
+  const int post_gain = std::clamp( settings.post_gain_db, -24, 24 );
+  _threshold_db.at( slot ).store( threshold );
+  _ratio_tenths.at( slot ).store( ratio );
+  _attack_ms.at( slot ).store( attack );
+  _release_ms.at( slot ).store( release );
+  _post_gain_db.at( slot ).store( post_gain );
+  _attack_coefficient.at( slot ).store( static_cast<int>(
+    std::exp( -1.0 / ( attack * 0.001 * 48000 ) ) * 1000000 ) );
+  _release_coefficient.at( slot ).store( static_cast<int>(
+    std::exp( -1.0 / ( release * 0.001 * 48000 ) ) * 1000000 ) );
+  _post_gain.at( slot ).store(
+    static_cast<int>( std::pow( 10.0, post_gain / 20.0 ) * 1000000 ) );
+}
+EffectMeters Mixer::take_effect_meters( size_t slot ) {
+  return { _effect_input.at( slot ).exchange( 0 ) / 1000000.0f,
+           _effect_reduction.at( slot ).exchange( 0 ) / 1000.0f,
+           _effect_output.at( slot ).exchange( 0 ) / 1000000.0f };
 }
 void Mixer::process( float * stereo, size_t frames ) {
   float track = _track_gain.load( std::memory_order_relaxed ) / 1000000.0f;
   float master = _master_gain.load( std::memory_order_relaxed ) / 1000000.0f;
   float tl = 0, tr = 0, ml = 0, mr = 0;
-  std::array<float, 4> input_peaks{}, output_peaks{};
+  std::array<float, 4> pre_gain{}, post_gain{}, attack{}, release{};
+  std::array<int, 4> threshold{}, ratio{};
+  std::array<float, 4> input_peaks{}, reduction_peaks{}, output_peaks{};
+  for ( size_t slot = 0; slot < _effects.size(); ++slot ) {
+    pre_gain[slot] =
+      _pre_gain[slot].load( std::memory_order_relaxed ) / 1000000.0f;
+    post_gain[slot] =
+      _post_gain[slot].load( std::memory_order_relaxed ) / 1000000.0f;
+    threshold[slot] = _threshold_db[slot].load( std::memory_order_relaxed );
+    ratio[slot] = _ratio_tenths[slot].load( std::memory_order_relaxed );
+    attack[slot] =
+      _attack_coefficient[slot].load( std::memory_order_relaxed ) / 1000000.0f;
+    release[slot] =
+      _release_coefficient[slot].load( std::memory_order_relaxed ) / 1000000.0f;
+  }
   for ( size_t i = 0; i < frames; ++i ) {
     float l = stereo[2 * i] * track, r = stereo[2 * i + 1] * track;
     tl = std::max( tl, std::abs( l ) );
@@ -53,14 +96,38 @@ void Mixer::process( float * stereo, size_t frames ) {
     r *= master;
     for ( size_t slot = 0; slot < _effects.size(); ++slot )
       if ( _effects[slot] == Effect::Limiter ) {
-        const float gain =
-          _pre_gain[slot].load( std::memory_order_relaxed ) / 1000000.0f;
-        l *= gain;
-        r *= gain;
-        input_peaks[slot] = std::max(
-          input_peaks[slot], std::max( std::abs( l ), std::abs( r ) ) );
+        l *= pre_gain[slot];
+        r *= pre_gain[slot];
+        const float input = std::max( std::abs( l ), std::abs( r ) );
+        input_peaks[slot] = std::max( input_peaks[slot], input );
+        if ( input > 1.0f )
+          reduction_peaks[slot] =
+            std::max( reduction_peaks[slot], 20.0f * std::log10( input ) );
         l = std::clamp( l, -1.0f, 1.0f );
         r = std::clamp( r, -1.0f, 1.0f );
+        output_peaks[slot] = std::max(
+          output_peaks[slot], std::max( std::abs( l ), std::abs( r ) ) );
+      } else if ( _effects[slot] == Effect::Compressor ) {
+        l *= pre_gain[slot];
+        r *= pre_gain[slot];
+        input_peaks[slot] = std::max(
+          input_peaks[slot], std::max( std::abs( l ), std::abs( r ) ) );
+        const float detector = std::max( std::abs( l ), std::abs( r ) );
+        const float coefficient =
+          detector > _compressor_envelope[slot] ? attack[slot] : release[slot];
+        _compressor_envelope[slot] = coefficient * _compressor_envelope[slot] +
+                                     ( 1.0f - coefficient ) * detector;
+        const float envelope_db =
+          _compressor_envelope[slot] > 0.000001f
+            ? 20.0f * std::log10( _compressor_envelope[slot] )
+            : -120.0f;
+        const float over = std::max( 0.0f, envelope_db - threshold[slot] );
+        const float reduction =
+          over * ( 1.0f - 10.0f / std::max( ratio[slot], 10 ) );
+        reduction_peaks[slot] = std::max( reduction_peaks[slot], reduction );
+        const float gain = std::pow( 10.0f, -reduction / 20.0f );
+        l *= gain * post_gain[slot];
+        r *= gain * post_gain[slot];
         output_peaks[slot] = std::max(
           output_peaks[slot], std::max( std::abs( l ), std::abs( r ) ) );
       }
@@ -74,14 +141,12 @@ void Mixer::process( float * stereo, size_t frames ) {
   peak( _master_left, ml );
   peak( _master_right, mr );
   for ( size_t slot = 0; slot < _effects.size(); ++slot )
-    if ( _effects[slot] == Effect::Limiter ) {
-      peak( _limiter_input[slot], input_peaks[slot] );
-      peak( _limiter_output[slot], output_peaks[slot] );
-      const int reduction =
-        input_peaks[slot] > 1.0f
-          ? static_cast<int>( 20000.0f * std::log10( input_peaks[slot] ) )
-          : 0;
-      maximum( _limiter_reduction[slot], reduction );
+    if ( _effects[slot] == Effect::Limiter ||
+         _effects[slot] == Effect::Compressor ) {
+      peak( _effect_input[slot], input_peaks[slot] );
+      peak( _effect_output[slot], output_peaks[slot] );
+      maximum( _effect_reduction[slot],
+               static_cast<int>( reduction_peaks[slot] * 1000 ) );
     }
 }
 MixerLevels Mixer::take_levels() {

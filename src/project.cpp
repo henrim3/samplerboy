@@ -149,6 +149,8 @@ bool save_project( const std::filesystem::path & path, const Project & project,
            project.track_effects.size() != project.track_gains.size() ) ||
          ( !project.track_pre_gain.empty() &&
            project.track_pre_gain.size() != project.track_gains.size() ) ||
+         ( !project.track_compressor.empty() &&
+           project.track_compressor.size() != project.track_gains.size() ) ||
          project.soundmakers.size() > 256 ||
          ( !project.soundmakers.empty() &&
            project.selected >= project.soundmakers.size() ) ||
@@ -163,13 +165,42 @@ bool save_project( const std::filesystem::path & path, const Project & project,
       }
     for ( const auto & slots : project.track_effects )
       for ( int effect : slots )
-        if ( effect < 0 || effect > 1 ) {
+        if ( effect < 0 || effect > 2 ) {
           error = "Invalid track effect";
           return false;
         }
     for ( int effect : project.master_effects )
-      if ( effect < 0 || effect > 1 ) {
+      if ( effect < 0 || effect > 2 ) {
         error = "Invalid master effect";
+        return false;
+      }
+    auto valid_compressor = []( const CompressorSettings & settings ) {
+      return settings.threshold_db >= -60 && settings.threshold_db <= 0 &&
+             settings.ratio_tenths >= 10 && settings.ratio_tenths <= 200 &&
+             settings.attack_ms >= 1 && settings.attack_ms <= 100 &&
+             settings.release_ms >= 10 && settings.release_ms <= 1000 &&
+             settings.post_gain_db >= -24 && settings.post_gain_db <= 24;
+    };
+    for ( const auto & slots : project.track_compressor )
+      for ( const auto & settings : slots )
+        if ( !valid_compressor( settings ) ) {
+          error = "Invalid compressor settings";
+          return false;
+        }
+    for ( const auto & settings : project.master_compressor )
+      if ( !valid_compressor( settings ) ) {
+        error = "Invalid master compressor settings";
+        return false;
+      }
+    for ( const auto & slots : project.track_pre_gain )
+      for ( int db : slots )
+        if ( db < -24 || db > 24 ) {
+          error = "Invalid effect pre-gain";
+          return false;
+        }
+    for ( int db : project.master_pre_gain )
+      if ( db < -24 || db > 24 ) {
+        error = "Invalid master effect pre-gain";
         return false;
       }
     for ( const auto & maker : project.soundmakers ) {
@@ -190,17 +221,6 @@ bool save_project( const std::filesystem::path & path, const Project & project,
           error = "Invalid multisampler pad";
           return false;
         }
-        for ( const auto & slots : project.track_pre_gain )
-          for ( int db : slots )
-            if ( db < -24 || db > 24 ) {
-              error = "Invalid limiter pre-gain";
-              return false;
-            }
-        for ( int db : project.master_pre_gain )
-          if ( db < -24 || db > 24 ) {
-            error = "Invalid master limiter pre-gain";
-            return false;
-          }
         total += pad.audio.size();
       }
     }
@@ -235,7 +255,7 @@ bool save_project( const std::filesystem::path & path, const Project & project,
     return false;
   }
   if ( project.multi ) {
-    out << "SAMPLERBOY 21\n"
+    out << "SAMPLERBOY 22\n"
         << project.soundmakers.size() << ' ' << project.track_gains.size()
         << ' ' << project.selected << ' ' << project.master_db << '\n';
     for ( int gain : project.track_gains )
@@ -260,6 +280,21 @@ bool save_project( const std::filesystem::path & path, const Project & project,
     }
     for ( int db : project.master_pre_gain )
       out << db << ' ';
+    out << '\n';
+    auto write_compressor = [&]( const CompressorSettings & settings ) {
+      out << settings.threshold_db << ' ' << settings.ratio_tenths << ' '
+          << settings.attack_ms << ' ' << settings.release_ms << ' '
+          << settings.post_gain_db << ' ';
+    };
+    for ( size_t track = 0; track < project.track_gains.size(); ++track ) {
+      for ( size_t slot = 0; slot < 4; ++slot )
+        write_compressor( project.track_compressor.empty()
+                            ? CompressorSettings{}
+                            : project.track_compressor[track][slot] );
+      out << '\n';
+    }
+    for ( const auto & settings : project.master_compressor )
+      write_compressor( settings );
     out << '\n';
     for ( const auto & maker : project.soundmakers ) {
       std::ostringstream payload( std::ios::binary | std::ios::out );
@@ -312,7 +347,7 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
   if ( !( in >> magic >> version ) || magic != "SAMPLERBOY" )
     return fail();
   if ( version == 5 || version == 6 || version == 7 || version == 8 ||
-       version == 13 || version == 20 || version == 21 ) {
+       version == 13 || version == 20 || version == 21 || version == 22 ) {
     size_t makers, buses;
     candidate.multi = true;
     if ( !( in >> makers >> buses >> candidate.selected >>
@@ -329,10 +364,10 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
     if ( version >= 20 ) {
       for ( auto & slots : candidate.track_effects )
         for ( auto & effect : slots )
-          if ( !( in >> effect ) || effect < 0 || effect > 1 )
+          if ( !( in >> effect ) || effect < 0 || effect > 2 )
             return fail();
       for ( auto & effect : candidate.master_effects )
-        if ( !( in >> effect ) || effect < 0 || effect > 1 )
+        if ( !( in >> effect ) || effect < 0 || effect > 2 )
           return fail();
       if ( version >= 21 ) {
         candidate.track_pre_gain.resize( buses );
@@ -342,6 +377,26 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
               return fail();
         for ( auto & db : candidate.master_pre_gain )
           if ( !( in >> db ) || db < -24 || db > 24 )
+            return fail();
+      }
+      if ( version >= 22 ) {
+        candidate.track_compressor.resize( buses );
+        auto read_compressor = [&]( CompressorSettings & settings ) {
+          return in >> settings.threshold_db >> settings.ratio_tenths >>
+                   settings.attack_ms >> settings.release_ms >>
+                   settings.post_gain_db &&
+                 settings.threshold_db >= -60 && settings.threshold_db <= 0 &&
+                 settings.ratio_tenths >= 10 && settings.ratio_tenths <= 200 &&
+                 settings.attack_ms >= 1 && settings.attack_ms <= 100 &&
+                 settings.release_ms >= 10 && settings.release_ms <= 1000 &&
+                 settings.post_gain_db >= -24 && settings.post_gain_db <= 24;
+        };
+        for ( auto & slots : candidate.track_compressor )
+          for ( auto & settings : slots )
+            if ( !read_compressor( settings ) )
+              return fail();
+        for ( auto & settings : candidate.master_compressor )
+          if ( !read_compressor( settings ) )
             return fail();
       }
     }

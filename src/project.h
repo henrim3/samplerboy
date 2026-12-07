@@ -1,5 +1,6 @@
 #pragma once
 #include "audio_soundmaker.h"
+#include "mixer.h"
 #include <array>
 #include <filesystem>
 #include <string>
@@ -19,8 +20,10 @@ struct Project {
   std::vector<int> track_gains;
   std::vector<std::array<int, 4>> track_effects;
   std::vector<std::array<int, 4>> track_pre_gain;
+  std::vector<std::array<CompressorSettings, 4>> track_compressor;
   std::array<int, 4> master_effects{};
   std::array<int, 4> master_pre_gain{};
+  std::array<CompressorSettings, 4> master_compressor{};
   std::vector<Project> soundmakers;
   std::vector<Project> pads;
   std::string name;

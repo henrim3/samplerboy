@@ -131,7 +131,7 @@ int main() {
   limiter.process( limited, 1 );
   assert( std::abs( limited[0] - 1.0f ) < 0.001f );
   assert( std::abs( limited[1] + 1.0f ) < 0.001f );
-  auto limiter_meters = limiter.take_limiter_meters( 0 );
+  auto limiter_meters = limiter.take_effect_meters( 0 );
   assert( limiter_meters.input > 1.9f && limiter_meters.input < 2.1f );
   assert( limiter_meters.reduction_db > 5.8f &&
           limiter_meters.reduction_db < 6.2f );
@@ -140,8 +140,29 @@ int main() {
   float below_ceiling[] = { 0.5f, -0.25f };
   limiter.process( below_ceiling, 1 );
   assert( std::abs( below_ceiling[0] - 0.5f ) < 0.001f );
-  limiter_meters = limiter.take_limiter_meters( 0 );
+  limiter_meters = limiter.take_effect_meters( 0 );
   assert( limiter_meters.reduction_db == 0.0f );
   limiter.set_pre_gain_db( 0, 100 );
   assert( limiter.pre_gain_db( 0 ) == 24 );
+
+  Mixer compressor;
+  compressor.set_effect( 0, Effect::Compressor );
+  compressor.set_compressor_settings( 0, { -20, 40, 1, 100, 6 } );
+  std::array<float, 1024> compressed{};
+  for ( size_t frame = 0; frame < compressed.size() / 2; ++frame ) {
+    compressed[frame * 2] = 1.0f;
+    compressed[frame * 2 + 1] = 0.5f;
+  }
+  compressor.process( compressed.data(), compressed.size() / 2 );
+  assert( compressed[compressed.size() - 2] > 0.34f &&
+          compressed[compressed.size() - 2] < 0.37f );
+  assert( compressed[compressed.size() - 1] > 0.17f &&
+          compressed[compressed.size() - 1] < 0.19f );
+  const auto compressor_meters = compressor.take_effect_meters( 0 );
+  assert( compressor_meters.input == 1.0f );
+  assert( compressor_meters.reduction_db > 14.5f &&
+          compressor_meters.reduction_db < 15.5f );
+  assert( compressor_meters.output > 1.9f );
+  compressor.set_pre_gain_db( 0, 100 );
+  assert( compressor.pre_gain_db( 0 ) == 24 );
 }

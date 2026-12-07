@@ -128,7 +128,9 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                 sampler_group, sampler_group_size, group_edit, delete_prompt,
                 multisampler, load_option, load_append_available,
                 lazy_chop_edit, chop_markers, chop_marker_selected, chop_cursor,
-                limiter_pre_gain, limiter_editing, limiter_meters] = state;
+                limiter_pre_gain, limiter_editing, limiter_meters,
+                compressor_settings, compressor_parameter, compressor_editing,
+                compressor_meters] = state;
   if ( navigation.page() == Page::Chop && sampler &&
        chop_mode != ChopMode::Lazy && !lazy_chop_edit ) {
     if ( _preview_sampler != sampler ||
@@ -160,10 +162,12 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
   _meter.track_right = decay( _meter.track_right, mixer_levels.track_right );
   _meter.master_left = decay( _meter.master_left, mixer_levels.master_left );
   _meter.master_right = decay( _meter.master_right, mixer_levels.master_right );
-  _limiter_meter.input = decay( _limiter_meter.input, limiter_meters.input );
-  _limiter_meter.reduction_db =
-    decay( _limiter_meter.reduction_db, limiter_meters.reduction_db );
-  _limiter_meter.output = decay( _limiter_meter.output, limiter_meters.output );
+  const auto effect_meters =
+    navigation.page() == Page::Compressor ? compressor_meters : limiter_meters;
+  _effect_meter.input = decay( _effect_meter.input, effect_meters.input );
+  _effect_meter.reduction_db =
+    decay( _effect_meter.reduction_db, effect_meters.reduction_db );
+  _effect_meter.output = decay( _effect_meter.output, effect_meters.output );
   WaveformView display_view = view;
   if ( state.cherry_pick )
     display_view.follow( state.cherry_position );
@@ -883,20 +887,23 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
       master ? state.master_effects
              : state.track_effects[static_cast<size_t>( mixer_item )];
     for ( size_t slot = 0; slot < effects.size(); ++slot ) {
-      const char * name =
-        effects[slot] == Effect::Limiter ? "Limiter" : "Empty";
+      const char * name = effects[slot] == Effect::Limiter      ? "Limiter"
+                          : effects[slot] == Effect::Compressor ? "Compressor"
+                                                                : "Empty";
       line( 68.0f + slot * 28,
             std::string(
               state.effect_slot == static_cast<int>( slot ) ? "> " : "  " ) +
               "Slot " + std::to_string( slot + 1 ) + ": " + name );
     }
     if ( show_controls )
-      line( 220, "Up/Down: Slot  A: Choose  B: Mixer" );
+      line( 220, "Up/Down: Slot  A: Choose  X: Open  B: Mixer" );
   } else if ( navigation.page() == Page::EffectSelector ) {
     line( 4, "Choose effect" );
     line( 88, std::string( state.effect_option == 0 ? "> " : "  " ) + "None" );
     line( 108,
           std::string( state.effect_option == 1 ? "> " : "  " ) + "Limiter" );
+    line( 128, std::string( state.effect_option == 2 ? "> " : "  " ) +
+                 "Compressor" );
     if ( show_controls )
       line( 220, "Up/Down: Choose  A: Add  B: Back" );
   } else if ( navigation.page() == Page::Limiter ) {
@@ -916,22 +923,79 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
       SDL_RenderDebugText( renderer, x, 66, label );
       SDL_RenderDebugText( renderer, x, 194, reading.c_str() );
     };
-    const float input_db = _limiter_meter.input > 0
-                             ? 20.0f * std::log10( _limiter_meter.input )
+    const float input_db = _effect_meter.input > 0
+                             ? 20.0f * std::log10( _effect_meter.input )
                              : -60.0f;
-    const float output_db = _limiter_meter.output > 0
-                              ? 20.0f * std::log10( _limiter_meter.output )
+    const float output_db = _effect_meter.output > 0
+                              ? 20.0f * std::log10( _effect_meter.output )
                               : -60.0f;
     meter( 20, "INPUT", std::clamp( ( input_db + 60 ) / 66, 0.0f, 1.0f ), 1.0f,
            std::to_string( static_cast<int>( input_db ) ) + " dB" );
-    meter( 128, "REDUCTION", _limiter_meter.reduction_db, 24.0f,
-           std::to_string( static_cast<int>( _limiter_meter.reduction_db ) ) +
+    meter( 128, "REDUCTION", _effect_meter.reduction_db, 24.0f,
+           std::to_string( static_cast<int>( _effect_meter.reduction_db ) ) +
              " dB" );
     meter( 236, "OUTPUT", std::clamp( ( output_db + 60 ) / 66, 0.0f, 1.0f ),
            1.0f, std::to_string( static_cast<int>( output_db ) ) + " dB" );
     if ( show_controls )
       line( 220, limiter_editing ? "L/R: 1 dB  U/D: 5 dB  A: Done  B: Back"
                                  : "A: Edit pre-gain  B: Effects" );
+  } else if ( navigation.page() == Page::Compressor ) {
+    line( 4, "Compressor" );
+    const std::array<std::string, 6> parameters{
+      "Pre-gain: " + std::to_string( limiter_pre_gain ) + " dB",
+      "Threshold: " + std::to_string( compressor_settings.threshold_db ) +
+        " dB",
+      "Ratio: " + std::to_string( compressor_settings.ratio_tenths / 10 ) +
+        "." + std::to_string( compressor_settings.ratio_tenths % 10 ) + ":1",
+      "Attack: " + std::to_string( compressor_settings.attack_ms ) + " ms",
+      "Release: " + std::to_string( compressor_settings.release_ms ) + " ms",
+      "Post-gain: " + std::to_string( compressor_settings.post_gain_db ) +
+        " dB" };
+    for ( size_t i = 0; i < parameters.size(); ++i )
+      line( 28.0f + i * 14,
+            std::string( compressor_parameter == static_cast<int>( i )
+                           ? ( compressor_editing ? "* " : "> " )
+                           : "  " ) +
+              parameters[i] );
+    const float input_db = _effect_meter.input > 0
+                             ? 20.0f * std::log10( _effect_meter.input )
+                             : -60.0f;
+    const float output_db = _effect_meter.output > 0
+                              ? 20.0f * std::log10( _effect_meter.output )
+                              : -60.0f;
+    const std::array<std::string, 3> labels{ "INPUT", "REDUCTION", "OUTPUT" };
+    const std::array<float, 3> meter_values{
+      std::clamp( ( input_db + 60 ) / 66, 0.0f, 1.0f ),
+      std::clamp( _effect_meter.reduction_db / 24.0f, 0.0f, 1.0f ),
+      std::clamp( ( output_db + 60 ) / 66, 0.0f, 1.0f ) };
+    const std::array<int, 3> meter_db{
+      static_cast<int>( input_db ),
+      static_cast<int>( _effect_meter.reduction_db ),
+      static_cast<int>( output_db ) };
+    for ( size_t i = 0; i < labels.size(); ++i ) {
+      const float y = 122.0f + i * 24;
+      SDL_SetRenderDrawColor( renderer, 45, 50, 58, 255 );
+      SDL_FRect background{ 86, y, 150, 10 };
+      SDL_RenderFillRect( renderer, &background );
+      SDL_SetRenderDrawColor( renderer, 80, 220, 125, 255 );
+      SDL_FRect fill{ 86, y, 150 * meter_values[i], 10 };
+      SDL_RenderFillRect( renderer, &fill );
+      if ( i == 0 ) {
+        const float threshold_x =
+          86 + std::clamp( ( compressor_settings.threshold_db + 60 ) / 66.0f,
+                           0.0f, 1.0f ) *
+                 150;
+        SDL_SetRenderDrawColor( renderer, 255, 210, 70, 255 );
+        SDL_RenderLine( renderer, threshold_x, y - 2, threshold_x, y + 12 );
+      }
+      SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+      SDL_RenderDebugText( renderer, 4, y, labels[i].c_str() );
+      SDL_RenderDebugText( renderer, 246, y,
+                           ( std::to_string( meter_db[i] ) + " dB" ).c_str() );
+    }
+    if ( show_controls )
+      line( 220, compressor_editing ? "L/R Fine  U/D Coarse  A: Done  B: Back"
+                                    : "U/D: Parameter  A: Edit  B: Effects" );
   } else
     line( 110, navigation.title() );
   if ( menu != Menu::None ) {

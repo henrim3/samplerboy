@@ -41,8 +41,10 @@ int Application::run() {
     tracks.selected = 0;
     tracks.master.set_master_db( 0 );
     tracks.master.set_effects( {} );
-    for ( size_t slot = 0; slot < 4; ++slot )
+    for ( size_t slot = 0; slot < 4; ++slot ) {
       tracks.master.set_pre_gain_db( slot, 0 );
+      tracks.master.set_compressor_settings( slot, {} );
+    }
     unlock();
     has_soundmaker = sampler = multi_sampler = false;
     project_name =
@@ -534,6 +536,10 @@ int Application::run() {
                 for ( size_t slot = 0; slot < pre_gain.size(); ++slot )
                   pre_gain[slot] = bus->pre_gain_db( slot );
                 project.track_pre_gain.push_back( pre_gain );
+                std::array<CompressorSettings, 4> compressor{};
+                for ( size_t slot = 0; slot < compressor.size(); ++slot )
+                  compressor[slot] = bus->compressor_settings( slot );
+                project.track_compressor.push_back( compressor );
               }
               for ( size_t slot = 0; slot < project.master_effects.size();
                     ++slot )
@@ -543,6 +549,10 @@ int Application::run() {
                     ++slot )
                 project.master_pre_gain[slot] =
                   tracks.master.pre_gain_db( slot );
+              for ( size_t slot = 0; slot < project.master_compressor.size();
+                    ++slot )
+                project.master_compressor[slot] =
+                  tracks.master.compressor_settings( slot );
               lock();
               for ( const auto & maker : tracks.soundmakers ) {
                 Project saved;
@@ -1144,34 +1154,43 @@ int Application::run() {
           if ( effect == Effect::Limiter ) {
             limiter_editing = false;
             navigation.show( Page::Limiter );
+          } else if ( effect == Effect::Compressor ) {
+            compressor_parameter = 0;
+            compressor_editing = false;
+            navigation.show( Page::Compressor );
           }
         } else if ( confirm ) {
           lock();
-          const bool empty =
-            ( mixer_item < static_cast<int>( tracks.tracks.size() )
-                ? tracks.tracks[mixer_item]->effect(
-                    static_cast<size_t>( effect_slot ) )
-                : tracks.master.effect(
-                    static_cast<size_t>( effect_slot ) ) ) == Effect::None;
+          const Effect current_effect =
+            mixer_item < static_cast<int>( tracks.tracks.size() )
+              ? tracks.tracks[mixer_item]->effect(
+                  static_cast<size_t>( effect_slot ) )
+              : tracks.master.effect( static_cast<size_t>( effect_slot ) );
           unlock();
-          effect_option = empty ? 1 : 0;
+          effect_option = current_effect == Effect::None
+                            ? static_cast<int>( Effect::Limiter )
+                            : static_cast<int>( current_effect );
           navigation.show( Page::EffectSelector );
         }
       } else if ( navigation.page() == Page::EffectSelector ) {
         if ( back )
           navigation.show( Page::TrackEffects );
         else if ( up || down )
-          effect_option = 1 - effect_option;
+          effect_option = ( effect_option + ( up ? 2 : 1 ) ) % 3;
         else if ( confirm ) {
           lock();
           Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
                           ? *tracks.tracks[mixer_item]
                           : tracks.master;
           bus.set_effect( static_cast<size_t>( effect_slot ),
-                          effect_option ? Effect::Limiter : Effect::None );
+                          static_cast<Effect>( effect_option ) );
           unlock();
           navigation.show( Page::TrackEffects );
-          message = effect_option ? "Limiter added" : "Effect removed";
+          message = effect_option == static_cast<int>( Effect::Limiter )
+                      ? "Limiter added"
+                    : effect_option == static_cast<int>( Effect::Compressor )
+                      ? "Compressor added"
+                      : "Effect removed";
         }
       } else if ( navigation.page() == Page::Limiter ) {
         if ( back ) {
@@ -1195,6 +1214,54 @@ int Application::run() {
           bus.set_pre_gain_db(
             static_cast<size_t>( effect_slot ),
             bus.pre_gain_db( static_cast<size_t>( effect_slot ) ) + delta );
+          unlock();
+        }
+      } else if ( navigation.page() == Page::Compressor ) {
+        if ( back ) {
+          if ( compressor_editing )
+            compressor_editing = false;
+          else
+            navigation.show( Page::TrackEffects );
+        } else if ( up && !compressor_editing ) {
+          compressor_parameter = ( compressor_parameter + 5 ) % 6;
+        } else if ( down && !compressor_editing ) {
+          compressor_parameter = ( compressor_parameter + 1 ) % 6;
+        } else if ( confirm ) {
+          compressor_editing = !compressor_editing;
+        } else if ( compressor_editing && ( left || right || up || down ) ) {
+          const int fine = right ? 1 : left ? -1 : 0;
+          const int coarse = up ? 1 : down ? -1 : 0;
+          lock();
+          Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
+                          ? *tracks.tracks[mixer_item]
+                          : tracks.master;
+          auto settings =
+            bus.compressor_settings( static_cast<size_t>( effect_slot ) );
+          switch ( compressor_parameter ) {
+            case 0:
+              bus.set_pre_gain_db(
+                static_cast<size_t>( effect_slot ),
+                bus.pre_gain_db( static_cast<size_t>( effect_slot ) ) + fine +
+                  coarse * 5 );
+              break;
+            case 1:
+              settings.threshold_db += fine + coarse * 5;
+              break;
+            case 2:
+              settings.ratio_tenths += fine + coarse * 10;
+              break;
+            case 3:
+              settings.attack_ms += fine + coarse * 10;
+              break;
+            case 4:
+              settings.release_ms += fine + coarse * 10;
+              break;
+            case 5:
+              settings.post_gain_db += fine + coarse * 5;
+              break;
+          }
+          bus.set_compressor_settings( static_cast<size_t>( effect_slot ),
+                                       settings );
           unlock();
         }
       } else if ( navigation.page() == Page::EffectsMixer ) {
@@ -1429,8 +1496,10 @@ int Application::run() {
                   for ( size_t i = 0; i < track_count; ++i )
                     tracks.add_track();
                   tracks.master.set_effects( {} );
-                  for ( size_t slot = 0; slot < 4; ++slot )
+                  for ( size_t slot = 0; slot < 4; ++slot ) {
                     tracks.master.set_pre_gain_db( slot, 0 );
+                    tracks.master.set_compressor_settings( slot, {} );
+                  }
                   mixer_item =
                     std::min( mixer_item, static_cast<int>( track_count ) );
                   tracks.soundmakers.clear();
@@ -1461,11 +1530,13 @@ int Application::run() {
                       project.multi && i < project.track_gains.size()
                         ? project.track_gains[i]
                         : ( i == 0 ? project.track_db : 0 ) );
-                  for ( auto & bus : tracks.tracks )
+                  for ( auto & bus : tracks.tracks ) {
                     bus->set_effects( {} );
-                  for ( auto & bus : tracks.tracks )
-                    for ( size_t slot = 0; slot < 4; ++slot )
+                    for ( size_t slot = 0; slot < 4; ++slot ) {
                       bus->set_pre_gain_db( slot, 0 );
+                      bus->set_compressor_settings( slot, {} );
+                    }
+                  }
                   if ( project.multi ) {
                     for ( size_t i = 0; i < tracks.tracks.size(); ++i ) {
                       std::array<Effect, 4> effects{};
@@ -1478,6 +1549,10 @@ int Application::run() {
                         for ( size_t slot = 0; slot < 4; ++slot )
                           tracks.tracks[i]->set_pre_gain_db(
                             slot, project.track_pre_gain[i][slot] );
+                      if ( i < project.track_compressor.size() )
+                        for ( size_t slot = 0; slot < 4; ++slot )
+                          tracks.tracks[i]->set_compressor_settings(
+                            slot, project.track_compressor[i][slot] );
                     }
                     std::array<Effect, 4> effects{};
                     for ( size_t slot = 0; slot < effects.size(); ++slot )
@@ -1487,6 +1562,9 @@ int Application::run() {
                     for ( size_t slot = 0; slot < 4; ++slot )
                       tracks.master.set_pre_gain_db(
                         slot, project.master_pre_gain[slot] );
+                    for ( size_t slot = 0; slot < 4; ++slot )
+                      tracks.master.set_compressor_settings(
+                        slot, project.master_compressor[slot] );
                   }
                   tracks.master.set_master_db( project.master_db );
                   unlock();
@@ -2228,7 +2306,19 @@ int Application::run() {
       screen_state.limiter_pre_gain =
         bus.pre_gain_db( static_cast<size_t>( effect_slot ) );
       screen_state.limiter_meters =
-        bus.take_limiter_meters( static_cast<size_t>( effect_slot ) );
+        bus.take_effect_meters( static_cast<size_t>( effect_slot ) );
+    } else if ( navigation.page() == Page::Compressor ) {
+      Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
+                      ? *tracks.tracks[mixer_item]
+                      : tracks.master;
+      screen_state.limiter_pre_gain =
+        bus.pre_gain_db( static_cast<size_t>( effect_slot ) );
+      screen_state.compressor_settings =
+        bus.compressor_settings( static_cast<size_t>( effect_slot ) );
+      screen_state.compressor_parameter = compressor_parameter;
+      screen_state.compressor_editing = compressor_editing;
+      screen_state.compressor_meters =
+        bus.take_effect_meters( static_cast<size_t>( effect_slot ) );
     }
     screen_state.selected_soundmaker = tracks.selected;
     screen_state.soundmaker_count = tracks.soundmakers.size();

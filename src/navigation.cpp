@@ -60,6 +60,8 @@ const char * page_title( Page page ) {
       return "Add Effect";
     case Page::Limiter:
       return "Limiter";
+    case Page::Compressor:
+      return "Compressor";
     case Page::FileExplorer:
       return "File Explorer";
   }

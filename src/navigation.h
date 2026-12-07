@@ -12,6 +12,7 @@ enum class Page {
   TrackEffects,
   EffectSelector,
   Limiter,
+  Compressor,
   FileExplorer
 };
 
