@@ -79,6 +79,7 @@ private:
   int equalizer_band = 0;
   bool equalizer_editing = false;
   size_t sequence_row = 0, sequence_column = 0;
+  size_t sequence_append_target = 0;
   size_t zoom_steps = AudioSoundmaker::ticks_per_bar;
   size_t snap_index = 2;
   size_t grid_snap_index = 2;

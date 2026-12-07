@@ -15,7 +15,7 @@ struct SequenceView {
   bool sample_playing;
   bool gated_audition;
   int tempo, bars;
-  size_t index, count;
+  size_t index, count, append_target;
   size_t rows, sample_position, play_step;
   std::array<std::vector<std::uint16_t>, 65> steps;
   std::array<std::string, 65> row_names;

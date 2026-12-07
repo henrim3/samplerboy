@@ -814,7 +814,7 @@ int Application::run() {
           if ( menu_item >= 4 ) {
             if ( !menu_editing && ( up || repeat_up ) && menu_item > 0 )
               --menu_item;
-            if ( !menu_editing && ( down || repeat_down ) && menu_item < 6 )
+            if ( !menu_editing && ( down || repeat_down ) && menu_item < 10 )
               ++menu_item;
             if ( confirm && !menu_editing && menu_item == 4 &&
                  has_soundmaker ) {
@@ -841,6 +841,48 @@ int Application::run() {
                 menu = Menu::ConfirmDelete;
               } else
                 message = "At least one sequence is required";
+            } else if ( confirm && !menu_editing && has_soundmaker &&
+                        menu_item == 10 ) {
+              if ( timeline.sequence_count() < 2 ) {
+                message = "Create another sequence first";
+              } else {
+                sequence_append_target =
+                  ( timeline.sequence_index() + 1 ) % timeline.sequence_count();
+                menu_editing = true;
+              }
+            } else if ( confirm && menu_editing && has_soundmaker &&
+                        menu_item == 10 ) {
+              lock();
+              const bool changed =
+                timeline.append_sequence_to( sequence_append_target );
+              const size_t destination = sequence_append_target;
+              unlock();
+              menu_editing = false;
+              message = changed ? "Appended to sequence " +
+                                    std::to_string( destination + 1 )
+                                : "Cannot append to that sequence";
+              if ( changed ) {
+                sequence_row = sequence_column = 0;
+                event_drag = false;
+              }
+            } else if ( confirm && !menu_editing && has_soundmaker &&
+                        menu_item >= 7 ) {
+              lock();
+              const bool changed =
+                menu_item == 7   ? timeline.double_sequence_length()
+                : menu_item == 8 ? timeline.half_sequence_length()
+                                 : timeline.duplicate_sequence();
+              unlock();
+              message = changed ? ( menu_item == 7   ? "Sequence doubled"
+                                    : menu_item == 8 ? "Sequence halved"
+                                                     : "Sequence duplicated" )
+                                : ( menu_item == 7   ? "Cannot double sequence"
+                                    : menu_item == 8 ? "Cannot halve sequence"
+                                                     : "Maximum 64 sequences" );
+              if ( changed ) {
+                sequence_row = sequence_column = 0;
+                event_drag = false;
+              }
             }
           } else
             select_menu_item( menu_item, menu_editing, 5, up || repeat_up,
@@ -871,6 +913,18 @@ int Application::run() {
                               snap_options[snap_index].ticks;
           } else if ( menu_editing && ( left || right ) && menu_item == 3 ) {
             gated_audition = !gated_audition;
+          } else if ( menu_editing &&
+                      ( left || right || repeat_left || repeat_right ) &&
+                      menu_item == 10 && timeline.sequence_count() > 1 ) {
+            const size_t count = timeline.sequence_count();
+            size_t relative =
+              ( sequence_append_target + count - timeline.sequence_index() ) %
+              count;
+            relative = right || repeat_right
+                         ? relative % ( count - 1 ) + 1
+                         : ( relative <= 1 ? count - 1 : relative - 1 );
+            sequence_append_target =
+              ( timeline.sequence_index() + relative ) % count;
           }
         } else if ( navigation.page() == Page::EffectsMixer ) {
           if ( !menu_editing && ( up || repeat_up ) && menu_item > 0 )
@@ -2376,6 +2430,7 @@ int Application::run() {
       sequence.bars = sound.sequence_bars();
       sequence.index = sound.sequence_index();
       sequence.count = sound.sequence_count();
+      sequence.append_target = sequence_append_target;
       sequence.rows = has_soundmaker ? sound.sequence_rows() : 0;
       if ( sequence.rows )
         sequence_row = std::min( sequence_row, sequence.rows - 1 );

@@ -135,6 +135,10 @@ public:
     return _sequences[_active_sequence][row];
   }
   bool create_sequence();
+  bool double_sequence_length();
+  bool half_sequence_length();
+  bool duplicate_sequence();
+  bool append_sequence_to( size_t target );
   bool delete_sequence();
   bool change_sequence( int delta );
   size_t sequence_index() const {

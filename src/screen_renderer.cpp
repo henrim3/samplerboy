@@ -381,7 +381,13 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
             "Export sequence to WAV", "New sequence",
             sequence.count > 1
               ? "Delete sequence " + std::to_string( sequence.index + 1 )
-              : "Delete sequence (keep one)" },
+              : "Delete sequence (keep one)",
+            "Double length (duplicate events)", "Half length",
+            "Duplicate sequence",
+            menu_editing && menu_item == 10
+              ? "Append to sequence " +
+                  std::to_string( sequence.append_target + 1 )
+              : "Append to sequence..." },
           menu_item, menu_editing, show_controls, true );
       } else if ( navigation.page() == Page::EffectsMixer ) {
         line( 96, std::string( menu_item == 0 ? "> " : "  " ) +

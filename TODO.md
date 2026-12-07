@@ -20,5 +20,6 @@
 - switch background to black
 - double length, half length for sequences
 - duplicate sequence
-- sequencer select tool
+- sequencer select tool (copy, paste)
 - change order of multisampler samples
+- project saving not working on brick

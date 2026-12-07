@@ -114,6 +114,59 @@ int main() {
   assert( place_snapped_event( snapped, 0, 0, 4 ) );
   assert( resize_snapped_event( snapped, 0, 0, 12, 4 ) == 4 );
   assert( snapped.event_length( 0, 0 ) == 8 );
+  AudioSoundmaker sequence_tools;
+  assert( sequence_tools.place_event( 0, 2 ) );
+  sequence_tools.resize_event( 0, 2, 4 );
+  assert( sequence_tools.double_sequence_length() );
+  assert( sequence_tools.sequence_bars() == 8 );
+  assert( sequence_tools.event_length( 0, 2 ) == 4 );
+  assert( sequence_tools.event_length( 0, 514 ) == 4 );
+  assert( sequence_tools.half_sequence_length() );
+  assert( sequence_tools.sequence_bars() == 4 );
+  assert( sequence_tools.event_length( 0, 2 ) == 4 );
+  assert( !sequence_tools.event_length( 0, 514 ) );
+  assert( sequence_tools.duplicate_sequence() );
+  assert( sequence_tools.sequence_count() == 2 &&
+          sequence_tools.sequence_index() == 1 );
+  assert( sequence_tools.place_event( 0, 8 ) );
+  assert( !sequence_tools.append_sequence_to( 1 ) );
+  assert( sequence_tools.append_sequence_to( 0 ) );
+  assert( sequence_tools.sequence_index() == 0 &&
+          sequence_tools.sequence_bars() == 8 );
+  assert( sequence_tools.event_length( 0, 2 ) == 4 );
+  assert( sequence_tools.event_length( 0, 514 ) == 4 );
+  assert( sequence_tools.event_length( 0, 520 ) == 1 );
+  assert( sequence_tools.change_sequence( 1 ) );
+  assert( sequence_tools.event_length( 0, 2 ) == 4 );
+  assert( sequence_tools.event_length( 0, 8 ) == 1 );
+  assert( !sequence_tools.event_length( 0, 514 ) );
+  AudioSoundmaker append_collision;
+  assert( append_collision.create_sequence() );
+  assert(
+    append_collision.place_event( 0, AudioSoundmaker::ticks_per_bar * 4 ) );
+  assert( append_collision.change_sequence( -1 ) );
+  assert( append_collision.place_event( 0, 0 ) );
+  assert( !append_collision.append_sequence_to( 1 ) );
+  assert( append_collision.sequence_index() == 0 &&
+          append_collision.sequence_bars() == 4 );
+  assert( append_collision.change_sequence( 1 ) );
+  assert( append_collision.event_length( 0, AudioSoundmaker::ticks_per_bar *
+                                              4 ) == 1 );
+  AudioSoundmaker half_length;
+  assert( half_length.place_event( 0, 8 ) );
+  half_length.resize_event( 0, 8, 4 );
+  assert( half_length.place_event( 0, 254 ) );
+  half_length.resize_event( 0, 254, 4 );
+  assert( half_length.place_event( 0, 300 ) );
+  assert( half_length.half_sequence_length() );
+  assert( half_length.sequence_bars() == 2 );
+  assert( half_length.event_length( 0, 8 ) == 4 );
+  assert( half_length.event_length( 0, 254 ) == 2 );
+  assert( !half_length.event_length( 0, 300 ) );
+  AudioSoundmaker one_bar;
+  one_bar.adjust_sequence_bars( -3 );
+  assert( !one_bar.half_sequence_length() );
+  assert( one_bar.sequence_bars() == 1 );
   SamplerSoundmaker rows;
   rows.set_samples( { 1, 1, 2, 2, 3, 3, 4, 4 } );
   rows.chop( 4 );

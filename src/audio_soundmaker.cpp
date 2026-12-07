@@ -388,6 +388,97 @@ bool AudioSoundmaker::create_sequence() {
   clear_voices();
   return true;
 }
+bool AudioSoundmaker::double_sequence_length() {
+  if ( _sequence_bars > 64 )
+    return false;
+  const size_t length = static_cast<size_t>( _sequence_bars ) * ticks_per_bar;
+  auto doubled = _sequences[_active_sequence];
+  for ( size_t row = 0; row < sequence_rows(); ++row ) {
+    const auto & events = _sequences[_active_sequence][row];
+    for ( size_t step = 0; step < length && step < events.size(); ++step )
+      if ( events[step] ) {
+        const size_t end = step + events[step];
+        if ( end > length || length + step + events[step] > sequence_length )
+          return false;
+        for ( size_t existing = 0; existing < doubled[row].size(); ++existing )
+          if ( doubled[row][existing] && existing < length + end &&
+               existing + doubled[row][existing] > length + step )
+            return false;
+        doubled[row].resize( std::max( doubled[row].size(), length + end ) );
+        doubled[row][length + step] = events[step];
+      }
+  }
+  _sequences[_active_sequence] = std::move( doubled );
+  _sequence_bars *= 2;
+  _sequence_step = _phase = _event_ticks = 0;
+  _trigger_step = _playing = false;
+  clear_voices();
+  return true;
+}
+bool AudioSoundmaker::half_sequence_length() {
+  if ( _sequence_bars < 2 )
+    return false;
+  const int bars = _sequence_bars / 2;
+  const size_t end = static_cast<size_t>( bars ) * ticks_per_bar;
+  SequenceEvents half;
+  for ( size_t row = 0; row < sequence_rows(); ++row ) {
+    const auto & events = _sequences[_active_sequence][row];
+    for ( size_t step = 0; step < std::min( end, events.size() ); ++step )
+      if ( events[step] ) {
+        const size_t length = std::min<size_t>( events[step], end - step );
+        half[row].resize( step + 1 );
+        half[row][step] = static_cast<std::uint16_t>( length );
+      }
+  }
+  _sequences[_active_sequence] = std::move( half );
+  _sequence_bars = bars;
+  _sequence_step = _phase = _event_ticks = 0;
+  _trigger_step = _playing = false;
+  clear_voices();
+  return true;
+}
+bool AudioSoundmaker::duplicate_sequence() {
+  if ( _sequences.size() >= 64 )
+    return false;
+  const auto copy = _sequences[_active_sequence];
+  _sequences.insert( _sequences.begin() +
+                       static_cast<std::ptrdiff_t>( _active_sequence + 1 ),
+                     copy );
+  _active_sequence++;
+  _sequence_step = _phase = _event_ticks = 0;
+  _trigger_step = _playing = false;
+  clear_voices();
+  return true;
+}
+bool AudioSoundmaker::append_sequence_to( size_t target ) {
+  if ( _sequences.size() < 2 || target >= _sequences.size() ||
+       target == _active_sequence || _sequence_bars > 64 )
+    return false;
+  const size_t length = static_cast<size_t>( _sequence_bars ) * ticks_per_bar;
+  auto appended = _sequences[target];
+  for ( size_t row = 0; row < sequence_rows(); ++row ) {
+    const auto & source = _sequences[_active_sequence][row];
+    for ( size_t step = 0; step < length && step < source.size(); ++step )
+      if ( source[step] ) {
+        const size_t end = step + source[step];
+        if ( end > length || length + end > sequence_length )
+          return false;
+        for ( size_t existing = 0; existing < appended[row].size(); ++existing )
+          if ( appended[row][existing] && existing < length + end &&
+               existing + appended[row][existing] > length + step )
+            return false;
+        appended[row].resize( std::max( appended[row].size(), length + end ) );
+        appended[row][length + step] = source[step];
+      }
+  }
+  _sequences[target] = std::move( appended );
+  _sequence_bars *= 2;
+  _active_sequence = target;
+  _sequence_step = _phase = _event_ticks = 0;
+  _trigger_step = _playing = false;
+  clear_voices();
+  return true;
+}
 bool AudioSoundmaker::delete_sequence() {
   if ( _sequences.size() < 2 )
     return false;
