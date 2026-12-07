@@ -282,8 +282,17 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
       maker.group = group;
       if ( !maker.sampler && maker.group )
         return fail();
-      maker.name = name.empty() ? "Soundmaker " + std::to_string( i + 1 )
-                                : std::move( name );
+      size_t instance = 1;
+      for ( const auto & prior : candidate.soundmakers )
+        if ( prior.sampler == maker.sampler &&
+             prior.multisampler == maker.multisampler )
+          ++instance;
+      maker.name = name.empty()
+                     ? std::string( maker.multisampler ? "Multisampler "
+                                    : maker.sampler    ? "Sampler "
+                                                       : "Audio " ) +
+                         std::to_string( instance )
+                     : std::move( name );
       maker.filename = std::move( filename );
       candidate.soundmakers.push_back( std::move( maker ) );
     }

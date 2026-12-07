@@ -8,6 +8,7 @@
 #include "file_explorer.h"
 #include "input_mapper.h"
 #include "mixer.h"
+#include "name_keyboard.h"
 #include "navigation.h"
 #include "sampler_soundmaker.h"
 #include "screen_renderer.h"
@@ -62,10 +63,8 @@ private:
   std::vector<SampleRegion> cherry_regions;
   ChopMarkerEditor chop_markers;
   std::string project_name, save_name, save_error;
-  size_t save_char = 0;
+  NameKeyboard name_keyboard;
   bool quit_after_save = false;
-  const std::string name_chars =
-    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 _-";
   bool sampler = false, multi_sampler = false;
   int chop_count = 2, previous_chop_count = 2;
   ChopMode chop_mode = ChopMode::Lazy;

@@ -10,6 +10,7 @@ enum class Menu {
   Global,
   Settings,
   SaveProject,
+  RenameSoundmaker,
   QuitProject,
   ConfirmDelete
 };

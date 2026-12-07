@@ -458,6 +458,33 @@ int Application::run() {
         row_ramp.release();
         row_input = 0;
         event_drag = false;
+        if ( menu == Menu::RenameSoundmaker ) {
+          if ( left || right || up || down || confirm || back )
+            save_error.clear();
+          if ( cancel_save ) {
+            menu = Menu::Page;
+            menu_item = 0;
+          } else if ( back && !save_name.empty() )
+            save_name.pop_back();
+          else if ( back ) {
+            menu = Menu::Page;
+            menu_item = 0;
+          } else if ( left || right || up || down )
+            name_keyboard.move( left, right, up, down );
+          else if ( confirm )
+            name_keyboard.activate( save_name );
+          else if ( trigger ) {
+            if ( save_name.empty() )
+              save_error = "Name cannot be empty";
+            else {
+              current.name = save_name;
+              message = "Renamed to " + current.name;
+              menu = Menu::Page;
+              menu_item = 0;
+            }
+          }
+          continue;
+        }
         if ( menu == Menu::SaveProject ) {
           if ( left || right || up || down || confirm || back )
             save_error.clear();
@@ -471,18 +498,10 @@ int Application::run() {
             menu = quit_after_save ? Menu::QuitProject : Menu::Global;
             menu_item = quit_after_save ? 0 : 1;
             quit_after_save = false;
-          } else if ( left )
-            save_char =
-              ( save_char + name_chars.size() - 1 ) % name_chars.size();
-          else if ( right )
-            save_char = ( save_char + 1 ) % name_chars.size();
-          else if ( up )
-            save_char =
-              ( save_char + name_chars.size() - 10 ) % name_chars.size();
-          else if ( down )
-            save_char = ( save_char + 10 ) % name_chars.size();
-          else if ( confirm && save_name.size() < 32 )
-            save_name += name_chars[save_char];
+          } else if ( left || right || up || down )
+            name_keyboard.move( left, right, up, down );
+          else if ( confirm )
+            name_keyboard.activate( save_name );
           else if ( trigger ) {
             if ( !valid_project_name( save_name ) )
               save_error = "Invalid project name";
@@ -647,7 +666,7 @@ int Application::run() {
               quit_after_save = false;
               save_name = project_name;
               save_error.clear();
-              save_char = 0;
+              name_keyboard.reset();
             } else if ( menu_item == 0 ) {
               menu = Menu::Settings;
               menu_item = 0;
@@ -673,7 +692,7 @@ int Application::run() {
                 quit_after_save = true;
                 save_name = project_name;
                 save_error.clear();
-                save_char = 0;
+                name_keyboard.reset();
               } else if ( menu_item == 1 )
                 running = false;
               else {
@@ -851,11 +870,12 @@ int Application::run() {
                 ? cherry_item + 1 + ( extract_chop_item >= 0 ) +
                     ( delete_chop_item >= 0 )
                 : -1;
-            const int delete_item =
+            const int rename_item =
               multi_sampler
                 ? 3
                 : cherry_item + 1 + ( extract_chop_item >= 0 ) +
                     ( delete_chop_item >= 0 ) + ( delete_all_chops_item >= 0 );
+            const int delete_item = rename_item + 1;
             const int last_item = delete_item;
             if ( !menu_editing && up && menu_item > 0 )
               --menu_item;
@@ -966,6 +986,11 @@ int Application::run() {
               delete_target = DeleteTarget::Chops;
               delete_prompt = "Delete all chops?";
               menu = Menu::ConfirmDelete;
+            } else if ( confirm && !menu_editing && menu_item == rename_item ) {
+              save_name = current.name;
+              save_error.clear();
+              name_keyboard.reset();
+              menu = Menu::RenameSoundmaker;
             } else if ( confirm && !menu_editing && menu_item == delete_item ) {
               delete_target = DeleteTarget::Soundmaker;
               delete_index = tracks.selected;
@@ -1225,6 +1250,7 @@ int Application::run() {
                       maker->is_multisampler = saved.multisampler;
                       maker->track = saved.route;
                       maker->group = saved.group;
+                      maker->name = saved.name;
                       maker->filename = saved.filename;
                       if ( saved.multisampler )
                         for ( const auto & saved_pad : saved.pads ) {
@@ -1285,12 +1311,14 @@ int Application::run() {
                            tracks.soundmakers[prior]->is_multisampler ==
                              tracks.soundmakers[i]->is_multisampler )
                         ++instance;
-                    tracks.soundmakers[i]->name =
-                      std::string(
-                        tracks.soundmakers[i]->is_multisampler ? "Multisampler "
-                        : tracks.soundmakers[i]->is_sampler    ? "Sampler "
-                                                               : "Audio " ) +
-                      std::to_string( instance );
+                    if ( tracks.soundmakers[i]->name.empty() )
+                      tracks.soundmakers[i]->name =
+                        std::string( tracks.soundmakers[i]->is_multisampler
+                                       ? "Multisampler "
+                                     : tracks.soundmakers[i]->is_sampler
+                                       ? "Sampler "
+                                       : "Audio " ) +
+                        std::to_string( instance );
                   }
                   unlock();
                   for ( size_t i = 0; i < tracks.tracks.size(); ++i )
@@ -2007,7 +2035,9 @@ int Application::run() {
                               sequence,
                               save_name,
                               save_error,
-                              save_char,
+                              name_keyboard.row,
+                              name_keyboard.column,
+                              name_keyboard.uppercase,
                               mixer_item,
                               mixer.track_db(),
                               tracks.master.master_db(),

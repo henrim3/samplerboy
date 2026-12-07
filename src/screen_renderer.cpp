@@ -1,4 +1,5 @@
 #include "screen_renderer.h"
+#include "name_keyboard.h"
 #include "sequencer_controls.h"
 #include <algorithm>
 #include <cmath>
@@ -115,8 +116,9 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
   const auto & [item, chop_count, menu_item, startup_item, chop_mode, editing,
                 popup, has_soundmaker, chop_edit, menu_editing, show_controls,
                 sequence_row, sequence_column, sequence_zoom, sequence_snap,
-                menu, sequence, save_name, save_error, save_char, mixer_item,
-                track_db, master_db, mixer_levels, track_gains, track_levels,
+                menu, sequence, save_name, save_error, keyboard_row,
+                keyboard_column, keyboard_uppercase, mixer_item, track_db,
+                master_db, mixer_levels, track_gains, track_levels,
                 selected_soundmaker, soundmaker_count, routed_track,
                 soundmaker_name, sample_filename, cherry_pick, cherry_pending,
                 cherry_exit, cherry_menu, cherry_menu_editing,
@@ -864,11 +866,14 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
   } else
     line( 110, navigation.title() );
   if ( menu != Menu::None ) {
+    const bool name_keyboard_menu =
+      menu == Menu::SaveProject || menu == Menu::RenameSoundmaker;
     const bool soundmaker_menu = menu == Menu::Page &&
                                  navigation.page() == Page::Soundmaker &&
                                  has_soundmaker;
     menu_box( renderer, 50,
               menu == Menu::Global ? 112
+              : name_keyboard_menu ? 190
               : soundmaker_menu    ? 190
                                    : 150 );
     if ( menu == Menu::ConfirmDelete ) {
@@ -889,17 +894,28 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
         renderer,
         { std::string( "Show controls: " ) + ( show_controls ? "On" : "Off" ) },
         menu_item, menu_editing, show_controls );
-    } else if ( menu == Menu::SaveProject ) {
-      const std::string chars =
-        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 _-";
-      line( 56, "Save project" );
+    } else if ( name_keyboard_menu ) {
+      line( 56,
+            menu == Menu::SaveProject ? "Save project" : "Rename soundmaker" );
       line( 76, "Name: " + save_name );
-      line( 94, std::string( "Character: [" ) + chars[save_char] + "]" );
-      if ( show_controls ) {
-        line( 112, "D-pad: Choose   A: Add   B: Erase" );
-        line( 126, "X: Save   Y: Cancel" );
+      for ( size_t row = 0; row < 5; ++row ) {
+        std::string keys( row == 2 ? "  " : row == 3 ? "    " : "" );
+        for ( size_t column = 0; column < NameKeyboard::column_count( row );
+              ++column ) {
+          const std::string key =
+            NameKeyboard::label( row, column, keyboard_uppercase );
+          if ( row == keyboard_row && column == keyboard_column )
+            keys += "[" + key + "]";
+          else
+            keys += key + " ";
+          if ( column + 1 < NameKeyboard::column_count( row ) )
+            keys += " ";
+        }
+        line( 96 + row * 16, keys );
       }
-      line( 150, save_error );
+      if ( show_controls )
+        line( 180, "A: Type   B: Erase   X: Apply   Y: Cancel" );
+      line( 198, save_error );
     } else if ( menu == Menu::QuitProject ) {
       line( 70, "Quit Samplerboy?" );
       const char * choices[] = { "Save and quit", "Quit without saving",
@@ -956,6 +972,8 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
           line( 128,
                 std::string( menu_item == 2 ? "> " : "  " ) + "Time Stretch" );
           line( 144, std::string( menu_item == 3 ? "> " : "  " ) +
+                       "Rename: " + soundmaker_name );
+          line( 160, std::string( menu_item == 4 ? "> " : "  " ) +
                        "Delete soundmaker" );
         } else {
           const bool main_sampler = sampler && sampler->chop_index() == 0;
@@ -972,9 +990,10 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                                                   ( extract_chop_item >= 0 ) +
                                                   ( delete_chop_item >= 0 )
                                               : -1;
-          const int delete_item = cherry_item + 1 + ( extract_chop_item >= 0 ) +
+          const int rename_item = cherry_item + 1 + ( extract_chop_item >= 0 ) +
                                   ( delete_chop_item >= 0 ) +
                                   ( delete_all_chops_item >= 0 );
+          const int delete_item = rename_item + 1;
           std::vector<std::pair<int, std::string>> items{
             { 0, "Track: " + std::to_string( routed_track + 1 ) } };
           if ( sampler ) {
@@ -1002,6 +1021,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
             items.emplace_back( delete_chop_item, "Delete chop" );
           if ( delete_all_chops_item >= 0 )
             items.emplace_back( delete_all_chops_item, "Delete all chops" );
+          items.emplace_back( rename_item, "Rename: " + soundmaker_name );
           items.emplace_back( delete_item, "Delete soundmaker" );
           for ( size_t row = 0; row < items.size(); ++row ) {
             const int id = items[row].first;
@@ -1041,7 +1061,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
         line( 96, "No options" );
     }
     if ( show_controls && menu != Menu::SaveProject &&
-         menu != Menu::QuitProject ) {
+         menu != Menu::RenameSoundmaker && menu != Menu::QuitProject ) {
       const bool main_sampler = sampler && sampler->chop_index() == 0;
       const int link_item = main_sampler ? 3 : 2;
       const int poly_item = sampler ? link_item + 1 : 1;
@@ -1061,11 +1081,12 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                                               ( extract_chop_item >= 0 ) +
                                               ( delete_chop_item >= 0 )
                                           : -1;
-      const int delete_soundmaker_item =
+      const int rename_soundmaker_item =
         state.multisampler
           ? 3
           : cherry_item + 1 + ( extract_chop_item >= 0 ) +
               ( delete_chop_item >= 0 ) + ( delete_all_chops_item >= 0 );
+      const int delete_soundmaker_item = rename_soundmaker_item + 1;
       line( soundmaker_menu        ? 220
             : menu == Menu::Global ? 176
                                    : 184,
@@ -1086,6 +1107,9 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
             : navigation.page() == Page::Soundmaker &&
                 menu_item == delete_soundmaker_item
               ? "A: Select   B: Back"
+            : navigation.page() == Page::Soundmaker &&
+                menu_item == rename_soundmaker_item
+              ? "A: Rename   B: Back"
             : soundmaker_menu && sampler && sampler->chop_index() == 0 &&
                 menu_item == 2
               ? ( group_edit ? "Group edit: Chop disabled"

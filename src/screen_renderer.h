@@ -29,7 +29,8 @@ struct ScreenState {
   Menu menu;
   SequenceView sequence;
   std::string save_name, save_error;
-  size_t save_char;
+  size_t keyboard_row, keyboard_column;
+  bool keyboard_uppercase;
   int mixer_item, track_db, master_db;
   MixerLevels mixer_levels;
   std::vector<int> track_gains;

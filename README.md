@@ -30,7 +30,7 @@ Loading an audio file from the explorer creates a new Sampler soundmaker. Hold R
 
 To build a drum kit, load an audio file as a Multisampler in the explorer. When a multisampler is selected, the load menu can add the file to that kit or create another multisampler. On a kit's soundmaker menu choose Add sample to load each additional drum file. R2 + Left/Right selects a pad; each pad has its own Start, End, and Pitch values. The sequencer shows one named row per pad, and events on different rows can play together. A multisampler supports up to 64 pads and is saved with the project.
 
-Tap Select on the Soundmaker page to choose Delete soundmaker. Confirm with A or cancel with B before the selected soundmaker is removed.
+Rename soundmakers from the Soundmaker menu or projects from Save project with the shared QWERTY keyboard. Use the D-pad to move, A to type, Shift to change letter case, Space / _ / - for those characters, and Del or B to erase. Press X to apply or save, and Y to cancel. Names can be up to 32 characters. Confirm soundmaker deletion with A or cancel with B.
 
 In the soundmaker menu, set Voices to Mono or Poly. Mono is the default and retriggers stop the previous voice; Poly lets overlapping triggers play together, up to eight voices. Sampler main ranges and individual chops keep their own setting, and newly created chops inherit the main range's setting.
 
