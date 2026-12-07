@@ -419,6 +419,16 @@ int Application::run() {
         navigation.handle( event );
       if ( navigation.page() != Page::Soundmaker )
         group_edit = false;
+      if ( y && navigation.page() == Page::FileExplorer &&
+           startup_file_browser ) {
+        popup = false;
+        startup_file_browser = false;
+        menu = Menu::None;
+        menu_editing = false;
+        menu_item = 0;
+        navigation.show( Page::Startup );
+        continue;
+      }
       if ( cancel_save && navigation.page() == Page::Soundmaker &&
            menu == Menu::None && !cherry_pick && !lazy_chop_edit &&
            has_soundmaker ) {
@@ -919,6 +929,7 @@ int Application::run() {
             } else if ( confirm && !menu_editing && multi_sampler &&
                         menu_item == add_sample_item ) {
               menu = Menu::None;
+              startup_file_browser = false;
               navigation.show( Page::FileExplorer );
             } else if ( confirm && !menu_editing &&
                         menu_item == stretch_page_item ) {
@@ -1105,6 +1116,7 @@ int Application::run() {
               message = "Cannot open projects: " + error.message();
             else {
               explorer = FileExplorer( projects );
+              startup_file_browser = true;
               navigation.show( Page::FileExplorer );
               message.clear();
             }
@@ -1113,16 +1125,17 @@ int Application::run() {
       } else if ( navigation.page() == Page::FileExplorer ) {
         event_drag = false;
         if ( popup ) {
+          const bool can_append = multi_sampler && !startup_file_browser;
           if ( back )
             popup = false;
           if ( up || down )
             load_option =
-              ( load_option + ( down ? 1 : 2 ) ) % ( multi_sampler ? 3 : 2 );
+              ( load_option + ( down ? 1 : 2 ) ) % ( can_append ? 3 : 2 );
           if ( confirm ) {
             const auto path = explorer.entries()[explorer.selected()].path();
-            const bool append = multi_sampler && load_option == 0;
+            const bool append = can_append && load_option == 0;
             const bool create_multisampler =
-              multi_sampler ? load_option == 1 : load_option == 0;
+              can_append ? load_option == 1 : load_option == 0;
             if ( append || create_multisampler ) {
               AudioSoundmaker source;
               if ( load_sound( path, source, 0, message ) ) {
@@ -1166,6 +1179,7 @@ int Application::run() {
                 screens.reset();
                 popup = false;
                 editing = false;
+                startup_file_browser = false;
                 navigation.show_soundmaker();
               }
             } else {
@@ -1196,6 +1210,7 @@ int Application::run() {
                 screens.reset();
                 popup = false;
                 editing = false;
+                startup_file_browser = false;
                 navigation.show_soundmaker();
               }
             }
@@ -1354,13 +1369,18 @@ int Application::run() {
                       tracks.soundmakers[tracks.selected]->edit_sound().start(),
                       tracks.soundmakers[tracks.selected]->edit_sound().end() );
                   screens.reset();
+                  startup_file_browser = false;
                   navigation.show_soundmaker();
                 }
               } else if ( ext == ".wav" || ext == ".mp3" || ext == ".mp4" ||
                           ext == ".m4a" || ext == ".webm" ) {
-                popup = true;
-                load_option = 0;
-                message.clear();
+                if ( startup_file_browser )
+                  message = "Choose a .samplerboy project";
+                else {
+                  popup = true;
+                  load_option = 0;
+                  message.clear();
+                }
               } else
                 message =
                   "Unsupported file (WAV, MP3, MP4, M4A, WebM, or project)";
@@ -2052,7 +2072,8 @@ int Application::run() {
     screen_state.soundmaker_count = tracks.soundmakers.size();
     screen_state.routed_track = current.track;
     screen_state.multisampler = multi_sampler;
-    screen_state.load_append_available = popup && multi_sampler;
+    screen_state.load_append_available =
+      popup && multi_sampler && !startup_file_browser;
     screen_state.load_option = load_option;
     screen_state.soundmaker_name = current.name;
     if ( multi_sampler )

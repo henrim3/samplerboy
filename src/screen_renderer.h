@@ -61,6 +61,7 @@ public:
   void reset() {
     _peak_length = 0;
     _preview_sampler = nullptr;
+    _file_first = 0;
   }
   void draw( SDL_Renderer * renderer, Navigation & navigation,
              FileExplorer & explorer, AudioSoundmaker & sound,
@@ -70,6 +71,7 @@ public:
 private:
   std::vector<float> _peaks;
   size_t _peak_begin = 0, _peak_length = 0;
+  size_t _file_first = 0;
   MixerLevels _meter;
   const SamplerSoundmaker * _preview_sampler = nullptr;
   size_t _preview_start = 0, _preview_end = 0, _preview_selected = 0;

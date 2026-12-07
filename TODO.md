@@ -10,7 +10,6 @@
 - better file explorer behavior after scrolling to bottom of screen
 - add favorite file locations
 - scroll long file names
-- add keyboard for file name
 - switch random names to combinations of words
 - automatically open last project
 - add track effects

@@ -52,6 +52,7 @@ private:
   InputMapper input_mapper;
 
   bool running = true, popup = false, editing = false;
+  bool startup_file_browser = false;
   int load_option = 0;
   bool has_soundmaker = false;
   bool cherry_pick = false, cherry_pending = false, cherry_exit = false;

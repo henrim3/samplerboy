@@ -230,11 +230,15 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
     line( 16, path );
     const auto & entries = explorer.entries();
     const size_t visible = show_controls ? 14 : 16;
-    size_t start =
-      explorer.selected() >= visible ? explorer.selected() - visible + 1 : 0;
-    for ( size_t i = start; i < entries.size() && i < start + visible; ++i ) {
+    const size_t selected = explorer.selected();
+    if ( selected < _file_first )
+      _file_first = selected;
+    else if ( selected >= _file_first + visible )
+      _file_first = selected - visible + 1;
+    for ( size_t i = _file_first;
+          i < entries.size() && i < _file_first + visible; ++i ) {
       std::error_code error;
-      line( 30.0f + static_cast<float>( i - start ) * 12,
+      line( 30.0f + static_cast<float>( i - _file_first ) * 12,
             std::string( i == explorer.selected() ? "> " : "  " ) +
               ( entries[i].is_directory( error ) ? "[D] " : "    " ) +
               entries[i].path().filename().u8string() );
