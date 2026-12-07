@@ -445,6 +445,24 @@ bool SamplerSoundmaker::delete_chop( size_t index ) {
   _active_sequence = 0;
   return true;
 }
+
+void SamplerSoundmaker::set_chop_stretch( size_t index, StretchMode mode,
+                                          StretchAlgorithm algorithm,
+                                          int percent, int beats, bool set_mode,
+                                          bool set_algorithm, bool set_percent,
+                                          bool set_beats ) {
+  if ( index >= _chop_parameters.size() )
+    return;
+  auto & params = _chop_parameters[index];
+  if ( set_mode )
+    params.stretch_mode = mode;
+  if ( set_algorithm )
+    params.stretch_algorithm = algorithm;
+  if ( set_percent )
+    params.stretch_percent = percent;
+  if ( set_beats )
+    params.stretch_beats = beats;
+}
 void SamplerSoundmaker::clear_chops() {
   if ( _chop_index ) {
     _start = _main_start;

@@ -18,24 +18,57 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
     SDL_RenderFillRect( renderer, &box );
     SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
   };
+  auto chop_selection_lines = [&] {
+    std::vector<std::string> lines;
+    if ( !sampler || state.chop_selection.empty() )
+      return lines;
+    if ( state.selected_chop_count == sampler->chop_count() )
+      return std::vector<std::string>{ "All chops selected (" +
+                                       std::to_string( sampler->chop_count() ) +
+                                       ")" };
+    if ( !state.selected_chop_count )
+      return std::vector<std::string>{ "Selected: none" };
+    std::string current = "Selected: ";
+    for ( size_t i = 0; i < state.chop_selection.size(); ++i ) {
+      if ( !state.chop_selection[i] )
+        continue;
+      const std::string number = std::to_string( i + 1 );
+      const std::string token =
+        current == "Selected: " ? number : ", " + number;
+      if ( current.size() + token.size() > 39 ) {
+        lines.push_back( std::move( current ) );
+        current = number;
+      } else {
+        current += token;
+      }
+    }
+    if ( !current.empty() )
+      lines.push_back( std::move( current ) );
+    return lines;
+  };
 
   const bool chop_page = navigation.page() == Page::Chop;
+  const bool chop_selection_page = navigation.page() == Page::ChopSelection;
   const bool stretch_page = navigation.page() == Page::TimeStretch;
-  line( 4, state.has_soundmaker
-             ? ( stretch_page ? "Time Stretch  " + state.soundmaker_name
-                 : chop_page  ? "Chop  " + state.soundmaker_name
-                 : sampler && sampler->chop_index()
-                   ? state.soundmaker_name + " (" +
-                       std::to_string( sampler->chop_index() ) + "/" +
-                       std::to_string( sampler->chop_count() ) + ")"
-                 : state.multisampler
-                   ? state.soundmaker_name + " (" +
-                       std::to_string( state.sample_index ) + "/" +
-                       std::to_string( state.sample_count ) + ")"
-                   : state.soundmaker_name )
-             : ( stretch_page ? "Time Stretch  No soundmaker"
-                 : chop_page  ? "Chop  No sampler"
-                              : "No soundmaker" ) );
+  line(
+    4,
+    state.has_soundmaker
+      ? ( stretch_page ? ( state.batch_chop_stretch
+                             ? "Batch Time Stretch  " + state.soundmaker_name
+                             : "Time Stretch  " + state.soundmaker_name )
+          : chop_selection_page ? "Select Chops  " + state.soundmaker_name
+          : chop_page           ? "Chop  " + state.soundmaker_name
+          : sampler && sampler->chop_index()
+            ? state.soundmaker_name + " (" +
+                std::to_string( sampler->chop_index() ) + "/" +
+                std::to_string( sampler->chop_count() ) + ")"
+          : state.multisampler ? state.soundmaker_name + " (" +
+                                   std::to_string( state.sample_index ) + "/" +
+                                   std::to_string( state.sample_count ) + ")"
+                               : state.soundmaker_name )
+      : ( stretch_page ? "Time Stretch  No soundmaker"
+          : chop_page  ? "Chop  No sampler"
+                       : "No soundmaker" ) );
   if ( sampler && !chop_page ) {
     std::string group_status =
       state.group_edit
@@ -155,7 +188,41 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
         navigation.page() == Page::Chop && state.chop_mode != ChopMode::Lazy
           ? chop_preview
           : sampler->chops();
-      for ( const auto & chop : chops ) {
+      const bool show_selection =
+        chop_selection_page || ( navigation.page() == Page::Soundmaker &&
+                                 state.selected_chop_count > 0 );
+      if ( show_selection )
+        SDL_SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_BLEND );
+      for ( size_t index = 0; index < chops.size(); ++index ) {
+        const auto & chop = chops[index];
+        const bool selected =
+          index < state.chop_selection.size() && state.chop_selection[index];
+        const bool current = index == state.chop_selection_index;
+        if ( show_selection &&
+             ( chop_selection_page ? selected || current : selected ) ) {
+          const float left =
+            4.0f +
+            311.0f *
+              static_cast<float>( std::max( chop.first, display_view.begin() ) -
+                                  display_view.begin() ) /
+              static_cast<float>( display_view.length() );
+          const float right =
+            4.0f + 311.0f *
+                     static_cast<float>(
+                       std::min( chop.second, display_view.begin() +
+                                                display_view.length() ) -
+                       display_view.begin() ) /
+                     static_cast<float>( display_view.length() );
+          SDL_SetRenderDrawColor( renderer, selected ? 60 : 255,
+                                  selected ? 180 : 190, selected ? 255 : 70,
+                                  current && chop_selection_page ? 110
+                                  : selected                     ? 50
+                                                                 : 110 );
+          SDL_FRect tint{ left, wave_top - 2, right - left,
+                          wave_bottom - wave_top + 4 };
+          SDL_RenderFillRect( renderer, &tint );
+          SDL_SetRenderDrawColor( renderer, 255, 210, 70, 255 );
+        }
         for ( size_t frame : { chop.first, chop.second } ) {
           if ( frame < display_view.begin() ||
                frame > display_view.begin() + display_view.length() )
@@ -166,6 +233,8 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
           SDL_RenderLine( renderer, x, wave_top, x, wave_bottom );
         }
       }
+      if ( show_selection )
+        SDL_SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_NONE );
     }
     auto marker = [&]( size_t frame, bool start ) {
       if ( frame < display_view.begin() ||
@@ -285,39 +354,92 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
     }
     SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
     if ( !state.cherry_pick ) {
-      if ( stretch_page ) {
+      if ( chop_selection_page ) {
+        const size_t index = state.chop_selection_index;
+        line( 146, "Chop: " + std::to_string( index + 1 ) + "/" +
+                     std::to_string( sampler ? sampler->chop_count() : 0 ) +
+                     ( index < state.chop_selection.size() &&
+                           state.chop_selection[index]
+                         ? "  Selected"
+                         : "  Not selected" ) );
+        const auto selected_lines = chop_selection_lines();
+        for ( size_t row = 0;
+              row < std::min<size_t>( 3, selected_lines.size() ); ++row )
+          line( 162 + row * 16, selected_lines[row] );
+        if ( selected_lines.size() > 3 )
+          line( 194, selected_lines[2].substr( 0, 35 ) + " ..." );
+        if ( state.show_controls ) {
+          line( 204, "A: Toggle  Y: All/Clear  Select: Options" );
+          line( 220, "L/R: Chop  B: Keep selection" );
+        }
+      } else if ( stretch_page ) {
         const char * modes[] = { "Off", "Percentage", "Beats" };
         const char * algorithms[] = { "Varispeed", "Granular" };
         line( 126, state.sample_filename.empty() ? "Embedded audio"
                                                  : state.sample_filename );
         const char * cursor = state.menu_editing ? "* " : "> ";
-        const StretchMode stretch_mode = sound.stretch_mode();
+        const StretchMode stretch_mode = state.batch_chop_stretch
+                                           ? state.batch_stretch_mode
+                                           : sound.stretch_mode();
+        const auto mode_value = state.batch_mode_mixed             ? "Mixed"
+                                : stretch_mode == StretchMode::Off ? modes[0]
+                                : stretch_mode == StretchMode::Percent
+                                  ? modes[1]
+                                  : modes[2];
+        const int algorithm_value = static_cast<int>(
+          state.batch_chop_stretch ? state.batch_stretch_algorithm
+                                   : sound.stretch_algorithm() );
+        const int percent_value = state.batch_chop_stretch
+                                    ? state.batch_stretch_percent
+                                    : sound.stretch_percent();
+        const int beats_value = state.batch_chop_stretch
+                                  ? state.batch_stretch_beats
+                                  : sound.stretch_beats();
         const char * stretch_type = stretch_mode == StretchMode::Off ? modes[0]
                                     : stretch_mode == StretchMode::Percent
                                       ? modes[1]
                                       : modes[2];
         line( 146, std::string( state.menu_item == 0 ? cursor : "  " ) +
-                     "Mode: " + stretch_type );
+                     "Mode: " +
+                     ( state.batch_chop_stretch ? mode_value : stretch_type ) );
         line( 162,
               std::string( state.menu_item == 1 ? cursor : "  " ) +
                 "Algorithm: " +
-                algorithms[static_cast<int>( sound.stretch_algorithm() )] );
+                ( state.batch_algorithm_mixed ? "Mixed"
+                                              : algorithms[algorithm_value] ) );
         if ( stretch_mode == StretchMode::Beats ) {
           line( 178, std::string( state.menu_item == 2 ? cursor : "  " ) +
-                       "Bars: " + std::to_string( sound.stretch_beats() / 4 ) );
-          line( 194,
-                std::string( state.menu_item == 3 ? cursor : "  " ) +
-                  "Beats: " + std::to_string( sound.stretch_beats() % 4 ) );
+                       "Bars: " +
+                       ( state.batch_beats_mixed
+                           ? "Mixed"
+                           : std::to_string( beats_value / 4 ) ) );
+          line( 194, std::string( state.menu_item == 3 ? cursor : "  " ) +
+                       "Beats: " +
+                       ( state.batch_beats_mixed
+                           ? "Mixed"
+                           : std::to_string( beats_value % 4 ) ) );
         } else {
           line( 178, std::string( state.menu_item == 2 ? cursor : "  " ) +
                        "Duration: " +
-                       ( stretch_mode == StretchMode::Percent
-                           ? std::to_string( sound.stretch_percent() ) + "%"
+                       ( state.batch_percent_mixed ? "Mixed"
+                         : stretch_mode == StretchMode::Percent
+                           ? std::to_string( percent_value ) + "%"
                            : "Off" ) );
         }
+        if ( state.batch_chop_stretch ) {
+          const int apply_item = stretch_mode == StretchMode::Beats ? 4 : 3;
+          line( 210,
+                std::string( state.menu_item == apply_item ? cursor : "  " ) +
+                  "Apply to " + std::to_string( state.selected_chop_count ) +
+                  " chops" );
+        }
         if ( state.show_controls ) {
-          line( 204, "X: Preview  B: Soundmaker" );
-          line( 220, state.menu_editing
+          if ( !state.batch_chop_stretch )
+            line( 204, "X: Preview  B: Soundmaker" );
+          line( 220, state.batch_chop_stretch
+                       ? ( state.menu_editing ? "A: Done  Arrows: Adjust"
+                                              : "A: Edit/Apply  B: Cancel" )
+                     : state.menu_editing
                        ? ( stretch_mode == StretchMode::Beats
                              ? "A: Done  Arrows: Adjust"
                              : "A: Done  L/R: Fine  Up/Down: Coarse" )
@@ -420,6 +542,13 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
         row( 3, "Pitch: " + std::to_string( sound.pitch() ) + " semitones" );
         row( 4, "Attack: " + std::to_string( state.attack_ms ) + " ms" );
         row( 5, "Release: " + std::to_string( state.release_ms ) + " ms" );
+        if ( sampler && sampler->chop_index() == 0 &&
+             state.selected_chop_count ) {
+          const auto selected_lines = chop_selection_lines();
+          if ( !selected_lines.empty() )
+            line( 204, selected_lines.front() +
+                         ( selected_lines.size() > 1 ? " ..." : "" ) );
+        }
         if ( state.show_controls )
           line( 220, state.editing && ( state.item == 4 || state.item == 5 )
                        ? "A/B: Done  L/R: Fine  U/D: Coarse"

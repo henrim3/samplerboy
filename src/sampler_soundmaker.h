@@ -46,6 +46,10 @@ public:
   SamplerSoundmaker extract_current_range() const;
   void set_chops( std::vector<SampleRegion> regions );
   bool delete_chop( size_t index );
+  void set_chop_stretch( size_t index, StretchMode mode,
+                         StretchAlgorithm algorithm, int percent, int beats,
+                         bool set_mode, bool set_algorithm, bool set_percent,
+                         bool set_beats );
   void clear_chops();
   bool add_chops( const std::vector<std::pair<size_t, size_t>> & regions );
   void select_chop( int direction );

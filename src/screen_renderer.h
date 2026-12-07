@@ -51,6 +51,15 @@ struct ScreenState {
   std::vector<std::pair<size_t, size_t>> cherry_regions;
   size_t sampler_group = 0, sampler_group_size = 0;
   bool group_edit = false;
+  bool chop_selection_page = false;
+  std::vector<bool> chop_selection;
+  size_t chop_selection_index = 0, selected_chop_count = 0;
+  bool batch_chop_stretch = false;
+  StretchMode batch_stretch_mode = StretchMode::Off;
+  StretchAlgorithm batch_stretch_algorithm = StretchAlgorithm::Varispeed;
+  int batch_stretch_percent = 100, batch_stretch_beats = 1;
+  bool batch_mode_mixed = false, batch_algorithm_mixed = false;
+  bool batch_percent_mixed = false, batch_beats_mixed = false;
   std::string delete_prompt;
   bool multisampler = false;
   int load_option = 0;

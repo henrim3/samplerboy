@@ -1,4 +1,5 @@
 #include "project.h"
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <fstream>
@@ -133,12 +134,22 @@ static void write_single( std::ostream & out, const Project & project ) {
   }
   out << "AUDIO " << project.sample_rate << ' ' << project.audio.size() << '\n';
   static_assert( sizeof( float ) == 4, "Project audio requires 32-bit floats" );
+  std::array<char, 64 * 1024> audio_bytes{};
+  size_t bytes_used = 0;
   for ( float value : project.audio ) {
     std::uint32_t bits;
     std::memcpy( &bits, &value, sizeof bits );
     for ( int i = 0; i < 4; ++i )
-      out.put( static_cast<char>( ( bits >> ( i * 8 ) ) & 255 ) );
+      audio_bytes[bytes_used++] =
+        static_cast<char>( ( bits >> ( i * 8 ) ) & 255 );
+    if ( bytes_used == audio_bytes.size() ) {
+      out.write( audio_bytes.data(),
+                 static_cast<std::streamsize>( bytes_used ) );
+      bytes_used = 0;
+    }
   }
+  if ( bytes_used )
+    out.write( audio_bytes.data(), static_cast<std::streamsize>( bytes_used ) );
 }
 
 bool save_project( const std::filesystem::path & path, const Project & project,

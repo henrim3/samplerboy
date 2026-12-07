@@ -86,6 +86,15 @@ private:
   bool gated_audition = false, audition_held = false;
   bool group_edit = false;
   bool menu_editing = false;
+  std::vector<bool> chop_selection;
+  size_t chop_selection_index = 0;
+  bool batch_chop_stretch = false;
+  StretchMode batch_stretch_mode = StretchMode::Off;
+  StretchAlgorithm batch_stretch_algorithm = StretchAlgorithm::Varispeed;
+  int batch_stretch_percent = 100, batch_stretch_beats = 1;
+  SoundState batch_original_state;
+  bool batch_mode_mixed = false, batch_algorithm_mixed = false;
+  bool batch_percent_mixed = false, batch_beats_mixed = false;
   bool event_drag = false;
   size_t drag_row = 0, drag_start = 0;
   Menu menu = Menu::None;

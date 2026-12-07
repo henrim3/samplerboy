@@ -20,7 +20,6 @@
 - project saving not working on brick
 - group time stretching
 - add delete file option
-- reduce font size of parameters, move some out of menu
 - add threshold to limiter
 - make saving existing project not prompt for name
 - fix menu graphical issues
@@ -29,3 +28,5 @@
 - add bounce features
 - add follow sequencer playhead option
 - sequencer side to side hold is slow
+- what does timestretch on main page of sampler with chops do
+- add sidechain

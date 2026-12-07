@@ -61,6 +61,8 @@ int Application::run() {
     held_input = cherry_seek_input = 0;
     boundary_preview_input = 0;
     menu = Menu::None;
+    chop_selection.clear();
+    batch_chop_stretch = false;
     menu_item = item = mixer_item = chop_count = previous_chop_count = 0;
     sequence_row = sequence_column = 0;
     zoom_steps = AudioSoundmaker::ticks_per_bar;
@@ -248,6 +250,7 @@ int Application::run() {
     target.stop();
     target.set_chops( std::move( regions ) );
     unlock();
+    chop_selection.clear();
     chop_count = static_cast<int>( target.chop_count() );
     chop_markers.clear();
     menu_item = 1;
@@ -255,6 +258,44 @@ int Application::run() {
   };
   auto mark_lazy_chop = [&]( SamplerSoundmaker & target ) {
     chop_markers.mark( target.start(), target.end(), cherry_cursor );
+  };
+  auto begin_batch_stretch = [&]( SamplerSoundmaker & target ) {
+    if ( chop_selection.size() != target.chop_count() )
+      chop_selection.assign( target.chop_count(), false );
+    const size_t selected_count = static_cast<size_t>(
+      std::count( chop_selection.begin(), chop_selection.end(), true ) );
+    if ( !selected_count )
+      return false;
+    lock();
+    const auto state = target.state();
+    unlock();
+    size_t first = 0;
+    while ( first < chop_selection.size() && !chop_selection[first] )
+      ++first;
+    const auto & params = state.chop_parameters[first];
+    batch_stretch_mode = params.stretch_mode;
+    batch_stretch_algorithm = params.stretch_algorithm;
+    batch_stretch_percent = params.stretch_percent;
+    batch_stretch_beats = params.stretch_beats;
+    batch_mode_mixed = batch_algorithm_mixed = false;
+    batch_percent_mixed = batch_beats_mixed = false;
+    for ( size_t i = first + 1; i < chop_selection.size(); ++i ) {
+      if ( !chop_selection[i] )
+        continue;
+      const auto & other = state.chop_parameters[i];
+      batch_mode_mixed |= other.stretch_mode != batch_stretch_mode;
+      batch_algorithm_mixed |=
+        other.stretch_algorithm != batch_stretch_algorithm;
+      batch_percent_mixed |= other.stretch_percent != batch_stretch_percent;
+      batch_beats_mixed |= other.stretch_beats != batch_stretch_beats;
+    }
+    batch_original_state = state;
+    batch_chop_stretch = true;
+    menu_item = 0;
+    menu_editing = false;
+    navigation.show( Page::TimeStretch );
+    view.fit( target.start(), target.end() );
+    return true;
   };
   while ( running ) {
     size_t repeat_count = 0;
@@ -353,9 +394,14 @@ int Application::run() {
         ramp.release();
         held_input = 0;
       }
-      if ( select_up && navigation.page() != Page::Startup && !lazy_chop_edit &&
-           navigation.page() != Page::TimeStretch &&
-           select_control.release( SDL_GetTicks(), menu ) ) {
+      if ( select_up && navigation.page() == Page::ChopSelection &&
+           !lazy_chop_edit ) {
+        select_control.release( SDL_GetTicks(), menu );
+        menu_item = 0;
+        menu_editing = false;
+      } else if ( select_up && navigation.page() != Page::Startup &&
+                  !lazy_chop_edit && navigation.page() != Page::TimeStretch &&
+                  select_control.release( SDL_GetTicks(), menu ) ) {
         if ( chop_edit )
           chop_count = previous_chop_count;
         chop_edit = false;
@@ -404,6 +450,7 @@ int Application::run() {
         bool changed = tracks.select_soundmaker( down || repeat_down ? 1 : -1 );
         unlock();
         if ( changed ) {
+          chop_selection.clear();
           auto & selected = *tracks.soundmakers[tracks.selected];
           if ( !selected.is_sampler || selected.group != current.group )
             group_edit = false;
@@ -681,6 +728,7 @@ int Application::run() {
               lock();
               tracks.soundmakers[tracks.selected]->sampler.clear_chops();
               unlock();
+              chop_selection.clear();
               chop_count = 1;
               view.fit( sampler_sound.start(), sampler_sound.end() );
               chop_markers.clear();
@@ -692,6 +740,7 @@ int Application::run() {
                   delete_index );
               unlock();
               if ( deleted ) {
+                chop_selection.clear();
                 chop_count = std::max<int>(
                   1, static_cast<int>( sampler_sound.chop_count() ) );
                 view.fit( sampler_sound.start(), sampler_sound.end() );
@@ -781,6 +830,21 @@ int Application::run() {
                             down || repeat_down, confirm );
           if ( menu_editing && ( left || right ) )
             settings.show_controls = !settings.show_controls;
+        } else if ( navigation.page() == Page::ChopSelection ) {
+          menu_item = std::min( menu_item, 2 );
+          if ( !menu_editing && ( up || repeat_up ) && menu_item > 0 )
+            --menu_item;
+          else if ( !menu_editing && ( down || repeat_down ) && menu_item < 2 )
+            ++menu_item;
+          else if ( confirm ) {
+            if ( menu_item == 0 )
+              std::fill( chop_selection.begin(), chop_selection.end(), true );
+            else if ( menu_item == 1 )
+              std::fill( chop_selection.begin(), chop_selection.end(), false );
+            menu = Menu::None;
+            menu_item = 0;
+            menu_editing = false;
+          }
         } else if ( navigation.page() == Page::FileExplorer ) {
           menu_item = std::min( menu_item, 2 );
           if ( !menu_editing && ( up || repeat_up ) && menu_item > 0 )
@@ -993,6 +1057,7 @@ int Application::run() {
                 lock();
                 sampler_sound.set_chops( std::move( regions ) );
                 unlock();
+                chop_selection.clear();
                 chop_count = static_cast<int>( sampler_sound.chop_count() );
                 chop_markers.clear();
                 message =
@@ -1016,9 +1081,12 @@ int Application::run() {
           {
             const bool main_sampler =
               sampler && sampler_sound.chop_index() == 0;
-            const int group_item = 1;
-            const int chop_item = 2;
-            const int link_item = main_sampler ? 3 : 2;
+            const int menu_shift =
+              main_sampler && sampler_sound.chop_count() ? 1 : 0;
+            const int track_item = menu_shift;
+            const int group_item = 1 + menu_shift;
+            const int chop_item = 2 + menu_shift;
+            const int link_item = ( main_sampler ? 3 : 2 ) + menu_shift;
             const int poly_item = multi_sampler ? -1
                                   : sampler     ? link_item + 1
                                                 : 1;
@@ -1027,6 +1095,7 @@ int Application::run() {
             const int stretch_page_item =
               multi_sampler ? ( current.is_chromatic ? 1 : 2 )
                             : poly_item + 1 + ( sampler ? 1 : 0 );
+            const int select_chops_item = menu_shift ? 0 : -1;
             const int cherry_item = multi_sampler ? -1 : stretch_page_item + 1;
             const int extract_chop_item =
               sampler && !main_sampler ? cherry_item + 1 : -1;
@@ -1050,12 +1119,13 @@ int Application::run() {
                  menu_item < last_item )
               ++menu_item;
             if ( confirm &&
-                 ( menu_item == 0 || ( sampler && menu_item == group_item ) ||
+                 ( menu_item == track_item ||
+                   ( sampler && menu_item == group_item ) ||
                    ( sampler && !group_edit && menu_item == link_item ) ||
                    ( menu_item == poly_item ) ||
                    ( sampler && menu_item == sample_rate_item ) ) )
               menu_editing = !menu_editing;
-            if ( menu_item == 0 && menu_editing &&
+            if ( menu_item == track_item && menu_editing &&
                  ( left || right || repeat_left || repeat_right ) ) {
               lock();
               current.track =
@@ -1098,8 +1168,23 @@ int Application::run() {
               menu = Menu::None;
               menu_item = 0;
               menu_editing = false;
-              navigation.show( Page::TimeStretch );
-              view.fit( edit_sound.start(), edit_sound.end() );
+              if ( main_sampler && begin_batch_stretch( sampler_sound ) ) {
+                message = "Time Stretch selected chops";
+              } else {
+                batch_chop_stretch = false;
+                navigation.show( Page::TimeStretch );
+                view.fit( edit_sound.start(), edit_sound.end() );
+              }
+            } else if ( confirm && !menu_editing &&
+                        menu_item == select_chops_item ) {
+              if ( chop_selection.size() != sampler_sound.chop_count() )
+                chop_selection.assign( sampler_sound.chop_count(), false );
+              chop_selection_index = std::min( chop_selection_index,
+                                               sampler_sound.chop_count() - 1 );
+              batch_chop_stretch = false;
+              menu = Menu::None;
+              navigation.show( Page::ChopSelection );
+              view.fit( sampler_sound.start(), sampler_sound.end() );
             } else if ( confirm && !menu_editing && menu_item == cherry_item ) {
               cherry_pick = true;
               group_edit = false;
@@ -1919,6 +2004,7 @@ int Application::run() {
                   lock();
                   sampler_sound.set_chops( std::move( regions ) );
                   unlock();
+                  chop_selection.clear();
                   chop_count = static_cast<int>( sampler_sound.chop_count() );
                   chop_markers.clear();
                   message =
@@ -1947,14 +2033,49 @@ int Application::run() {
         }
         if ( has_soundmaker && ( zoom_in || zoom_out ) )
           view.zoom( zoom_in, lazy_chop_edit ? cherry_cursor : sound.start() );
+      } else if ( navigation.page() == Page::ChopSelection ) {
+        if ( back ) {
+          batch_chop_stretch = false;
+          navigation.show( Page::Soundmaker );
+          message = "Chop selection kept";
+        } else if ( ( left || repeat_left ) && chop_selection_index > 0 ) {
+          --chop_selection_index;
+        } else if ( ( right || repeat_right ) &&
+                    chop_selection_index + 1 < chop_selection.size() ) {
+          ++chop_selection_index;
+        } else if ( confirm && chop_selection_index < chop_selection.size() ) {
+          chop_selection[chop_selection_index] =
+            !chop_selection[chop_selection_index];
+        } else if ( y ) {
+          const bool select_all =
+            std::find( chop_selection.begin(), chop_selection.end(), false ) !=
+            chop_selection.end();
+          std::fill( chop_selection.begin(), chop_selection.end(), select_all );
+        }
       } else if ( navigation.page() == Page::TimeStretch ) {
         event_drag = false;
         if ( back ) {
-          navigation.show( Page::Soundmaker );
+          if ( batch_chop_stretch ) {
+            lock();
+            sampler_sound.apply_state( batch_original_state );
+            unlock();
+            batch_chop_stretch = false;
+            navigation.show( Page::Soundmaker );
+          } else {
+            navigation.show( Page::Soundmaker );
+          }
           menu_item = 0;
           menu_editing = false;
           ramp.release();
           held_input = 0;
+        } else if ( batch_chop_stretch && !menu_editing &&
+                    menu_item ==
+                      ( batch_stretch_mode == StretchMode::Beats ? 4 : 3 ) &&
+                    confirm ) {
+          batch_chop_stretch = false;
+          navigation.show( Page::Soundmaker );
+          menu_item = 0;
+          message = "Applied to selected chops";
         } else if ( confirm ) {
           menu_editing = !menu_editing;
           ramp.release();
@@ -1963,9 +2084,11 @@ int Application::run() {
           --menu_item;
         } else if ( !menu_editing && ( down || repeat_down ) &&
                     menu_item <
-                      ( edit_sound.stretch_mode() == StretchMode::Beats
-                          ? 3
-                          : 2 ) ) {
+                      ( batch_chop_stretch
+                          ? ( batch_stretch_mode == StretchMode::Beats ? 4 : 3 )
+                          : ( edit_sound.stretch_mode() == StretchMode::Beats
+                                ? 3
+                                : 2 ) ) ) {
           ++menu_item;
         } else if ( menu_editing && menu_item == 0 &&
                     ( left || right || up || down ) ) {
@@ -1973,16 +2096,51 @@ int Application::run() {
           held_input = input;
           const int delta = ( right || up ) ? 1 : -1;
           lock();
-          adjust_stretch_type( edit_sound, delta );
+          if ( batch_chop_stretch ) {
+            const int type = batch_stretch_mode == StretchMode::Off       ? 0
+                             : batch_stretch_mode == StretchMode::Percent ? 1
+                                                                          : 2;
+            const int next = std::clamp( type + delta, 0, 2 );
+            batch_stretch_mode = next == 0   ? StretchMode::Off
+                                 : next == 1 ? StretchMode::Percent
+                                             : StretchMode::Beats;
+            if ( type == 2 && next != 2 && menu_item == 4 )
+              menu_item = 3;
+            else if ( type != 2 && next == 2 && menu_item == 3 )
+              menu_item = 4;
+            batch_mode_mixed = false;
+            for ( size_t i = 0; i < chop_selection.size(); ++i )
+              if ( chop_selection[i] )
+                sampler_sound.set_chop_stretch(
+                  i, batch_stretch_mode, batch_stretch_algorithm,
+                  batch_stretch_percent, batch_stretch_beats, true, false,
+                  false, false );
+          } else {
+            adjust_stretch_type( edit_sound, delta );
+          }
           unlock();
         } else if ( menu_editing && menu_item == 1 &&
                     ( left || right || up || down ) && input != held_input ) {
           held_input = input;
           lock();
-          edit_sound.set_stretch_algorithm( edit_sound.stretch_algorithm() ==
-                                                StretchAlgorithm::Varispeed
-                                              ? StretchAlgorithm::Granular
-                                              : StretchAlgorithm::Varispeed );
+          if ( batch_chop_stretch ) {
+            batch_stretch_algorithm =
+              batch_stretch_algorithm == StretchAlgorithm::Varispeed
+                ? StretchAlgorithm::Granular
+                : StretchAlgorithm::Varispeed;
+            batch_algorithm_mixed = false;
+            for ( size_t i = 0; i < chop_selection.size(); ++i )
+              if ( chop_selection[i] )
+                sampler_sound.set_chop_stretch(
+                  i, batch_stretch_mode, batch_stretch_algorithm,
+                  batch_stretch_percent, batch_stretch_beats, false, true,
+                  false, false );
+          } else {
+            edit_sound.set_stretch_algorithm( edit_sound.stretch_algorithm() ==
+                                                  StretchAlgorithm::Varispeed
+                                                ? StretchAlgorithm::Granular
+                                                : StretchAlgorithm::Varispeed );
+          }
           unlock();
         } else if ( menu_editing && ( menu_item == 2 || menu_item == 3 ) &&
                     ( left || right || up || down ) ) {
@@ -1990,14 +2148,45 @@ int Application::run() {
           held_input = input;
           const int delta = up ? 10 : down ? -10 : right ? 1 : -1;
           lock();
-          if ( menu_item == 3 )
+          if ( batch_chop_stretch ) {
+            if ( menu_item == 3 && batch_stretch_mode == StretchMode::Beats ) {
+              const int bars = batch_stretch_beats / 4;
+              const int remainder = batch_stretch_beats % 4;
+              const int next = std::clamp( remainder + delta, 0, 3 );
+              batch_stretch_beats = std::clamp( bars * 4 + next, 1, 16 );
+              batch_beats_mixed = false;
+            } else if ( batch_stretch_mode == StretchMode::Beats ) {
+              const int bars = batch_stretch_beats / 4;
+              const int remainder = batch_stretch_beats % 4;
+              const int next = std::clamp( bars + delta, 0, 4 );
+              batch_stretch_beats = std::clamp( next * 4 + remainder, 1, 16 );
+              batch_beats_mixed = false;
+            } else {
+              batch_stretch_percent =
+                std::clamp( batch_stretch_percent + ( up     ? 10
+                                                      : down ? -10
+                                                             : delta ),
+                            25, 400 );
+              batch_percent_mixed = false;
+            }
+            for ( size_t i = 0; i < chop_selection.size(); ++i )
+              if ( chop_selection[i] )
+                sampler_sound.set_chop_stretch(
+                  i, batch_stretch_mode, batch_stretch_algorithm,
+                  batch_stretch_percent, batch_stretch_beats, false, false,
+                  menu_item == 2 && batch_stretch_mode != StretchMode::Beats,
+                  ( menu_item == 3 &&
+                    batch_stretch_mode == StretchMode::Beats ) ||
+                    ( menu_item == 2 &&
+                      batch_stretch_mode == StretchMode::Beats ) );
+          } else if ( menu_item == 3 )
             adjust_stretch_beats( edit_sound, delta );
           else if ( edit_sound.stretch_mode() == StretchMode::Beats )
             adjust_stretch_bars( edit_sound, delta );
           else
             adjust_stretch_percent( edit_sound, delta );
           unlock();
-        } else if ( trigger ) {
+        } else if ( trigger && !batch_chop_stretch ) {
           lock();
           edit_sound.toggle_playback();
           unlock();
@@ -2067,6 +2256,7 @@ int Application::run() {
                   lock();
                   current.sampler.set_chops( cherry_regions );
                   unlock();
+                  chop_selection.clear();
                   cherry_pick = cherry_menu = cherry_menu_editing = false;
                   group_edit = false;
                   item = 0;
@@ -2387,8 +2577,56 @@ int Application::run() {
       if ( delta )
         adjust_chop_mode( delta );
     }
-    if ( navigation.page() == Page::TimeStretch && menu_editing &&
+    if ( navigation.page() == Page::TimeStretch && batch_chop_stretch &&
+         menu_editing &&
          ( menu_item == 0 || menu_item == 2 || menu_item == 3 ) ) {
+      const int delta = ramp.poll( SDL_GetTicks() );
+      if ( delta ) {
+        lock();
+        if ( menu_item == 0 ) {
+          const int type = batch_stretch_mode == StretchMode::Off       ? 0
+                           : batch_stretch_mode == StretchMode::Percent ? 1
+                                                                        : 2;
+          const int next = std::clamp( type + delta, 0, 2 );
+          batch_stretch_mode = next == 0   ? StretchMode::Off
+                               : next == 1 ? StretchMode::Percent
+                                           : StretchMode::Beats;
+          batch_mode_mixed = false;
+          for ( size_t i = 0; i < chop_selection.size(); ++i )
+            if ( chop_selection[i] )
+              sampler_sound.set_chop_stretch(
+                i, batch_stretch_mode, batch_stretch_algorithm,
+                batch_stretch_percent, batch_stretch_beats, true, false, false,
+                false );
+        } else if ( batch_stretch_mode == StretchMode::Beats ) {
+          int beats = batch_stretch_beats;
+          if ( menu_item == 2 )
+            beats += delta * 4;
+          else
+            beats += delta;
+          batch_stretch_beats = std::clamp( beats, 1, 16 );
+          batch_beats_mixed = false;
+          for ( size_t i = 0; i < chop_selection.size(); ++i )
+            if ( chop_selection[i] )
+              sampler_sound.set_chop_stretch(
+                i, batch_stretch_mode, batch_stretch_algorithm,
+                batch_stretch_percent, batch_stretch_beats, false, false, false,
+                true );
+        } else {
+          batch_stretch_percent =
+            std::clamp( batch_stretch_percent + delta, 25, 400 );
+          batch_percent_mixed = false;
+          for ( size_t i = 0; i < chop_selection.size(); ++i )
+            if ( chop_selection[i] )
+              sampler_sound.set_chop_stretch(
+                i, batch_stretch_mode, batch_stretch_algorithm,
+                batch_stretch_percent, batch_stretch_beats, false, false, true,
+                false );
+        }
+        unlock();
+      }
+    } else if ( navigation.page() == Page::TimeStretch && menu_editing &&
+                ( menu_item == 0 || menu_item == 2 || menu_item == 3 ) ) {
       const int delta = ramp.poll( SDL_GetTicks() );
       if ( delta ) {
         lock();
@@ -2625,6 +2863,20 @@ int Application::run() {
     screen_state.sampler_group_size =
       tracks.sampler_group_size( current.group );
     screen_state.group_edit = group_edit;
+    screen_state.chop_selection_page = navigation.page() == Page::ChopSelection;
+    screen_state.chop_selection = chop_selection;
+    screen_state.chop_selection_index = chop_selection_index;
+    screen_state.selected_chop_count = static_cast<size_t>(
+      std::count( chop_selection.begin(), chop_selection.end(), true ) );
+    screen_state.batch_chop_stretch = batch_chop_stretch;
+    screen_state.batch_stretch_mode = batch_stretch_mode;
+    screen_state.batch_stretch_algorithm = batch_stretch_algorithm;
+    screen_state.batch_stretch_percent = batch_stretch_percent;
+    screen_state.batch_stretch_beats = batch_stretch_beats;
+    screen_state.batch_mode_mixed = batch_mode_mixed;
+    screen_state.batch_algorithm_mixed = batch_algorithm_mixed;
+    screen_state.batch_percent_mixed = batch_percent_mixed;
+    screen_state.batch_beats_mixed = batch_beats_mixed;
     screen_state.lazy_chop_edit = lazy_chop_edit;
     screen_state.chop_markers = chop_markers.markers();
     screen_state.chop_marker_selected = chop_markers.selected();
