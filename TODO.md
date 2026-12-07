@@ -9,7 +9,6 @@
 - fix soundmaker playheads during sequence playback
 - add favorite file locations
 - scroll long file names
-- switch random names to combinations of words
 - automatically open last project
 - add track effects
   - add limiter

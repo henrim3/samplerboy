@@ -14,12 +14,30 @@
 std::string new_project_name( const std::filesystem::path & directory ) {
   try {
     std::mt19937 generator( std::random_device{}() );
-    std::uniform_int_distribution<int> pick( 0, 35 );
-    const char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    auto read_words = []( const std::filesystem::path & path ) {
+      std::vector<std::string> words;
+      std::ifstream file( path );
+      std::string word;
+      while ( std::getline( file, word ) ) {
+        if ( !word.empty() && word.back() == '\r' )
+          word.pop_back();
+        if ( valid_project_name( word ) &&
+             word.find_first_of( " \t" ) == std::string::npos )
+          words.push_back( word );
+      }
+      return words;
+    };
+    auto adjectives = read_words( "words/adjectives.txt" );
+    auto nouns = read_words( "words/nouns.txt" );
+    if ( adjectives.empty() || nouns.empty() )
+      return {};
+    std::uniform_int_distribution<size_t> pick_adjective( 0, adjectives.size() -
+                                                               1 );
+    std::uniform_int_distribution<size_t> pick_noun( 0, nouns.size() - 1 );
     for ( int attempt = 0; attempt < 100; ++attempt ) {
-      std::string name;
-      for ( int i = 0; i < 4; ++i )
-        name += alphabet[pick( generator )];
+      std::string name = adjectives[pick_adjective( generator )];
+      name += ' ';
+      name += nouns[pick_noun( generator )];
       std::error_code error;
       bool exists =
         std::filesystem::exists( directory / ( name + ".samplerboy" ), error );
@@ -296,6 +314,7 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
       maker.filename = std::move( filename );
       candidate.soundmakers.push_back( std::move( maker ) );
     }
+    in >> std::ws;
     if ( in.peek() != std::char_traits<char>::eof() )
       return fail();
     project = std::move( candidate );

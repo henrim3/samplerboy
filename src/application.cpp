@@ -439,6 +439,17 @@ int Application::run() {
       }
       if ( navigation.modifier() )
         continue;
+      if ( navigation.page() == Page::FileExplorer && r2 && ( left || right ) &&
+           menu == Menu::None && !popup && !select_control.held() ) {
+        if ( explorer.cycle_favorite( right ? 1 : -1 ) )
+          message.clear();
+        else
+          message = explorer.favorite_count() ? explorer.message()
+                                              : "No favorite locations";
+        explorer_ramp.release();
+        explorer_input = 0;
+        continue;
+      }
       if ( navigation.page() == Page::Sequencer && has_soundmaker && r2 &&
            ( left || right ) && menu == Menu::None && !select_control.held() ) {
         lock();
@@ -711,16 +722,27 @@ int Application::run() {
           if ( menu_editing && ( left || right ) )
             settings.show_controls = !settings.show_controls;
         } else if ( navigation.page() == Page::FileExplorer ) {
-          menu_item = std::min( menu_item, 1 );
-          select_menu_item( menu_item, menu_editing, 1, up, down, confirm );
-          if ( menu_editing && ( left || right ) ) {
-            if ( menu_item == 0 ) {
-              int sort = static_cast<int>( explorer.sort() );
-              sort = ( sort + ( left ? 3 : 1 ) ) % 4;
-              explorer.set_sort( static_cast<FileSort>( sort ),
-                                 explorer.descending() );
-            } else
-              explorer.set_sort( explorer.sort(), !explorer.descending() );
+          menu_item = std::min( menu_item, 2 );
+          if ( menu_item == 2 ) {
+            if ( up )
+              --menu_item;
+            else if ( confirm ) {
+              explorer.add_favorite();
+              message = explorer.message();
+              menu = Menu::None;
+              menu_item = 0;
+            }
+          } else {
+            select_menu_item( menu_item, menu_editing, 1, up, down, confirm );
+            if ( menu_editing && ( left || right ) ) {
+              if ( menu_item == 0 ) {
+                int sort = static_cast<int>( explorer.sort() );
+                sort = ( sort + ( left ? 3 : 1 ) ) % 4;
+                explorer.set_sort( static_cast<FileSort>( sort ),
+                                   explorer.descending() );
+              } else
+                explorer.set_sort( explorer.sort(), !explorer.descending() );
+            }
           }
         } else if ( navigation.page() == Page::Sequencer ) {
           if ( menu_item >= 4 ) {
@@ -1113,7 +1135,7 @@ int Application::run() {
             if ( error )
               message = "Cannot open projects: " + error.message();
             else {
-              explorer = FileExplorer( projects );
+              explorer.change_directory( projects );
               startup_file_browser = true;
               navigation.show( Page::FileExplorer );
               message.clear();

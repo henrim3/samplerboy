@@ -11,6 +11,14 @@ public:
   void move( int direction );
   void open();
   void back();
+  void change_directory( const std::filesystem::path & path ) {
+    load( path );
+  }
+  bool add_favorite();
+  bool cycle_favorite( int direction );
+  size_t favorite_count() const {
+    return _favorites.size();
+  }
   void set_sort( FileSort sort, bool descending );
   FileSort sort() const {
     return _sort;
@@ -39,6 +47,7 @@ private:
   void sort_entries();
   std::filesystem::path _path;
   std::vector<std::filesystem::directory_entry> _entries;
+  std::vector<std::filesystem::path> _favorites;
   size_t _selected = 0;
   FileSort _sort = FileSort::Alphabetical;
   bool _descending = false;

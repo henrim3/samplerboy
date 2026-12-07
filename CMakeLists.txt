@@ -4,6 +4,8 @@ if(POLICY CMP0091)
 endif()
 project(samplerboy LANGUAGES C CXX)
 
+file(COPY words DESTINATION "${CMAKE_BINARY_DIR}")
+
 if(MSVC AND VCPKG_TARGET_TRIPLET STREQUAL "x64-windows-static")
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 endif()

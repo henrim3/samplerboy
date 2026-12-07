@@ -265,7 +265,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
     line( show_controls ? 202 : 220,
           message.empty() ? explorer.message() : message );
     if ( show_controls )
-      line( 220, "Up/Down  A: Open  B: Back" );
+      line( 220, "R2+L/R: Favorites  A: Open  B: Back" );
   } else if ( navigation.page() == Page::Soundmaker ||
               navigation.page() == Page::Chop ||
               navigation.page() == Page::TimeStretch ) {
@@ -940,7 +940,8 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
           { std::string( "Sort: " ) +
               names[static_cast<int>( explorer.sort() )],
             std::string( "Direction: " ) +
-              ( explorer.descending() ? "Descending" : "Ascending" ) },
+              ( explorer.descending() ? "Descending" : "Ascending" ),
+            "Add current dir to favorites" },
           menu_item, menu_editing, show_controls );
       } else if ( navigation.page() == Page::Sequencer ) {
         settings_menu(

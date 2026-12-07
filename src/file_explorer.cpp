@@ -1,9 +1,30 @@
 #include "file_explorer.h"
 #include <algorithm>
 #include <fstream>
+#include <iomanip>
 #include <random>
 
+namespace {
+std::filesystem::path favorites_file() {
+  return std::filesystem::current_path() / ".samplerboy_favorites";
+}
+
+std::filesystem::path normalized( const std::filesystem::path & path ) {
+  std::error_code error;
+  auto absolute = std::filesystem::weakly_canonical( path, error );
+  return error ? path.lexically_normal() : absolute;
+}
+} // namespace
+
 FileExplorer::FileExplorer( const std::filesystem::path & path ) {
+  std::ifstream favorites( favorites_file() );
+  std::string saved;
+  while ( favorites >> std::quoted( saved ) ) {
+    std::error_code error;
+    auto directory = std::filesystem::u8path( saved );
+    if ( std::filesystem::is_directory( directory, error ) )
+      _favorites.push_back( normalized( directory ) );
+  }
   load( path );
 }
 
@@ -123,4 +144,33 @@ void FileExplorer::back() {
   const auto parent = _path.parent_path();
   if ( !parent.empty() && parent != _path )
     load( parent );
+}
+
+bool FileExplorer::add_favorite() {
+  const auto directory = normalized( _path );
+  if ( std::find( _favorites.begin(), _favorites.end(), directory ) !=
+       _favorites.end() ) {
+    _message = "Already a favorite";
+    return false;
+  }
+  _favorites.push_back( directory );
+  std::ofstream favorites( favorites_file(), std::ios::trunc );
+  for ( const auto & favorite : _favorites )
+    favorites << std::quoted( favorite.u8string() ) << '\n';
+  _message = favorites ? "Added favorite" : "Favorite added; save failed";
+  return true;
+}
+
+bool FileExplorer::cycle_favorite( int direction ) {
+  if ( _favorites.empty() || direction == 0 )
+    return false;
+  const auto current = normalized( _path );
+  auto it = std::find( _favorites.begin(), _favorites.end(), current );
+  size_t index = it == _favorites.end()
+                   ? ( direction > 0 ? _favorites.size() - 1 : 0 )
+                   : static_cast<size_t>( it - _favorites.begin() );
+  index = direction > 0 ? ( index + 1 ) % _favorites.size()
+                        : ( index + _favorites.size() - 1 ) % _favorites.size();
+  load( _favorites[index] );
+  return _path == _favorites[index];
 }
