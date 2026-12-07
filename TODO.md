@@ -11,7 +11,6 @@
 - add looping
 - add ghost notes (onion skin)
 - change order of file explorer favorites
-- add battery indicator
 - show current soundmaker on tracks page
 - add mute/solo track
 - switch delete cherry pick region to menu

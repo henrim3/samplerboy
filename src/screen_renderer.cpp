@@ -329,11 +329,20 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
       if ( show_controls )
         line( 150, "A: Delete   B: Cancel" );
     } else if ( menu == Menu::Global ) {
+      int battery_percent = -1;
+      SDL_GetPowerInfo( nullptr, &battery_percent );
+      const int volume_percent = static_cast<int>(
+        std::lround( std::pow( 10.0, master_db / 20.0 ) * 100 ) );
       line( 70, "Global menu  " + system_usage() );
+      line( 84,
+            "Battery " +
+              ( battery_percent >= 0 ? std::to_string( battery_percent ) + "%"
+                                     : "--%" ) +
+              "  Volume " + std::to_string( volume_percent ) + "%" );
       const char * items[] = { "Settings", "Save project", "New project",
                                "Quit", "Start screen" };
       for ( int i = 0; i < 5; ++i )
-        line( 88.0f + i * 16,
+        line( 100.0f + i * 16,
               std::string( menu_item == i ? "> " : "  " ) + items[i] );
     } else if ( menu == Menu::Settings ) {
       line( 70, "Settings" );
