@@ -58,7 +58,10 @@ int Application::run() {
     event_drag = false;
     ramp.release();
     cherry_seek_ramp.release();
+    row_ramp.release();
+    column_ramp.release();
     held_input = cherry_seek_input = 0;
+    row_input = column_input = 0;
     boundary_preview_input = 0;
     menu = Menu::None;
     chop_selection.clear();
@@ -421,6 +424,14 @@ int Application::run() {
            event.type == SDL_EVENT_GAMEPAD_REMOVED ) {
         row_ramp.release();
         row_input = 0;
+      }
+      if ( ( input && input == column_input &&
+             ( event.type == SDL_EVENT_KEY_UP ||
+               event.type == SDL_EVENT_GAMEPAD_BUTTON_UP ) ) ||
+           sdl_window_focus_lost( event ) ||
+           event.type == SDL_EVENT_GAMEPAD_REMOVED ) {
+        column_ramp.release();
+        column_input = 0;
       }
       if ( ( input && input == cherry_seek_input &&
              ( event.type == SDL_EVENT_KEY_UP ||
@@ -1395,20 +1406,17 @@ int Application::run() {
                               event_drag, drag_row, drag_start );
         }
         const size_t snap = snap_options[snap_index].ticks;
-        if ( left || repeat_left )
+        if ( left || right ) {
+          column_ramp.press( right ? 1 : -1, false, SDL_GetTicks() );
+          column_input = input;
+          const int delta = column_ramp.initial();
           sequence_column =
             std::max( event_drag ? drag_start : size_t( 0 ),
-                      move_sequence_column( sequence_column, -1, snap ) );
-        if ( right || repeat_right )
-          sequence_column = move_sequence_column( sequence_column, 1, snap );
-        if ( event_drag && ( left || right || repeat_left || repeat_right ) ) {
-          if ( buttondown && ( left || right ) ) {
-            ramp.press( right ? 1 : -1, false, SDL_GetTicks() );
-            held_input = input;
-          }
+                      move_sequence_column( sequence_column, delta, snap ) );
+        }
+        if ( event_drag && ( left || right ) )
           sequence_column = resize_snapped_event( sound, drag_row, drag_start,
                                                   sequence_column, snap );
-        }
         if ( confirm && has_soundmaker ) {
           event_drag =
             place_snapped_event( sound, sequence_row, sequence_column, snap );
@@ -2685,6 +2693,24 @@ int Application::run() {
     } else {
       row_ramp.release();
       row_input = 0;
+    }
+    if ( navigation.page() == Page::Sequencer && menu == Menu::None &&
+         !select_control.held() && !navigation.modifier() ) {
+      int delta = column_ramp.poll( SDL_GetTicks() );
+      if ( delta ) {
+        lock();
+        const size_t snap = snap_options[snap_index].ticks;
+        sequence_column =
+          std::max( event_drag ? drag_start : size_t( 0 ),
+                    move_sequence_column( sequence_column, delta, snap ) );
+        if ( event_drag )
+          sequence_column = resize_snapped_event( sound, drag_row, drag_start,
+                                                  sequence_column, snap );
+        unlock();
+      }
+    } else {
+      column_ramp.release();
+      column_input = 0;
     }
     if ( navigation.page() == Page::Sequencer && menu == Menu::Page &&
          menu_editing && ( menu_item == 0 || menu_item == 2 ) ) {

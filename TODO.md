@@ -28,4 +28,3 @@
 - add follow sequencer playhead option
 - sequencer side to side hold is slow
 - what does timestretch on main page of sampler with chops do
-- add sidechain

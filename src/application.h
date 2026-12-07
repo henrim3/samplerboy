@@ -112,8 +112,10 @@ private:
   AdjustmentRamp cherry_seek_ramp;
   AdjustmentRamp explorer_ramp;
   AdjustmentRamp row_ramp;
+  AdjustmentRamp column_ramp;
   std::uint64_t held_input = 0;
   std::uint64_t row_input = 0;
+  std::uint64_t column_input = 0;
   std::uint64_t cherry_seek_input = 0;
   std::uint64_t boundary_preview_input = 0;
   std::uint64_t explorer_input = 0;
