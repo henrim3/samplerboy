@@ -35,6 +35,12 @@ public:
     return _pads;
   }
 
+protected:
+  void sync_pad_state() {
+    _gate_ticks.resize( _pads.size() );
+    _active_pad = 0;
+  }
+
 private:
   std::vector<Pad> _pads;
   std::vector<size_t> _gate_ticks;

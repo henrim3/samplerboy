@@ -128,10 +128,10 @@ int Application::run() {
       sound.adjust_stretch_percent( delta );
   };
   auto toggle_gate = [&]( Soundmaker & maker ) {
-    if ( maker.is_multisampler ) {
+    if ( maker.is_multisampler || maker.is_chromatic ) {
       maker.sound().toggle_gate();
       const bool gated = maker.sound().gated();
-      for ( auto & pad : maker.multisampler.pads() )
+      for ( auto & pad : maker.row_sampler().pads() )
         pad.sound.set_gate( gated );
       return;
     }
@@ -408,7 +408,7 @@ int Application::run() {
           if ( !selected.is_sampler || selected.group != current.group )
             group_edit = false;
           sampler = selected.is_sampler;
-          multi_sampler = selected.is_multisampler;
+          multi_sampler = selected.is_multisampler || selected.is_chromatic;
           editing = event_drag = false;
           item = 0;
           sequence_row = 0;
@@ -583,7 +583,9 @@ int Application::run() {
               for ( const auto & maker : tracks.soundmakers ) {
                 Project saved;
                 saved.sampler = maker->is_sampler;
-                saved.multisampler = maker->is_multisampler;
+                saved.multisampler =
+                  maker->is_multisampler || maker->is_chromatic;
+                saved.chromatic = maker->is_chromatic;
                 saved.route = maker->track;
                 saved.group = maker->group;
                 saved.name = maker->name;
@@ -591,7 +593,7 @@ int Application::run() {
                 saved.sound = maker->sound().state();
                 saved.sample_rate = maker->sound().sample_rate();
                 saved.audio = maker->sound().samples();
-                if ( maker->is_multisampler )
+                if ( maker->is_multisampler && !maker->is_chromatic )
                   for ( const auto & pad : maker->multisampler.pads() ) {
                     Project saved_pad;
                     saved_pad.name = pad.name;
@@ -642,7 +644,8 @@ int Application::run() {
               if ( has_soundmaker ) {
                 sampler = tracks.soundmakers[tracks.selected]->is_sampler;
                 multi_sampler =
-                  tracks.soundmakers[tracks.selected]->is_multisampler;
+                  tracks.soundmakers[tracks.selected]->is_multisampler ||
+                  tracks.soundmakers[tracks.selected]->is_chromatic;
                 view.reset(
                   tracks.soundmakers[tracks.selected]->edit_sound().frames() );
                 if ( sampler )
@@ -1022,7 +1025,8 @@ int Application::run() {
             const int sample_rate_item = sampler ? poly_item + 1 : -1;
             const int add_sample_item = 1;
             const int stretch_page_item =
-              multi_sampler ? 2 : poly_item + 1 + ( sampler ? 1 : 0 );
+              multi_sampler ? ( current.is_chromatic ? 1 : 2 )
+                            : poly_item + 1 + ( sampler ? 1 : 0 );
             const int cherry_item = multi_sampler ? -1 : stretch_page_item + 1;
             const int extract_chop_item =
               sampler && !main_sampler ? cherry_item + 1 : -1;
@@ -1035,7 +1039,7 @@ int Application::run() {
                 : -1;
             const int rename_item =
               multi_sampler
-                ? 3
+                ? ( current.is_chromatic ? 2 : 3 )
                 : cherry_item + 1 + ( extract_chop_item >= 0 ) +
                     ( delete_chop_item >= 0 ) + ( delete_all_chops_item >= 0 );
             const int delete_item = rename_item + 1;
@@ -1084,6 +1088,7 @@ int Application::run() {
                 navigation.show( Page::Chop );
               }
             } else if ( confirm && !menu_editing && multi_sampler &&
+                        !current.is_chromatic &&
                         menu_item == add_sample_item ) {
               menu = Menu::None;
               startup_file_browser = false;
@@ -1476,30 +1481,52 @@ int Application::run() {
       } else if ( navigation.page() == Page::FileExplorer ) {
         event_drag = false;
         if ( popup ) {
-          const bool can_append = multi_sampler && !startup_file_browser;
+          const bool can_append =
+            multi_sampler && !current.is_chromatic && !startup_file_browser;
           if ( back )
             popup = false;
           if ( up || down || repeat_up || repeat_down )
             load_option = ( load_option + ( down || repeat_down ? 1 : 2 ) ) %
-                          ( can_append ? 3 : 2 );
+                          ( can_append ? 4 : 3 );
           if ( confirm ) {
             const auto path = explorer.entries()[explorer.selected()].path();
             const bool append = can_append && load_option == 0;
-            const bool create_multisampler =
-              can_append ? load_option == 1 : load_option == 0;
-            if ( append || create_multisampler ) {
+            const int new_multi_option = can_append ? 1 : 0;
+            const int new_chromatic_option = new_multi_option + 1;
+            const int new_sampler_option = new_chromatic_option + 1;
+            const bool create_multisampler = load_option == new_multi_option;
+            const bool create_chromatic = load_option == new_chromatic_option;
+            if ( append || create_multisampler || create_chromatic ) {
               AudioSoundmaker source;
               if ( load_sound( path, source, 0, message ) ) {
                 size_t frames = source.frames();
                 lock();
                 if ( append ) {
-                  auto & multisampler = current.multisampler;
+                  auto & multisampler = current.row_sampler();
                   if ( multisampler.add_pad( source.take_samples(),
                                              source.sample_rate(),
                                              path.stem().u8string() ) )
                     multisampler.select_pad( 1 );
                   else
                     message = "Multisampler holds up to 64 samples";
+                } else if ( create_chromatic ) {
+                  auto added = std::make_unique<Soundmaker>();
+                  added->is_chromatic = true;
+                  added->chromatic.set_samples( source.take_samples() );
+                  added->chromatic.set_sample_rate( source.sample_rate() );
+                  added->chromatic.make_chromatic();
+                  sequence_row = added->chromatic.active_pad();
+                  tracks.add_soundmaker( std::move( added ) );
+                  size_t instance = 1;
+                  for ( size_t i = 0; i < tracks.soundmakers.size(); ++i )
+                    if ( i != tracks.selected &&
+                         tracks.soundmakers[i]->is_chromatic )
+                      ++instance;
+                  tracks.soundmakers[tracks.selected]->name =
+                    "Chromatic " + std::to_string( instance );
+                  tracks.soundmakers[tracks.selected]->filename =
+                    path.filename().u8string();
+                  multi_sampler = true;
                 } else {
                   auto added = std::make_unique<Soundmaker>();
                   added->is_multisampler = true;
@@ -1533,7 +1560,7 @@ int Application::run() {
                 startup_file_browser = false;
                 navigation.show_soundmaker();
               }
-            } else {
+            } else if ( load_option == new_sampler_option ) {
               auto added = std::make_unique<Soundmaker>();
               added->is_sampler = true;
               if ( load_sound( path, added->sound(), 0, message ) ) {
@@ -1613,12 +1640,14 @@ int Application::run() {
                     for ( auto & saved : project.soundmakers ) {
                       auto maker = std::make_unique<Soundmaker>();
                       maker->is_sampler = saved.sampler;
-                      maker->is_multisampler = saved.multisampler;
+                      maker->is_multisampler =
+                        saved.multisampler && !saved.chromatic;
+                      maker->is_chromatic = saved.chromatic;
                       maker->track = saved.route;
                       maker->group = saved.group;
                       maker->name = saved.name;
                       maker->filename = saved.filename;
-                      if ( saved.multisampler )
+                      if ( saved.multisampler && !saved.chromatic )
                         for ( const auto & saved_pad : saved.pads ) {
                           AudioSoundmaker pad_sound;
                           if ( !load_project_sound( saved_pad, pad_sound, 0,
@@ -1681,15 +1710,18 @@ int Application::run() {
                       if ( tracks.soundmakers[prior]->is_sampler ==
                              tracks.soundmakers[i]->is_sampler &&
                            tracks.soundmakers[prior]->is_multisampler ==
-                             tracks.soundmakers[i]->is_multisampler )
+                             tracks.soundmakers[i]->is_multisampler &&
+                           tracks.soundmakers[prior]->is_chromatic ==
+                             tracks.soundmakers[i]->is_chromatic )
                         ++instance;
                     if ( tracks.soundmakers[i]->name.empty() )
                       tracks.soundmakers[i]->name =
-                        std::string( tracks.soundmakers[i]->is_multisampler
-                                       ? "Multisampler "
-                                     : tracks.soundmakers[i]->is_sampler
-                                       ? "Sampler "
-                                       : "Audio " ) +
+                        std::string(
+                          tracks.soundmakers[i]->is_chromatic ? "Chromatic "
+                          : tracks.soundmakers[i]->is_multisampler
+                            ? "Multisampler "
+                          : tracks.soundmakers[i]->is_sampler ? "Sampler "
+                                                              : "Audio " ) +
                         std::to_string( instance );
                   }
                   unlock();
@@ -1750,7 +1782,8 @@ int Application::run() {
                             tracks.soundmakers[tracks.selected]->is_sampler;
                   multi_sampler =
                     has_soundmaker &&
-                    tracks.soundmakers[tracks.selected]->is_multisampler;
+                    ( tracks.soundmakers[tracks.selected]->is_multisampler ||
+                      tracks.soundmakers[tracks.selected]->is_chromatic );
                   project_name = path.stem().u8string();
                   if ( has_soundmaker )
                     chop_count =
@@ -2185,13 +2218,14 @@ int Application::run() {
         if ( ( sampler || multi_sampler ) && r2 ) {
           if ( left || right || repeat_left || repeat_right ) {
             lock();
-            size_t previous = multi_sampler ? current.multisampler.active_pad()
+            size_t previous = multi_sampler ? current.row_sampler().active_pad()
                                             : sampler_sound.chop_index();
             if ( multi_sampler )
-              current.multisampler.select_pad( right || repeat_right ? 1 : -1 );
+              current.row_sampler().select_pad( right || repeat_right ? 1
+                                                                      : -1 );
             else
               sampler_sound.select_chop( right || repeat_right ? 1 : -1 );
-            size_t selected = multi_sampler ? current.multisampler.active_pad()
+            size_t selected = multi_sampler ? current.row_sampler().active_pad()
                                             : sampler_sound.chop_index();
             unlock();
             editing = false;
@@ -2262,8 +2296,8 @@ int Application::run() {
             lock();
             AudioSoundmaker * target = &edit_sound;
             if ( multi_sampler )
-              if ( auto * pad = current.multisampler.pad(
-                     current.multisampler.active_pad() ) )
+              if ( auto * pad = current.row_sampler().pad(
+                     current.row_sampler().active_pad() ) )
                 target = &pad->sound;
             const int delta = ramp.initial();
             if ( item == 4 )
@@ -2376,8 +2410,8 @@ int Application::run() {
         lock();
         AudioSoundmaker * target = &edit_sound;
         if ( multi_sampler )
-          if ( auto * pad =
-                 current.multisampler.pad( current.multisampler.active_pad() ) )
+          if ( auto * pad = current.row_sampler().pad(
+                 current.row_sampler().active_pad() ) )
             target = &pad->sound;
         if ( item == 4 )
           target->set_attack_ms( target->attack_ms() + delta );
@@ -2471,7 +2505,7 @@ int Application::run() {
         sequence.steps[row] = sound.sequence_events( row );
       if ( multi_sampler )
         for ( size_t row = 0; row < sequence.rows; ++row )
-          if ( const auto * pad = current.multisampler.pad( row ) )
+          if ( const auto * pad = current.row_sampler().pad( row ) )
             sequence.row_names[row] = pad->name.substr( 0, 4 );
       unlock();
       zoom_steps = std::min( zoom_steps, static_cast<size_t>( sequence.bars ) *
@@ -2551,9 +2585,10 @@ int Application::run() {
     screen_state.soundmaker_count = tracks.soundmakers.size();
     screen_state.routed_track = current.track;
     screen_state.multisampler = multi_sampler;
+    screen_state.chromatic = current.is_chromatic;
     if ( multi_sampler ) {
       if ( const auto * pad =
-             current.multisampler.pad( current.multisampler.active_pad() ) ) {
+             current.row_sampler().pad( current.row_sampler().active_pad() ) ) {
         screen_state.attack_ms = pad->sound.attack_ms();
         screen_state.release_ms = pad->sound.release_ms();
       }
@@ -2567,10 +2602,10 @@ int Application::run() {
     screen_state.soundmaker_name = current.name;
     if ( multi_sampler )
       if ( const auto * pad =
-             current.multisampler.pad( current.multisampler.active_pad() ) ) {
+             current.row_sampler().pad( current.row_sampler().active_pad() ) ) {
         screen_state.sample_filename = pad->name;
-        screen_state.sample_index = current.multisampler.active_pad() + 1;
-        screen_state.sample_count = current.multisampler.pads().size();
+        screen_state.sample_index = current.row_sampler().active_pad() + 1;
+        screen_state.sample_count = current.row_sampler().pads().size();
       }
     if ( screen_state.sample_filename.empty() )
       screen_state.sample_filename = current.filename;

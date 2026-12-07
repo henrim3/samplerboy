@@ -11,6 +11,7 @@ struct Project {
   bool sampler = false;
   SoundState sound;
   bool multisampler = false;
+  bool chromatic = false;
   bool embedded = true;
   int sample_rate = 48000;
   std::vector<float> audio;

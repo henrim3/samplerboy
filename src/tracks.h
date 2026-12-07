@@ -1,5 +1,6 @@
 #pragma once
 #include "audio_soundmaker.h"
+#include "chromatic_soundmaker.h"
 #include "mixer.h"
 #include "multisampler_soundmaker.h"
 #include "sampler_soundmaker.h"
@@ -11,29 +12,44 @@ struct Soundmaker {
   AudioSoundmaker audio;
   SamplerSoundmaker sampler;
   MultiSamplerSoundmaker multisampler;
+  ChromaticSoundmaker chromatic;
   bool is_sampler = false;
   bool is_multisampler = false;
+  bool is_chromatic = false;
   size_t track = 0;
   size_t group = 0;
   std::string name;
   std::string filename;
 
   AudioSoundmaker & sound() {
+    if ( is_chromatic )
+      return chromatic;
     if ( is_multisampler )
       return multisampler;
     return is_sampler ? static_cast<AudioSoundmaker &>( sampler ) : audio;
   }
   const AudioSoundmaker & sound() const {
+    if ( is_chromatic )
+      return chromatic;
     if ( is_multisampler )
       return multisampler;
     return is_sampler ? static_cast<const AudioSoundmaker &>( sampler ) : audio;
   }
   AudioSoundmaker & edit_sound() {
-    if ( is_multisampler ) {
-      auto * pad = multisampler.pad( multisampler.active_pad() );
+    if ( is_multisampler || is_chromatic ) {
+      auto * pad = row_sampler().pad( row_sampler().active_pad() );
       return pad ? pad->sound : audio;
     }
     return sound();
+  }
+  MultiSamplerSoundmaker & row_sampler() {
+    return is_chromatic ? static_cast<MultiSamplerSoundmaker &>( chromatic )
+                        : multisampler;
+  }
+  const MultiSamplerSoundmaker & row_sampler() const {
+    return is_chromatic
+             ? static_cast<const MultiSamplerSoundmaker &>( chromatic )
+             : multisampler;
   }
 };
 

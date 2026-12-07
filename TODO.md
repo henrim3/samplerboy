@@ -13,11 +13,8 @@
 - change order of file explorer favorites
 - add battery indicator
 - show current soundmaker on tracks page
-- add chromatic soundmaker
 - add mute/solo track
 - switch delete cherry pick region to menu
-- add attack and release
-- switch background to black
 - sequencer select tool (copy, paste)
 - change order of multisampler samples
 - project saving not working on brick
@@ -27,3 +24,8 @@
 - add threshold to limiter
 - make saving existing project not prompt for name
 - fix menu graphical issues
+- option to replace samples in multisampler/chromatic soundmaker
+- split up application.cpp for different pages etc
+- add bounce features
+- add follow sequencer playhead option
+- sequencer side to side hold is slow

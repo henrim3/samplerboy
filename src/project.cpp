@@ -74,13 +74,13 @@ bool valid_project_name( const std::string & name ) {
 
 static void write_single( std::ostream & out, const Project & project ) {
   const auto & s = project.sound;
-  out << "SAMPLERBOY 27\n"
+  out << "SAMPLERBOY 28\n"
       << std::quoted( project.name ) << '\n'
-      << project.sampler << ' ' << project.multisampler << ' ' << s.start << ' '
-      << s.end << ' ' << s.pitch << ' ' << s.tempo << ' ' << s.gated << ' '
-      << s.sequence_bars << ' ' << project.track_db << ' ' << project.master_db
-      << ' ' << s.chop_link << ' ' << s.polyphonic << ' '
-      << static_cast<int>( s.stretch_mode ) << ' '
+      << project.sampler << ' ' << project.multisampler << ' '
+      << project.chromatic << ' ' << s.start << ' ' << s.end << ' ' << s.pitch
+      << ' ' << s.tempo << ' ' << s.gated << ' ' << s.sequence_bars << ' '
+      << project.track_db << ' ' << project.master_db << ' ' << s.chop_link
+      << ' ' << s.polyphonic << ' ' << static_cast<int>( s.stretch_mode ) << ' '
       << static_cast<int>( s.stretch_algorithm ) << ' ' << s.stretch_percent
       << ' ' << s.stretch_beats << ' ' << s.sample_rate_reduction << ' '
       << s.attack_ms << ' ' << s.release_ms << '\n'
@@ -231,7 +231,10 @@ bool save_project( const std::filesystem::path & path, const Project & project,
            ( !maker.sampler && maker.group ) ||
            ( maker.multisampler && maker.sampler ) ||
            ( maker.multisampler &&
-             ( maker.pads.empty() || maker.pads.size() > 64 ) ) ||
+             ( maker.chromatic
+                 ? !maker.pads.empty()
+                 : ( maker.pads.empty() || maker.pads.size() > 64 ) ) ) ||
+           ( maker.chromatic && !maker.multisampler ) ||
            ( !maker.multisampler && !maker.pads.empty() ) ||
            maker.audio.size() > max_samples - total ) {
         error = "Invalid soundmaker";
@@ -489,12 +492,14 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
       size_t instance = 1;
       for ( const auto & prior : candidate.soundmakers )
         if ( prior.sampler == maker.sampler &&
-             prior.multisampler == maker.multisampler )
+             prior.multisampler == maker.multisampler &&
+             prior.chromatic == maker.chromatic )
           ++instance;
       maker.name = name.empty()
-                     ? std::string( maker.multisampler ? "Multisampler "
-                                    : maker.sampler    ? "Sampler "
-                                                       : "Audio " ) +
+                     ? std::string( maker.chromatic      ? "Chromatic "
+                                    : maker.multisampler ? "Multisampler "
+                                    : maker.sampler      ? "Sampler "
+                                                         : "Audio " ) +
                          std::to_string( instance )
                      : std::move( name );
       maker.filename = std::move( filename );
@@ -511,14 +516,17 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
          version != 8 && version != 9 && version != 10 && version != 11 &&
          version != 12 && version != 14 && version != 15 && version != 16 &&
          version != 17 && version != 18 && version != 19 && version != 26 &&
-         version != 27 ) ||
+         version != 27 && version != 28 ) ||
        !( in >> std::quoted( sample ) ) || sample.size() > 32768 ||
        !( in >> sampler ) ||
        ( version >= 12 && !( in >> candidate.multisampler ) ) ||
+       ( version >= 28 && !( in >> candidate.chromatic ) ) ||
        !( in >> candidate.sound.start >> candidate.sound.end >>
           candidate.sound.pitch >> candidate.sound.tempo >> gated ) ||
        ( sampler != 0 && sampler != 1 ) ||
-       ( candidate.multisampler && sampler ) || ( gated != 0 && gated != 1 ) )
+       ( candidate.multisampler && sampler ) ||
+       ( candidate.chromatic && !candidate.multisampler ) ||
+       ( gated != 0 && gated != 1 ) )
     return fail();
   if ( version >= 3 && !( in >> candidate.sound.sequence_bars ) )
     return fail();
@@ -657,11 +665,11 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
   const size_t stored_sequence_length = version < 14
                                           ? AudioSoundmaker::sequence_length / 2
                                           : AudioSoundmaker::sequence_length;
-  if ( !( in >> count ) || count > 64 * stored_sequence_length )
+  if ( !( in >> count ) || count > max_sequence_rows * stored_sequence_length )
     return fail();
   for ( size_t i = 0; i < count; ++i ) {
     size_t row, col, len;
-    if ( !( in >> row >> col >> len ) || row >= 65 ||
+    if ( !( in >> row >> col >> len ) || row >= max_sequence_rows ||
          col >= stored_sequence_length || !len ||
          len > stored_sequence_length ||
          ( col < candidate.sound.events[row].size() &&
@@ -681,12 +689,13 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
     for ( size_t sequence = 0; sequence < sequences; ++sequence ) {
       if ( sequence == active )
         continue;
-      if ( !( in >> count ) || count > 64 * stored_sequence_length )
+      if ( !( in >> count ) ||
+           count > max_sequence_rows * stored_sequence_length )
         return fail();
       for ( size_t i = 0; i < count; ++i ) {
         size_t row, col, len;
         auto & events = candidate.sound.sequences[sequence];
-        if ( !( in >> row >> col >> len ) || row >= 65 ||
+        if ( !( in >> row >> col >> len ) || row >= max_sequence_rows ||
              col >= stored_sequence_length || !len ||
              len > stored_sequence_length ||
              ( col < events[row].size() && events[row][col] ) )
@@ -700,7 +709,8 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
     std::string tag;
     size_t pads;
     if ( !( in >> tag >> pads ) || tag != "PADS" || pads > 64 ||
-         ( candidate.multisampler != ( pads != 0 ) ) ||
+         ( candidate.multisampler != ( pads != 0 ) &&
+           !( version >= 28 && candidate.chromatic && pads == 0 ) ) ||
          ( candidate.multisampler && sampler ) || in.get() != '\n' )
       return fail();
     for ( size_t i = 0; i < pads; ++i ) {

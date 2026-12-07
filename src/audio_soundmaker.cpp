@@ -53,7 +53,7 @@ bool AudioSoundmaker::apply_state( const SoundState & state ) {
       return false;
   const size_t rows =
     state.chops.empty() ? sequence_rows() : state.chops.size();
-  if ( rows > 64 )
+  if ( rows > max_sequence_rows )
     return false;
   const auto & sequences = state.sequences.empty()
                              ? std::vector<SequenceEvents>{ state.events }
@@ -119,6 +119,8 @@ void AudioSoundmaker::set_samples( std::vector<float> samples ) {
   _position = 0;
   _playing = false;
   _pitch = 0;
+  _pitch_min = -24;
+  _pitch_max = 24;
   _sample_rate_reduction = 0;
   _stretch_mode = StretchMode::Off;
   _stretch_algorithm = StretchAlgorithm::Varispeed;
@@ -144,6 +146,8 @@ void AudioSoundmaker::share_samples( const AudioSoundmaker & other ) {
   _position = 0;
   _playing = false;
   _pitch = 0;
+  _pitch_min = -24;
+  _pitch_max = 24;
   _sample_rate_reduction = 0;
   _stretch_mode = StretchMode::Off;
   _stretch_algorithm = StretchAlgorithm::Varispeed;
@@ -155,7 +159,13 @@ void AudioSoundmaker::share_samples( const AudioSoundmaker & other ) {
   _playback_rate = 1;
 }
 void AudioSoundmaker::adjust_pitch( int semitones ) {
-  _pitch = std::clamp( _pitch + semitones, -24, 24 );
+  _pitch = std::clamp( _pitch + semitones, _pitch_min, _pitch_max );
+  _pitch_rate = std::pow( 2.0, _pitch / 12.0 );
+}
+void AudioSoundmaker::set_pitch_offset( int semitones ) {
+  _pitch_min = -36;
+  _pitch_max = 59;
+  _pitch = std::clamp( semitones, _pitch_min, _pitch_max );
   _pitch_rate = std::pow( 2.0, _pitch / 12.0 );
 }
 void AudioSoundmaker::set_stretch_mode( StretchMode mode ) {

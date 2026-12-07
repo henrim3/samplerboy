@@ -153,6 +153,14 @@ int main() {
   assert( sound.pitch() == 24 );
   sound.set_samples( { 1, -1, 2, -2, 3, -3 } );
   assert( sound.pitch() == 0 );
+  AudioSoundmaker resampled_preview;
+  resampled_preview.set_samples( { 1, 1, 3, 3, 5, 5, 7, 7 } );
+  resampled_preview.set_sample_rate( 24000 );
+  resampled_preview.press();
+  float resampled_preview_audio[6];
+  resampled_preview.render( resampled_preview_audio, 3, 48000 );
+  assert( resampled_preview_audio[0] == 1 && resampled_preview_audio[2] == 2 &&
+          resampled_preview_audio[4] == 3 );
   assert( sound.start() == 0 && sound.end() == 3 );
   sound.adjust_start( -1 );
   sound.adjust_start( 1 );

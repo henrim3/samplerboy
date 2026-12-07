@@ -1,4 +1,5 @@
 #include "audio_output.h"
+#include "chromatic_soundmaker.h"
 #include "load_wav.h"
 #include "multisampler_soundmaker.h"
 #include "sampler_soundmaker.h"
@@ -7,24 +8,27 @@
 #include <fstream>
 #include <utility>
 
+static constexpr int output_sample_rate = 48000;
+
 static void SDLCALL audio_callback( void * data, Uint8 * bytes, int length ) {
   auto & output = *static_cast<AudioOutput *>( data );
   auto * buffer = reinterpret_cast<float *>( bytes );
   const int frames = length / ( 2 * static_cast<int>( sizeof( float ) ) );
-  output.sound.render( buffer, frames );
+  output.sound.render( buffer, frames, output_sample_rate );
   output.mixer.process( buffer, frames );
 }
 
 static void SDLCALL tracks_callback( void * data, Uint8 * bytes, int length ) {
   auto & tracks = *static_cast<Tracks *>( data );
   tracks.render( reinterpret_cast<float *>( bytes ),
-                 length / ( 2 * static_cast<int>( sizeof( float ) ) ), 48000 );
+                 length / ( 2 * static_cast<int>( sizeof( float ) ) ),
+                 output_sample_rate );
 }
 
 static SDL_AudioDeviceID open_device( SDL_AudioCallback callback,
                                       void * data ) {
   SDL_AudioSpec format{};
-  format.freq = 48000;
+  format.freq = output_sample_rate;
   format.format = AUDIO_F32SYS;
   format.channels = 2;
   format.samples = 512;
@@ -72,8 +76,10 @@ bool load_project_sound( const Project & project, AudioSoundmaker & sound,
   AudioSoundmaker audio_check;
   SamplerSoundmaker sampler_check;
   MultiSamplerSoundmaker multisampler_check;
+  ChromaticSoundmaker chromatic_check;
   AudioSoundmaker * check =
-    project.sampler ? static_cast<AudioSoundmaker *>( &sampler_check )
+    project.chromatic ? static_cast<AudioSoundmaker *>( &chromatic_check )
+    : project.sampler ? static_cast<AudioSoundmaker *>( &sampler_check )
     : project.multisampler
       ? static_cast<AudioSoundmaker *>( &multisampler_check )
       : &audio_check;
@@ -82,6 +88,8 @@ bool load_project_sound( const Project & project, AudioSoundmaker & sound,
     for ( size_t i = 0; i < project.pads.size(); ++i )
       multisampler_check.add_pad( { 0.0f, 0.0f }, 48000,
                                   "Pad " + std::to_string( i + 1 ) );
+  if ( project.chromatic )
+    chromatic_check.make_chromatic();
   if ( !check->apply_state( project.sound ) ) {
     message = "Invalid project sound state";
     return false;
@@ -92,6 +100,9 @@ bool load_project_sound( const Project & project, AudioSoundmaker & sound,
   sound.set_samples( std::move( samples ) );
   if ( sound.frames() )
     sound.set_sample_rate( format.freq );
+  if ( project.chromatic )
+    if ( auto * chromatic = dynamic_cast<ChromaticSoundmaker *>( &sound ) )
+      chromatic->make_chromatic();
   sound.apply_state( project.sound );
   if ( stream )
     SDL_UnlockAudioDevice( stream );

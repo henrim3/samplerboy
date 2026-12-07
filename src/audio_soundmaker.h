@@ -8,7 +8,9 @@
 #include <vector>
 
 using SampleRegion = std::pair<size_t, size_t>;
-using SequenceEvents = std::array<std::vector<std::uint16_t>, 65>;
+inline constexpr size_t max_sequence_rows = 128;
+using SequenceEvents =
+  std::array<std::vector<std::uint16_t>, max_sequence_rows>;
 enum class StretchMode : int { Off, Percent, Beats };
 enum class StretchAlgorithm : int { Varispeed, Granular };
 struct SoundState {
@@ -52,6 +54,7 @@ public:
   virtual void adjust_start( int delta );
   virtual void adjust_end( int delta );
   virtual void adjust_pitch( int semitones );
+  void set_pitch_offset( int semitones );
   virtual int pitch() const {
     return _pitch;
   }
@@ -252,6 +255,7 @@ protected:
   double _position = 0, _pitch_rate = 1;
   double _playback_rate = 1;
   int _pitch = 0;
+  int _pitch_min = -24, _pitch_max = 24;
   StretchMode _stretch_mode = StretchMode::Off;
   StretchAlgorithm _stretch_algorithm = StretchAlgorithm::Varispeed;
   int _stretch_percent = 100;

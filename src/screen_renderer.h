@@ -17,8 +17,8 @@ struct SequenceView {
   int tempo, bars;
   size_t index, count, append_target;
   size_t rows, sample_position, play_step;
-  std::array<std::vector<std::uint16_t>, 65> steps;
-  std::array<std::string, 65> row_names;
+  std::array<std::vector<std::uint16_t>, max_sequence_rows> steps;
+  std::array<std::string, max_sequence_rows> row_names;
 };
 
 struct ScreenState {
@@ -69,6 +69,7 @@ struct ScreenState {
   int equalizer_band = 0;
   bool equalizer_editing = false;
   int attack_ms = 0, release_ms = 0;
+  bool chromatic = false;
 };
 
 class ScreenRenderer {

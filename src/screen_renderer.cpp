@@ -133,7 +133,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                 limiter_pre_gain, limiter_editing, limiter_meters,
                 compressor_settings, compressor_parameter, compressor_editing,
                 compressor_meters, equalizer_settings, equalizer_band,
-                equalizer_editing, attack_ms, release_ms] = state;
+                equalizer_editing, attack_ms, release_ms, chromatic] = state;
   if ( navigation.page() == Page::Chop && sampler &&
        chop_mode != ChopMode::Lazy && !lazy_chop_edit ) {
     if ( _preview_sampler != sampler ||
@@ -262,11 +262,12 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
     if ( popup ) {
       menu_box( renderer, 72, 92 );
       line( 80, "Load sample to:" );
-      const char * options_with_current[] = {
-        "Current multisampler", "New multisampler", "New sampler" };
-      const char * options_without_current[] = { "New multisampler",
-                                                 "New sampler" };
-      const int count = load_append_available ? 3 : 2;
+      const char * options_with_current[] = { "Current multisampler",
+                                              "New multisampler",
+                                              "New chromatic", "New sampler" };
+      const char * options_without_current[] = {
+        "New multisampler", "New chromatic", "New sampler" };
+      const int count = load_append_available ? 4 : 3;
       for ( int option = 0; option < count; ++option )
         line( 96.0f + option * 16,
               std::string( load_option == option ? "> " : "  " ) +
@@ -405,14 +406,21 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
           line( 96, std::string( menu_item == 0 ? ( menu_editing ? "* " : "> " )
                                                 : "  " ) +
                       "Track: " + std::to_string( routed_track + 1 ) );
-          line( 112,
-                std::string( menu_item == 1 ? "> " : "  " ) + "Add sample" );
-          line( 128,
-                std::string( menu_item == 2 ? "> " : "  " ) + "Time Stretch" );
-          line( 144, std::string( menu_item == 3 ? "> " : "  " ) +
-                       "Rename: " + soundmaker_name );
-          line( 160, std::string( menu_item == 4 ? "> " : "  " ) +
-                       "Delete soundmaker" );
+          if ( !state.chromatic )
+            line( 112,
+                  std::string( menu_item == 1 ? "> " : "  " ) + "Add sample" );
+          const int stretch_item = state.chromatic ? 1 : 2;
+          const int rename_item = state.chromatic ? 2 : 3;
+          const int delete_item = state.chromatic ? 3 : 4;
+          line( state.chromatic ? 112 : 128,
+                std::string( menu_item == stretch_item ? "> " : "  " ) +
+                  "Time Stretch" );
+          line( state.chromatic ? 128 : 144,
+                std::string( menu_item == rename_item ? "> " : "  " ) +
+                  "Rename: " + soundmaker_name );
+          line( state.chromatic ? 144 : 160,
+                std::string( menu_item == delete_item ? "> " : "  " ) +
+                  "Delete soundmaker" );
         } else {
           const bool main_sampler = sampler && sampler->chop_index() == 0;
           const int link_item = main_sampler ? 3 : 2;
@@ -523,8 +531,9 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
       const int link_item = main_sampler ? 3 : 2;
       const int poly_item = sampler ? link_item + 1 : 1;
       const int sample_rate_item = sampler ? poly_item + 1 : -1;
-      const int stretch_page_item =
-        state.multisampler ? 2 : poly_item + 1 + ( sampler ? 1 : 0 );
+      const int stretch_page_item = state.multisampler
+                                      ? ( state.chromatic ? 1 : 2 )
+                                      : poly_item + 1 + ( sampler ? 1 : 0 );
       const int cherry_item = state.multisampler ? -1 : stretch_page_item + 1;
       const bool soundmaker_edit_item =
         navigation.page() == Page::Soundmaker &&
@@ -543,7 +552,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                                           : -1;
       const int rename_soundmaker_item =
         state.multisampler
-          ? 3
+          ? ( state.chromatic ? 2 : 3 )
           : cherry_item + 1 + ( extract_chop_item >= 0 ) +
               ( delete_chop_item >= 0 ) + ( delete_all_chops_item >= 0 );
       const int delete_soundmaker_item = rename_soundmaker_item + 1;
