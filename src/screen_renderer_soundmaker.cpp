@@ -1,0 +1,431 @@
+#include "screen_renderer_pages.h"
+#include <algorithm>
+#include <iterator>
+
+void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
+                              AudioSoundmaker & sound,
+                              WaveformView & display_view,
+                              SamplerSoundmaker * sampler,
+                              const ScreenState & state,
+                              const std::vector<float> & peaks,
+                              const std::vector<SampleRegion> & chop_preview ) {
+  auto line = [&]( float y, const std::string & text ) {
+    SDL_RenderDebugText( renderer, 4, y, text.substr( 0, 39 ).c_str() );
+  };
+  auto menu_box = [&]( float y, float height ) {
+    SDL_FRect box{ 16, y, 288, height };
+    SDL_SetRenderDrawColor( renderer, 50, 60, 75, 255 );
+    SDL_RenderFillRect( renderer, &box );
+    SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+  };
+
+  const bool chop_page = navigation.page() == Page::Chop;
+  const bool stretch_page = navigation.page() == Page::TimeStretch;
+  line( 4, state.has_soundmaker
+             ? ( stretch_page ? "Time Stretch  " + state.soundmaker_name
+                 : chop_page  ? "Chop  " + state.soundmaker_name
+                 : sampler && sampler->chop_index()
+                   ? "Chop " + std::to_string( sampler->chop_index() ) + ": " +
+                       state.soundmaker_name
+                   : state.soundmaker_name )
+             : ( stretch_page ? "Time Stretch  No soundmaker"
+                 : chop_page  ? "Chop  No sampler"
+                              : "No soundmaker" ) );
+  if ( sampler && !chop_page ) {
+    std::string group_status =
+      state.group_edit
+        ? "GROUP EDIT " + std::to_string( state.sampler_group_size )
+        : ( state.sampler_group
+              ? "Group " + std::to_string( state.sampler_group ) + " (" +
+                  std::to_string( state.sampler_group_size ) + ")"
+              : "Unassigned" );
+    if ( state.show_controls )
+      group_status += state.group_edit ? "  Y: Single" : "  Y: Group";
+    line( 16, group_status );
+  }
+  if ( sound.frames() ) {
+    const float wave_top = 20;
+    const float wave_bottom = 114;
+    const float wave_center = ( wave_top + wave_bottom ) / 2;
+    const float wave_amplitude = 45;
+    for ( size_t x = 0; x < peaks.size(); ++x ) {
+      float peak = std::min( peaks[x], 1.0f );
+      SDL_RenderLine( renderer, static_cast<float>( x + 4 ),
+                      wave_center - peak * wave_amplitude,
+                      static_cast<float>( x + 4 ),
+                      wave_center + peak * wave_amplitude );
+    }
+    if ( !state.cherry_pick && !chop_page ) {
+      const size_t visible_begin = display_view.begin();
+      const size_t visible_end = visible_begin + display_view.length();
+      const size_t selected_begin =
+        std::clamp( sound.start(), visible_begin, visible_end );
+      const size_t selected_end =
+        std::clamp( sound.end(), visible_begin, visible_end );
+      auto x_for_frame = [&]( size_t frame ) {
+        return 4.0f + 311.0f * static_cast<float>( frame - visible_begin ) /
+                        static_cast<float>( display_view.length() );
+      };
+      SDL_SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_BLEND );
+      SDL_SetRenderDrawColor( renderer, 0, 0, 0, 145 );
+      if ( selected_begin > visible_begin ) {
+        SDL_FRect dim{ 4, wave_top - 2, x_for_frame( selected_begin ) - 4,
+                       wave_bottom - wave_top + 4 };
+        SDL_RenderFillRect( renderer, &dim );
+      }
+      if ( selected_end < visible_end ) {
+        SDL_FRect dim{ x_for_frame( selected_end ), wave_top - 2,
+                       315 - x_for_frame( selected_end ),
+                       wave_bottom - wave_top + 4 };
+        SDL_RenderFillRect( renderer, &dim );
+      }
+      SDL_SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_NONE );
+    }
+    if ( state.cherry_pick ) {
+      SDL_SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_BLEND );
+      for ( size_t index = 0; index < state.cherry_regions.size(); ++index ) {
+        const auto & region = state.cherry_regions[index];
+        size_t begin = std::max( region.first, display_view.begin() );
+        size_t end = std::min( region.second,
+                               display_view.begin() + display_view.length() );
+        if ( begin >= end )
+          continue;
+        float x = 4.0f + 311.0f *
+                           static_cast<float>( begin - display_view.begin() ) /
+                           static_cast<float>( display_view.length() );
+        float right =
+          4.0f + 311.0f * static_cast<float>( end - display_view.begin() ) /
+                   static_cast<float>( display_view.length() );
+        SDL_SetRenderDrawColor( renderer,
+                                index == state.cherry_selected ? 255 : 90,
+                                index == state.cherry_selected ? 190 : 180, 55,
+                                index == state.cherry_selected ? 90 : 45 );
+        SDL_FRect tint{ x, wave_top - 2, right - x,
+                        wave_bottom - wave_top + 4 };
+        SDL_RenderFillRect( renderer, &tint );
+      }
+      if ( state.cherry_pending ) {
+        const size_t begin =
+          std::max( std::min( state.cherry_start, state.cherry_position ),
+                    display_view.begin() );
+        const size_t end =
+          std::min( std::max( state.cherry_start, state.cherry_position ),
+                    display_view.begin() + display_view.length() );
+        if ( begin < end ) {
+          float x =
+            4.0f + 311.0f * static_cast<float>( begin - display_view.begin() ) /
+                     static_cast<float>( display_view.length() );
+          float right =
+            4.0f + 311.0f * static_cast<float>( end - display_view.begin() ) /
+                     static_cast<float>( display_view.length() );
+          SDL_SetRenderDrawColor( renderer, 70, 245, 125, 85 );
+          SDL_FRect tint{ x, wave_top - 2, right - x,
+                          wave_bottom - wave_top + 4 };
+          SDL_RenderFillRect( renderer, &tint );
+        }
+      }
+      SDL_SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_NONE );
+    }
+    if ( state.lazy_chop_edit || ( navigation.page() == Page::Chop &&
+                                   state.chop_mode == ChopMode::Lazy &&
+                                   !state.chop_markers.empty() ) ) {
+      for ( size_t index = 0; index < state.chop_markers.size(); ++index ) {
+        const size_t frame = state.chop_markers[index];
+        if ( frame < display_view.begin() ||
+             frame > display_view.begin() + display_view.length() )
+          continue;
+        const float x =
+          4.0f + 311.0f * static_cast<float>( frame - display_view.begin() ) /
+                   static_cast<float>( display_view.length() );
+        SDL_SetRenderDrawColor(
+          renderer, 255, index == state.chop_marker_selected ? 245 : 205,
+          index == state.chop_marker_selected ? 120 : 55, 255 );
+        SDL_RenderLine( renderer, x, wave_top, x, wave_bottom );
+        SDL_RenderDebugText( renderer, std::min( x, 307.0f ), wave_top,
+                             std::to_string( index + 1 ).c_str() );
+      }
+    } else if ( sampler && sampler->chop_index() == 0 ) {
+      SDL_SetRenderDrawColor( renderer, 255, 210, 70, 255 );
+      const auto & chops =
+        navigation.page() == Page::Chop && state.chop_mode != ChopMode::Lazy
+          ? chop_preview
+          : sampler->chops();
+      for ( const auto & chop : chops ) {
+        for ( size_t frame : { chop.first, chop.second } ) {
+          if ( frame < display_view.begin() ||
+               frame > display_view.begin() + display_view.length() )
+            continue;
+          float x =
+            4.0f + 311.0f * static_cast<float>( frame - display_view.begin() ) /
+                     static_cast<float>( display_view.length() );
+          SDL_RenderLine( renderer, x, wave_top, x, wave_bottom );
+        }
+      }
+    }
+    auto marker = [&]( size_t frame, bool start ) {
+      if ( frame < display_view.begin() ||
+           frame > display_view.begin() + display_view.length() )
+        return;
+      float x = 4.0f + 311.0f *
+                         static_cast<float>( frame - display_view.begin() ) /
+                         static_cast<float>( display_view.length() );
+      SDL_SetRenderDrawColor( renderer, start ? 80 : 255, start ? 240 : 120,
+                              start ? 120 : 100, 255 );
+      SDL_RenderLine( renderer, x, wave_top, x, wave_bottom );
+      SDL_RenderDebugText(
+        renderer, start ? std::min( x, 307.0f ) : std::max( 4.0f, x - 8.0f ),
+        start ? wave_top : wave_bottom - 8, start ? "S" : "E" );
+    };
+    marker( sound.start(), true );
+    marker( sound.end(), false );
+    if ( state.cherry_pick ) {
+      for ( size_t index = 0; index < state.cherry_regions.size(); ++index ) {
+        const auto & region = state.cherry_regions[index];
+        SDL_SetRenderDrawColor(
+          renderer, index == state.cherry_selected ? 255 : 220,
+          index == state.cherry_selected ? 230 : 160, 60, 255 );
+        for ( size_t frame : { region.first, region.second } )
+          if ( frame >= display_view.begin() &&
+               frame <= display_view.begin() + display_view.length() ) {
+            float x =
+              4.0f + 311.0f *
+                       static_cast<float>( frame - display_view.begin() ) /
+                       static_cast<float>( display_view.length() );
+            SDL_RenderLine( renderer, x, wave_top - 2, x, wave_bottom + 2 );
+          }
+      }
+      if ( state.cherry_pending ) {
+        SDL_SetRenderDrawColor( renderer, 80, 240, 120, 255 );
+        if ( state.cherry_start >= display_view.begin() &&
+             state.cherry_start <=
+               display_view.begin() + display_view.length() ) {
+          float x = 4.0f + 311.0f *
+                             static_cast<float>( state.cherry_start -
+                                                 display_view.begin() ) /
+                             static_cast<float>( display_view.length() );
+          SDL_RenderLine( renderer, x, wave_top - 2, x, wave_bottom + 2 );
+          SDL_RenderDebugText( renderer, std::min( x, 294.0f ), wave_top,
+                               "START" );
+        }
+      }
+      SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+      if ( state.cherry_menu ) {
+        menu_box( 96, 136 );
+        line( 102, "Cherry Pick" );
+        const bool has_regions = !state.cherry_regions.empty();
+        const auto & region = has_regions
+                                ? state.cherry_regions[state.cherry_selected]
+                                : std::pair<size_t, size_t>{ 0, 0 };
+        const std::string labels[] = {
+          "Region: " + ( has_regions
+                           ? std::to_string( state.cherry_selected + 1 ) + "/" +
+                               std::to_string( state.cherry_regions.size() )
+                           : std::string( "0/0" ) ),
+          "Start: " + ( has_regions ? std::to_string( region.first ) : "-" ),
+          "End: " + ( has_regions ? std::to_string( region.second ) : "-" ),
+          std::string( "Output: " ) +
+            ( state.cherry_create_chops
+                ? ( state.cherry_chops_available ? "Current Sampler"
+                                                 : "Needs Main Sampler" )
+                : "Grouped Samplers" ),
+          !has_regions ? "No regions to create"
+          : state.cherry_create_chops
+            ? ( state.cherry_chops_available ? "Apply Chops"
+                                             : "Chops need Sampler" )
+            : "Create Samplers",
+          "Exit Cherry Pick" };
+        for ( size_t row = 0; row < std::size( labels ); ++row )
+          line( 122.0f + row * 16,
+                std::string( row == state.cherry_menu_item
+                               ? ( state.cherry_menu_editing ? "* " : "> " )
+                               : "  " ) +
+                  labels[row] );
+        if ( state.show_controls )
+          line( 218, state.cherry_menu_editing
+                       ? ( state.cherry_menu_item == 3
+                             ? "L/R: Change  A/B: Done"
+                             : "L/R: Fine  U/D: Coarse  A/B: Done" )
+                       : "Up/Down: Select  A: Edit  B: Back" );
+      } else {
+        line( 126, "CHERRY PICK  " +
+                     std::to_string( state.cherry_regions.size() ) +
+                     " regions" );
+      }
+      if ( !state.cherry_menu && state.show_controls ) {
+        line( 146, state.cherry_pending ? "START SET  A: End  B: Stop"
+                                        : "A: Mark  X: Play/Pause" );
+        line( 162, "L/R: Seek  Up/Down: Fast seek" );
+        line( 178, "R2+L/R: Select  R2+X: Delete" );
+        line( 194, "Select: Region menu" );
+        line( 210, "B: Stop  Select: Menu" );
+      }
+      if ( state.cherry_exit ) {
+        menu_box( 78, 52 );
+        line( 88, "Exit Cherry Pick?" );
+        if ( state.show_controls )
+          line( 106, "A: Exit   B: Continue" );
+      }
+    }
+    if ( ( state.sequence.sample_playing || state.cherry_pick ||
+           state.lazy_chop_edit ) &&
+         state.sequence.sample_position >= display_view.begin() &&
+         state.sequence.sample_position <=
+           display_view.begin() + display_view.length() ) {
+      float x = 4.0f + 311.0f *
+                         static_cast<float>( state.sequence.sample_position -
+                                             display_view.begin() ) /
+                         static_cast<float>( display_view.length() );
+      SDL_SetRenderDrawColor( renderer, 100, 200, 255, 255 );
+      SDL_RenderLine( renderer, x, wave_top, x, wave_bottom );
+    }
+    SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+    if ( !state.cherry_pick ) {
+      if ( stretch_page ) {
+        const char * modes[] = { "Off", "Percentage", "Beats" };
+        const char * algorithms[] = { "Varispeed", "Granular" };
+        line( 126, state.sample_filename.empty() ? "Embedded audio"
+                                                 : state.sample_filename );
+        const char * cursor = state.menu_editing ? "* " : "> ";
+        const StretchMode stretch_mode = sound.stretch_mode();
+        const char * stretch_type = stretch_mode == StretchMode::Off ? modes[0]
+                                    : stretch_mode == StretchMode::Percent
+                                      ? modes[1]
+                                      : modes[2];
+        line( 146, std::string( state.menu_item == 0 ? cursor : "  " ) +
+                     "Mode: " + stretch_type );
+        line( 162,
+              std::string( state.menu_item == 1 ? cursor : "  " ) +
+                "Algorithm: " +
+                algorithms[static_cast<int>( sound.stretch_algorithm() )] );
+        if ( stretch_mode == StretchMode::Beats ) {
+          line( 178, std::string( state.menu_item == 2 ? cursor : "  " ) +
+                       "Bars: " + std::to_string( sound.stretch_beats() / 4 ) );
+          line( 194,
+                std::string( state.menu_item == 3 ? cursor : "  " ) +
+                  "Beats: " + std::to_string( sound.stretch_beats() % 4 ) );
+        } else {
+          line( 178, std::string( state.menu_item == 2 ? cursor : "  " ) +
+                       "Duration: " +
+                       ( stretch_mode == StretchMode::Percent
+                           ? std::to_string( sound.stretch_percent() ) + "%"
+                           : "Off" ) );
+        }
+        if ( state.show_controls ) {
+          line( 204, "X: Preview  B: Soundmaker" );
+          line( 220, state.menu_editing
+                       ? ( stretch_mode == StretchMode::Beats
+                             ? "A: Done  Arrows: Adjust"
+                             : "A: Done  L/R: Fine  Up/Down: Coarse" )
+                       : "A: Edit  Up/Down: Select" );
+        }
+      } else if ( chop_page ) {
+        line( 126, state.sample_filename.empty() ? "Embedded audio"
+                                                 : state.sample_filename );
+        if ( sampler ) {
+          const char * modes[] = { "Lazy", "Equal", "Transient" };
+          if ( state.lazy_chop_edit ) {
+            const bool selected =
+              state.chop_marker_selected < state.chop_markers.size();
+            line( 146, "Lazy markers: " +
+                         std::to_string( state.chop_markers.size() ) );
+            line( 162, selected
+                         ? "Selected: " +
+                             std::to_string( state.chop_marker_selected + 1 ) +
+                             " Frame " + std::to_string( state.chop_cursor )
+                         : "New marker Frame " +
+                             std::to_string( state.chop_cursor ) );
+            if ( state.show_controls )
+              line( 178, "A: Mark  R2+L/R: Select marker" );
+          } else {
+            const char * cursor = state.menu_editing ? "* " : "> ";
+            line( 146,
+                  std::string( state.menu_item == 0 ? cursor : "  " ) +
+                    "Method: " + modes[static_cast<int>( state.chop_mode )] );
+            if ( state.chop_mode == ChopMode::Lazy ) {
+              line( 162, std::string( state.menu_item == 1 ? "> " : "  " ) +
+                           ( state.chop_markers.empty() ? "Start Lazy chop"
+                                                        : "Edit Lazy chops" ) );
+              if ( state.chop_markers.empty() ) {
+                if ( state.show_controls )
+                  line( 178, "A: Mark boundaries as you listen" );
+              } else
+                line( 178, std::string( state.menu_item == 2 ? "> " : "  " ) +
+                             "Apply chops" );
+            } else {
+              line( 162, std::string( state.menu_item == 1 ? cursor : "  " ) +
+                           "Regions: " + std::to_string( state.chop_count ) );
+              line( 178, std::string( state.menu_item == 2 ? "> " : "  " ) +
+                           "Apply chops" );
+            }
+            if ( state.chop_mode == ChopMode::Lazy )
+              line( 194, state.chop_markers.empty()
+                           ? ( sampler->chop_count()
+                                 ? std::to_string( sampler->chop_count() ) +
+                                     " current chops"
+                                 : "Mark as you listen" )
+                           : "Draft: " +
+                               std::to_string( state.chop_markers.size() + 1 ) +
+                               " chops; not applied" );
+            else
+              line( 194,
+                    chop_preview.empty()
+                      ? "Preview: no valid regions"
+                      : "Preview: " + std::to_string( chop_preview.size() ) +
+                          " chops on waveform" );
+          }
+        } else
+          line( 146, "Chop requires a Sampler" );
+        if ( state.show_controls ) {
+          if ( state.lazy_chop_edit ) {
+            line( 204, "X: Play  L/R: Seek  L1/L2: Zoom" );
+            line( 220, "Up/Dn Fast  A Mark  R2+X Del  B Done" );
+          } else {
+            line( 204, "Select: Options  X: Preview" );
+            line( 220, state.menu_editing ? "A/B: Done  Left/Right: Change"
+                       : state.chop_mode == ChopMode::Lazy
+                         ? state.menu_item == 2
+                             ? "Up/Down: Select  A: Apply  B: Back"
+                             : "Up/Down: Select  A: Edit  B: Back"
+                       : state.menu_item == 2
+                         ? "Up/Down: Select  A: Apply"
+                         : "Up/Down: Select  A: Edit  B: Back" );
+          }
+        }
+      } else {
+        const bool range_locked = state.group_edit && sampler;
+        line( 126, state.sample_filename.empty() ? "Embedded audio"
+                                                 : state.sample_filename );
+        if ( range_locked )
+          SDL_SetRenderDrawColor( renderer, 125, 130, 140, 255 );
+        line( 146,
+              std::string( state.item == 0 ? ( state.editing ? "* " : "> " )
+                                           : "  " ) +
+                "Start: " + std::to_string( sound.start() ) +
+                ( range_locked ? " (single only)" : "" ) );
+        line( 162,
+              std::string( state.item == 1 ? ( state.editing ? "* " : "> " )
+                                           : "  " ) +
+                "End:   " + std::to_string( sound.end() ) +
+                ( range_locked ? " (single only)" : "" ) );
+        if ( range_locked )
+          SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+        line( 178,
+              std::string( state.item == 2 ? ( state.editing ? "* " : "> " )
+                                           : "  " ) +
+                "Mode:  " + ( sound.gated() ? "Gated" : "One shot" ) );
+        line( 194,
+              std::string( state.item == 3 ? ( state.editing ? "* " : "> " )
+                                           : "  " ) +
+                "Pitch: " + std::to_string( sound.pitch() ) + " semitones" );
+        if ( state.show_controls )
+          line( 220, sampler ? "A: Edit  X: Play  Y: Group"
+                             : "A: Edit  X: Play/Pause" );
+      }
+    }
+  } else {
+    line( 120, chop_page ? "Load a Sampler in File Explorer"
+                         : "Load audio in File Explorer" );
+  }
+  SDL_RenderDebugText( renderer, 284, 220,
+                       state.sequence.playing ? "PLAY" : "STOP" );
+}
