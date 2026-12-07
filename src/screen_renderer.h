@@ -79,6 +79,13 @@ struct ScreenState {
   bool equalizer_editing = false;
   int attack_ms = 0, release_ms = 0;
   bool chromatic = false;
+  bool selected_chop_settings = false;
+  bool selected_chop_gated = false, selected_chop_gate_mixed = false;
+  bool selected_chop_polyphonic = false, selected_chop_poly_mixed = false;
+  int selected_chop_pitch = 0, selected_chop_attack_ms = 0,
+      selected_chop_release_ms = 0;
+  bool selected_chop_pitch_mixed = false, selected_chop_attack_mixed = false,
+       selected_chop_release_mixed = false;
 };
 
 class ScreenRenderer {

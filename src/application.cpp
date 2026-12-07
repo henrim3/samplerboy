@@ -88,7 +88,34 @@ int Application::run() {
     else
       maker.edit_sound().adjust_end( delta );
   };
+  auto has_selected_chops = [&]( const Soundmaker & maker ) {
+    return maker.is_sampler && maker.sampler.chop_index() == 0 &&
+           std::find( chop_selection.begin(), chop_selection.end(), true ) !=
+             chop_selection.end();
+  };
+  auto each_selected_chop = [&]( Soundmaker & maker, auto apply ) {
+    if ( !has_selected_chops( maker ) )
+      return;
+    for ( size_t i = 0; i < chop_selection.size() &&
+                        i < maker.sampler.chop_parameters().size();
+          ++i )
+      if ( chop_selection[i] )
+        apply( i );
+  };
   auto adjust_pitch = [&]( Soundmaker & maker, int delta ) {
+    if ( has_selected_chops( maker ) ) {
+      const auto & params = maker.sampler.chop_parameters();
+      const auto first =
+        std::find( chop_selection.begin(), chop_selection.end(), true );
+      const size_t first_index =
+        static_cast<size_t>( first - chop_selection.begin() );
+      const int pitch =
+        std::clamp( params[first_index].pitch + delta, -24, 24 );
+      each_selected_chop( maker, [&]( size_t index ) {
+        maker.sampler.set_chop_pitch( index, pitch );
+      } );
+      return;
+    }
     maker.edit_sound().adjust_pitch( delta );
     if ( group_edit && maker.is_sampler && maker.group ) {
       const int pitch = maker.edit_sound().pitch();
@@ -137,6 +164,18 @@ int Application::run() {
         pad.sound.set_gate( gated );
       return;
     }
+    if ( has_selected_chops( maker ) ) {
+      const auto & params = maker.sampler.chop_parameters();
+      const auto first =
+        std::find( chop_selection.begin(), chop_selection.end(), true );
+      const size_t first_index =
+        static_cast<size_t>( first - chop_selection.begin() );
+      const bool gated = !params[first_index].gated;
+      each_selected_chop( maker, [&]( size_t index ) {
+        maker.sampler.set_chop_gate( index, gated );
+      } );
+      return;
+    }
     maker.edit_sound().toggle_gate();
     if ( group_edit && maker.is_sampler && maker.group ) {
       const bool gated = maker.edit_sound().gated();
@@ -144,6 +183,28 @@ int Application::run() {
         member.edit_sound().set_gate( gated );
       } );
     }
+  };
+  auto adjust_envelope = [&]( Soundmaker & maker, AudioSoundmaker & target,
+                              bool attack, int delta ) {
+    if ( has_selected_chops( maker ) ) {
+      const auto & params = maker.sampler.chop_parameters();
+      const auto first =
+        std::find( chop_selection.begin(), chop_selection.end(), true );
+      const size_t first_index =
+        static_cast<size_t>( first - chop_selection.begin() );
+      const int current =
+        attack ? params[first_index].attack_ms : params[first_index].release_ms;
+      const int value = std::clamp( current + delta, 0, 5000 );
+      each_selected_chop( maker, [&]( size_t index ) {
+        if ( attack )
+          maker.sampler.set_chop_attack_ms( index, value );
+        else
+          maker.sampler.set_chop_release_ms( index, value );
+      } );
+    } else if ( attack )
+      target.set_attack_ms( target.attack_ms() + delta );
+    else
+      target.set_release_ms( target.release_ms() + delta );
   };
   auto audition_boundary = [&]( AudioSoundmaker & target, bool start ) {
     const size_t begin = target.start(), end = target.end();
@@ -1265,7 +1326,18 @@ int Application::run() {
             }
             if ( menu_editing && menu_item == poly_item && ( left || right ) ) {
               lock();
-              sound.set_polyphonic( !sound.polyphonic() );
+              if ( has_selected_chops( current ) ) {
+                const auto & params = sampler_sound.chop_parameters();
+                const auto first = std::find( chop_selection.begin(),
+                                              chop_selection.end(), true );
+                const size_t first_index =
+                  static_cast<size_t>( first - chop_selection.begin() );
+                const bool polyphonic = !params[first_index].polyphonic;
+                each_selected_chop( current, [&]( size_t index ) {
+                  sampler_sound.set_chop_polyphonic( index, polyphonic );
+                } );
+              } else
+                sound.set_polyphonic( !sound.polyphonic() );
               unlock();
             }
             if ( menu_editing && sampler && menu_item == sample_rate_item &&
@@ -2490,10 +2562,7 @@ int Application::run() {
                      current.row_sampler().active_pad() ) )
                 target = &pad->sound;
             const int delta = ramp.initial();
-            if ( item == 4 )
-              target->set_attack_ms( target->attack_ms() + delta );
-            else
-              target->set_release_ms( target->release_ms() + delta );
+            adjust_envelope( current, *target, item == 4, delta );
             unlock();
           }
         }
@@ -2651,10 +2720,7 @@ int Application::run() {
           if ( auto * pad = current.row_sampler().pad(
                  current.row_sampler().active_pad() ) )
             target = &pad->sound;
-        if ( item == 4 )
-          target->set_attack_ms( target->attack_ms() + delta );
-        else
-          target->set_release_ms( target->release_ms() + delta );
+        adjust_envelope( current, *target, item == 4, delta );
         unlock();
       }
     }
@@ -2868,6 +2934,38 @@ int Application::run() {
     screen_state.chop_selection_index = chop_selection_index;
     screen_state.selected_chop_count = static_cast<size_t>(
       std::count( chop_selection.begin(), chop_selection.end(), true ) );
+    screen_state.selected_chop_settings = sampler &&
+                                          sampler_sound.chop_index() == 0 &&
+                                          screen_state.selected_chop_count != 0;
+    if ( screen_state.selected_chop_settings ) {
+      bool first = true;
+      const auto & params = sampler_sound.chop_parameters();
+      for ( size_t i = 0; i < chop_selection.size() && i < params.size();
+            ++i ) {
+        if ( !chop_selection[i] )
+          continue;
+        const auto & value = params[i];
+        if ( first ) {
+          screen_state.selected_chop_gated = value.gated;
+          screen_state.selected_chop_polyphonic = value.polyphonic;
+          screen_state.selected_chop_pitch = value.pitch;
+          screen_state.selected_chop_attack_ms = value.attack_ms;
+          screen_state.selected_chop_release_ms = value.release_ms;
+          first = false;
+          continue;
+        }
+        screen_state.selected_chop_gate_mixed |=
+          screen_state.selected_chop_gated != value.gated;
+        screen_state.selected_chop_poly_mixed |=
+          screen_state.selected_chop_polyphonic != value.polyphonic;
+        screen_state.selected_chop_pitch_mixed |=
+          screen_state.selected_chop_pitch != value.pitch;
+        screen_state.selected_chop_attack_mixed |=
+          screen_state.selected_chop_attack_ms != value.attack_ms;
+        screen_state.selected_chop_release_mixed |=
+          screen_state.selected_chop_release_ms != value.release_ms;
+      }
+    }
     screen_state.batch_chop_stretch = batch_chop_stretch;
     screen_state.batch_stretch_mode = batch_stretch_mode;
     screen_state.batch_stretch_algorithm = batch_stretch_algorithm;

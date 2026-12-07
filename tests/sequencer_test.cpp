@@ -214,9 +214,10 @@ int main() {
   sound.toggle_transport();
   sound.adjust_pitch( -12 );
   sound.select_chop( 1 );
+  assert( sound.pitch() == 0 );
   sound.press();
   sound.render( output, 2 );
-  assert( output[0] == 1 && output[2] == 1.5f );
+  assert( output[0] == 1 && output[2] == 2 );
 
   AudioSoundmaker audio;
   audio.adjust_tempo( 32 );

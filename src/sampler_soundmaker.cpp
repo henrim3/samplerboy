@@ -75,11 +75,13 @@ void SamplerSoundmaker::adjust_pitch( int semitones ) {
   AudioSoundmaker::adjust_pitch( semitones );
   if ( _chop_index )
     _chop_parameters[_chop_index - 1].pitch = AudioSoundmaker::pitch();
-  else {
+  else
     _main_pitch = AudioSoundmaker::pitch();
-    for ( auto & params : _chop_parameters )
-      params.pitch = _main_pitch;
-  }
+}
+
+void SamplerSoundmaker::set_chop_pitch( size_t index, int pitch ) {
+  if ( index < _chop_parameters.size() )
+    _chop_parameters[index].pitch = std::clamp( pitch, -24, 24 );
 }
 
 int SamplerSoundmaker::pitch() const {
@@ -94,11 +96,13 @@ void SamplerSoundmaker::set_gate( bool gated ) {
   AudioSoundmaker::set_gate( gated );
   if ( _chop_index )
     _chop_parameters[_chop_index - 1].gated = gated;
-  else {
+  else
     _main_gated = gated;
-    for ( auto & params : _chop_parameters )
-      params.gated = gated;
-  }
+}
+
+void SamplerSoundmaker::set_chop_gate( size_t index, bool gated ) {
+  if ( index < _chop_parameters.size() )
+    _chop_parameters[index].gated = gated;
 }
 
 bool SamplerSoundmaker::gated() const {
@@ -125,22 +129,24 @@ void SamplerSoundmaker::set_attack_ms( int ms ) {
   AudioSoundmaker::set_attack_ms( ms );
   if ( _chop_index )
     _chop_parameters[_chop_index - 1].attack_ms = AudioSoundmaker::attack_ms();
-  else {
+  else
     _main_attack_ms = AudioSoundmaker::attack_ms();
-    for ( auto & params : _chop_parameters )
-      params.attack_ms = _main_attack_ms;
-  }
+}
+void SamplerSoundmaker::set_chop_attack_ms( size_t index, int ms ) {
+  if ( index < _chop_parameters.size() )
+    _chop_parameters[index].attack_ms = std::clamp( ms, 0, 5000 );
 }
 void SamplerSoundmaker::set_release_ms( int ms ) {
   AudioSoundmaker::set_release_ms( ms );
   if ( _chop_index )
     _chop_parameters[_chop_index - 1].release_ms =
       AudioSoundmaker::release_ms();
-  else {
+  else
     _main_release_ms = AudioSoundmaker::release_ms();
-    for ( auto & params : _chop_parameters )
-      params.release_ms = _main_release_ms;
-  }
+}
+void SamplerSoundmaker::set_chop_release_ms( size_t index, int ms ) {
+  if ( index < _chop_parameters.size() )
+    _chop_parameters[index].release_ms = std::clamp( ms, 0, 5000 );
 }
 
 bool SamplerSoundmaker::polyphonic() const {
@@ -152,11 +158,13 @@ void SamplerSoundmaker::set_polyphonic( bool polyphonic ) {
   AudioSoundmaker::set_polyphonic( polyphonic );
   if ( _chop_index )
     _chop_parameters[_chop_index - 1].polyphonic = polyphonic;
-  else {
+  else
     _main_polyphonic = polyphonic;
-    for ( auto & params : _chop_parameters )
-      params.polyphonic = polyphonic;
-  }
+}
+
+void SamplerSoundmaker::set_chop_polyphonic( size_t index, bool polyphonic ) {
+  if ( index < _chop_parameters.size() )
+    _chop_parameters[index].polyphonic = polyphonic;
 }
 
 StretchMode SamplerSoundmaker::stretch_mode() const {

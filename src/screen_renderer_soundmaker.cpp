@@ -538,10 +538,36 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
         if ( range_locked )
           SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
         row( 2,
-             "Mode: " + std::string( sound.gated() ? "Gated" : "One shot" ) );
-        row( 3, "Pitch: " + std::to_string( sound.pitch() ) + " semitones" );
-        row( 4, "Attack: " + std::to_string( state.attack_ms ) + " ms" );
-        row( 5, "Release: " + std::to_string( state.release_ms ) + " ms" );
+             std::string( "Mode: " ) +
+               ( state.selected_chop_settings && state.selected_chop_gate_mixed
+                   ? "Mixed"
+                 : state.selected_chop_settings
+                   ? state.selected_chop_gated ? "Gated" : "One shot"
+                 : sound.gated() ? "Gated"
+                                 : "One shot" ) );
+        row( 3, "Pitch: " + ( state.selected_chop_settings &&
+                                  state.selected_chop_pitch_mixed
+                                ? std::string( "Mixed" )
+                                : std::to_string( state.selected_chop_settings
+                                                    ? state.selected_chop_pitch
+                                                    : sound.pitch() ) +
+                                    " semitones" ) );
+        row( 4, "Attack: " +
+                  ( state.selected_chop_settings &&
+                        state.selected_chop_attack_mixed
+                      ? std::string( "Mixed" )
+                      : std::to_string( state.selected_chop_settings
+                                          ? state.selected_chop_attack_ms
+                                          : state.attack_ms ) +
+                          " ms" ) );
+        row( 5, "Release: " +
+                  ( state.selected_chop_settings &&
+                        state.selected_chop_release_mixed
+                      ? std::string( "Mixed" )
+                      : std::to_string( state.selected_chop_settings
+                                          ? state.selected_chop_release_ms
+                                          : state.release_ms ) +
+                          " ms" ) );
         if ( sampler && sampler->chop_index() == 0 &&
              state.selected_chop_count ) {
           const auto selected_lines = chop_selection_lines();

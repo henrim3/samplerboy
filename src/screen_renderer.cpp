@@ -137,7 +137,13 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                 limiter_pre_gain, limiter_editing, limiter_meters,
                 compressor_settings, compressor_parameter, compressor_editing,
                 compressor_meters, equalizer_settings, equalizer_band,
-                equalizer_editing, attack_ms, release_ms, chromatic] = state;
+                equalizer_editing, attack_ms, release_ms, chromatic,
+                selected_chop_settings, selected_chop_gated,
+                selected_chop_gate_mixed, selected_chop_polyphonic,
+                selected_chop_poly_mixed, selected_chop_pitch,
+                selected_chop_attack_ms, selected_chop_release_ms,
+                selected_chop_pitch_mixed, selected_chop_attack_mixed,
+                selected_chop_release_mixed] = state;
   if ( navigation.page() == Page::Chop && sampler &&
        chop_mode != ChopMode::Lazy && !lazy_chop_edit ) {
     if ( _preview_sampler != sampler ||
@@ -480,9 +486,14 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                 : "Link chops: " +
                     std::string( sampler->chop_link() ? "On" : "Off" ) );
           }
-          items.emplace_back(
-            poly_item,
-            "Voices: " + std::string( sound.polyphonic() ? "Poly" : "Mono" ) );
+          items.emplace_back( poly_item,
+                              std::string( "Voices: " ) +
+                                ( state.selected_chop_settings
+                                    ? state.selected_chop_poly_mixed   ? "Mixed"
+                                      : state.selected_chop_polyphonic ? "Poly"
+                                                                       : "Mono"
+                                  : sound.polyphonic() ? "Poly"
+                                                       : "Mono" ) );
           if ( sampler ) {
             const int rate = sampler->sample_rate_reduction();
             items.emplace_back(
