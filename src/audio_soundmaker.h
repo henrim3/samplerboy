@@ -19,6 +19,7 @@ struct SoundState {
   StretchAlgorithm stretch_algorithm = StretchAlgorithm::Varispeed;
   int stretch_percent = 100;
   int stretch_beats = 1;
+  int sample_rate_reduction = 0;
   SequenceEvents events{};
   std::vector<SequenceEvents> sequences;
   size_t active_sequence = 0;
@@ -68,6 +69,12 @@ public:
   virtual void set_stretch_mode( StretchMode mode );
   virtual void adjust_stretch_percent( int delta );
   virtual void set_stretch_beats( int beats );
+  void set_sample_rate_reduction( int rate ) {
+    _sample_rate_reduction = rate;
+  }
+  int sample_rate_reduction() const {
+    return _sample_rate_reduction;
+  }
   void set_tempo( int tempo ) {
     _tempo = std::clamp( tempo, 40, 240 );
   }
@@ -239,4 +246,5 @@ protected:
   size_t _event_ticks = 0;
   unsigned long long _phase = 0;
   int _sample_rate = 48000, _tempo = 88, _sequence_bars = 4;
+  int _sample_rate_reduction = 0;
 };

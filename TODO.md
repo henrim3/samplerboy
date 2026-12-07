@@ -5,11 +5,7 @@
 - switch file playback to play/pause + seek + show waveform
 - save settings
 - zero crossings
-- sample rate per sampler
 - fix soundmaker playheads during sequence playback
-- add favorite file locations
 - scroll long file names
 - automatically open last project
-add looping
-- don't include file name in title next to multisampler
-- show x/n on chop/multisampler page title
+- add looping

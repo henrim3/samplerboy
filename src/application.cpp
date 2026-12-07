@@ -930,8 +930,10 @@ int Application::run() {
             const int poly_item = multi_sampler ? -1
                                   : sampler     ? link_item + 1
                                                 : 1;
+            const int sample_rate_item = sampler ? poly_item + 1 : -1;
             const int add_sample_item = 1;
-            const int stretch_page_item = multi_sampler ? 2 : poly_item + 1;
+            const int stretch_page_item =
+              multi_sampler ? 2 : poly_item + 1 + ( sampler ? 1 : 0 );
             const int cherry_item = multi_sampler ? -1 : stretch_page_item + 1;
             const int extract_chop_item =
               sampler && !main_sampler ? cherry_item + 1 : -1;
@@ -956,7 +958,8 @@ int Application::run() {
             if ( confirm &&
                  ( menu_item == 0 || ( sampler && menu_item == group_item ) ||
                    ( sampler && !group_edit && menu_item == link_item ) ||
-                   ( menu_item == poly_item ) ) )
+                   ( menu_item == poly_item ) ||
+                   ( sampler && menu_item == sample_rate_item ) ) )
               menu_editing = !menu_editing;
             if ( menu_item == 0 && menu_editing && ( left || right ) ) {
               lock();
@@ -1081,6 +1084,25 @@ int Application::run() {
             if ( menu_editing && menu_item == poly_item && ( left || right ) ) {
               lock();
               sound.set_polyphonic( !sound.polyphonic() );
+              unlock();
+            }
+            if ( menu_editing && sampler && menu_item == sample_rate_item &&
+                 ( left || right ) ) {
+              constexpr int rates[] = { 24000, 12000, 8000, 6000, 4000, 2000 };
+              std::vector<int> choices{ 0 };
+              for ( int rate : rates )
+                if ( rate < sampler_sound.sample_rate() )
+                  choices.push_back( rate );
+              auto selected =
+                std::find( choices.begin(), choices.end(),
+                           sampler_sound.sample_rate_reduction() );
+              int index = selected == choices.end()
+                            ? 0
+                            : static_cast<int>( selected - choices.begin() );
+              index = std::clamp( index + ( right ? 1 : -1 ), 0,
+                                  static_cast<int>( choices.size() ) - 1 );
+              lock();
+              sampler_sound.set_sample_rate_reduction( choices[index] );
               unlock();
             }
           }

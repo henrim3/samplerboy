@@ -17,6 +17,7 @@ SoundState AudioSoundmaker::state() const {
   result.stretch_algorithm = _stretch_algorithm;
   result.stretch_percent = _stretch_percent;
   result.stretch_beats = _stretch_beats;
+  result.sample_rate_reduction = _sample_rate_reduction;
   result.events = _sequences[_active_sequence];
   result.sequences = _sequences;
   result.active_sequence = _active_sequence;
@@ -32,7 +33,14 @@ bool AudioSoundmaker::apply_state( const SoundState & state ) {
        static_cast<int>( state.stretch_algorithm ) < 0 ||
        static_cast<int>( state.stretch_algorithm ) > 1 ||
        state.stretch_percent < 25 || state.stretch_percent > 400 ||
-       state.stretch_beats < 1 || state.stretch_beats > 16 )
+       state.stretch_beats < 1 || state.stretch_beats > 16 ||
+       ( state.sample_rate_reduction != 0 &&
+         state.sample_rate_reduction != 24000 &&
+         state.sample_rate_reduction != 12000 &&
+         state.sample_rate_reduction != 8000 &&
+         state.sample_rate_reduction != 6000 &&
+         state.sample_rate_reduction != 4000 &&
+         state.sample_rate_reduction != 2000 ) )
     return false;
   if ( state.cherry_regions.size() > 4096 )
     return false;
@@ -80,6 +88,7 @@ bool AudioSoundmaker::apply_state( const SoundState & state ) {
   _stretch_algorithm = state.stretch_algorithm;
   _stretch_percent = state.stretch_percent;
   _stretch_beats = state.stretch_beats;
+  _sample_rate_reduction = state.sample_rate_reduction;
   _sequences = sequences;
   _active_sequence = state.active_sequence;
   _cherry_regions = state.cherry_regions;
@@ -104,6 +113,7 @@ void AudioSoundmaker::set_samples( std::vector<float> samples ) {
   _position = 0;
   _playing = false;
   _pitch = 0;
+  _sample_rate_reduction = 0;
   _stretch_mode = StretchMode::Off;
   _stretch_algorithm = StretchAlgorithm::Varispeed;
   _stretch_percent = 100;
@@ -128,6 +138,7 @@ void AudioSoundmaker::share_samples( const AudioSoundmaker & other ) {
   _position = 0;
   _playing = false;
   _pitch = 0;
+  _sample_rate_reduction = 0;
   _stretch_mode = StretchMode::Off;
   _stretch_algorithm = StretchAlgorithm::Varispeed;
   _stretch_percent = 100;
@@ -464,9 +475,14 @@ void AudioSoundmaker::render( float * output, size_t count, int output_rate ) {
           ( end - start ) * factor * output_rate / _sample_rate;
         if ( elapsed >= duration )
           return false;
-        const auto granular =
-          TimeStretch::granular_frame( *_samples, start, end, elapsed, factor,
-                                       pitch_rate, _sample_rate, output_rate );
+        const auto granular = TimeStretch::granular_frame(
+          *_samples, start, end,
+          _sample_rate_reduction > 0 && _sample_rate_reduction < output_rate
+            ? std::floor( elapsed / ( static_cast<double>( output_rate ) /
+                                      _sample_rate_reduction ) ) *
+                ( static_cast<double>( output_rate ) / _sample_rate_reduction )
+            : elapsed,
+          factor, pitch_rate, _sample_rate, output_rate );
         output[2 * i] += granular[0];
         output[2 * i + 1] += granular[1];
         elapsed += 1;
@@ -475,9 +491,14 @@ void AudioSoundmaker::render( float * output, size_t count, int output_rate ) {
                                                    output_rate / factor );
         return elapsed < duration;
       }
-      const size_t frame = static_cast<size_t>( position );
+      const double reduced_position =
+        _sample_rate_reduction > 0 && _sample_rate_reduction < _sample_rate
+          ? std::floor( position * _sample_rate_reduction / _sample_rate ) *
+              _sample_rate / _sample_rate_reduction
+          : position;
+      const size_t frame = static_cast<size_t>( reduced_position );
       const size_t next = std::min( frame + 1, std::min( end, frames() ) - 1 );
-      const float fraction = static_cast<float>( position - frame );
+      const float fraction = static_cast<float>( reduced_position - frame );
       for ( size_t channel = 0; channel < 2; ++channel )
         output[2 * i + channel] +=
           ( *_samples )[2 * frame + channel] * ( 1 - fraction ) +

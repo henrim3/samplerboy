@@ -411,7 +411,8 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
           const bool main_sampler = sampler && sampler->chop_index() == 0;
           const int link_item = main_sampler ? 3 : 2;
           const int poly_item = sampler ? link_item + 1 : 1;
-          const int stretch_page_item = poly_item + 1;
+          const int sample_rate_item = sampler ? poly_item + 1 : -1;
+          const int stretch_page_item = poly_item + 1 + ( sampler ? 1 : 0 );
           const int cherry_item = stretch_page_item + 1;
           const int extract_chop_item =
             sampler && !main_sampler ? cherry_item + 1 : -1;
@@ -445,6 +446,13 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
           items.emplace_back(
             poly_item,
             "Voices: " + std::string( sound.polyphonic() ? "Poly" : "Mono" ) );
+          if ( sampler ) {
+            const int rate = sampler->sample_rate_reduction();
+            items.emplace_back(
+              sample_rate_item,
+              "Sample rate: " + ( rate ? std::to_string( rate / 1000 ) + " kHz"
+                                       : "Original" ) );
+          }
           items.emplace_back( stretch_page_item, "Time Stretch" );
           items.emplace_back( cherry_item, "Cherry Pick" );
           if ( extract_chop_item >= 0 )
@@ -461,7 +469,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
               sampler && group_edit && ( id == 2 || id == link_item );
             const bool editable = id == 0 || ( sampler && id == 1 ) ||
                                   ( sampler && id == link_item ) ||
-                                  id == poly_item;
+                                  id == poly_item || id == sample_rate_item;
             if ( disabled )
               SDL_SetRenderDrawColor( renderer, 125, 130, 140, 255 );
             line( 96.0f + row * 16,
@@ -497,12 +505,15 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
       const bool main_sampler = sampler && sampler->chop_index() == 0;
       const int link_item = main_sampler ? 3 : 2;
       const int poly_item = sampler ? link_item + 1 : 1;
-      const int stretch_page_item = state.multisampler ? 2 : poly_item + 1;
+      const int sample_rate_item = sampler ? poly_item + 1 : -1;
+      const int stretch_page_item =
+        state.multisampler ? 2 : poly_item + 1 + ( sampler ? 1 : 0 );
       const int cherry_item = state.multisampler ? -1 : stretch_page_item + 1;
       const bool soundmaker_edit_item =
         navigation.page() == Page::Soundmaker &&
         ( menu_item == 0 || ( sampler && menu_item == 1 ) ||
           ( sampler && !group_edit && menu_item == link_item ) ||
+          ( sampler && menu_item == sample_rate_item ) ||
           ( !state.multisampler && menu_item == poly_item ) );
       const int extract_chop_item =
         sampler && !main_sampler ? cherry_item + 1 : -1;
@@ -547,8 +558,10 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
               ? ( group_edit ? "Group edit: Chop disabled"
                              : "A: Open Chop   B: Back" )
             : soundmaker_edit_item
-              ? ( menu_editing ? "A: Done  Left/Right: Fine  Up/Down: Coarse"
-                               : "A: Edit  Up/Down: Select" )
+              ? ( menu_editing && menu_item == sample_rate_item
+                    ? "A: Done  Left/Right: Change"
+                  : menu_editing ? "A: Done  Left/Right: Fine  Up/Down: Coarse"
+                                 : "A: Edit  Up/Down: Select" )
               : "B: Back" );
     }
   }

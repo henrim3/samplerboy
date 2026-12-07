@@ -74,7 +74,7 @@ bool valid_project_name( const std::string & name ) {
 
 static void write_single( std::ostream & out, const Project & project ) {
   const auto & s = project.sound;
-  out << "SAMPLERBOY 19\n"
+  out << "SAMPLERBOY 26\n"
       << std::quoted( project.name ) << '\n'
       << project.sampler << ' ' << project.multisampler << ' ' << s.start << ' '
       << s.end << ' ' << s.pitch << ' ' << s.tempo << ' ' << s.gated << ' '
@@ -82,7 +82,7 @@ static void write_single( std::ostream & out, const Project & project ) {
       << ' ' << s.chop_link << ' ' << s.polyphonic << ' '
       << static_cast<int>( s.stretch_mode ) << ' '
       << static_cast<int>( s.stretch_algorithm ) << ' ' << s.stretch_percent
-      << ' ' << s.stretch_beats << '\n'
+      << ' ' << s.stretch_beats << ' ' << s.sample_rate_reduction << '\n'
       << s.cherry_regions.size() << '\n';
   for ( const auto & region : s.cherry_regions )
     out << region.first << ' ' << region.second << '\n';
@@ -276,7 +276,7 @@ bool save_project( const std::filesystem::path & path, const Project & project,
     return false;
   }
   if ( project.multi ) {
-    out << "SAMPLERBOY 24\n"
+    out << "SAMPLERBOY 25\n"
         << project.soundmakers.size() << ' ' << project.track_gains.size()
         << ' ' << project.selected << ' ' << project.master_db << '\n';
     for ( int gain : project.track_gains )
@@ -384,7 +384,7 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
     return fail();
   if ( version == 5 || version == 6 || version == 7 || version == 8 ||
        version == 13 || version == 20 || version == 21 || version == 22 ||
-       version == 23 || version == 24 ) {
+       version == 23 || version == 24 || version == 25 ) {
     size_t makers, buses;
     candidate.multi = true;
     if ( !( in >> makers >> buses >> candidate.selected >>
@@ -508,7 +508,7 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
   if ( ( version != 1 && version != 2 && version != 3 && version != 4 &&
          version != 8 && version != 9 && version != 10 && version != 11 &&
          version != 12 && version != 14 && version != 15 && version != 16 &&
-         version != 17 && version != 18 && version != 19 ) ||
+         version != 17 && version != 18 && version != 19 && version != 26 ) ||
        !( in >> std::quoted( sample ) ) || sample.size() > 32768 ||
        !( in >> sampler ) ||
        ( version >= 12 && !( in >> candidate.multisampler ) ) ||
@@ -540,7 +540,9 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
          candidate.sound.stretch_percent > 400 ||
          ( version >= 19 && ( !( in >> candidate.sound.stretch_beats ) ||
                               candidate.sound.stretch_beats < 1 ||
-                              candidate.sound.stretch_beats > 16 ) ) ) )
+                              candidate.sound.stretch_beats > 16 ) ) ||
+         ( version >= 26 &&
+           !( in >> candidate.sound.sample_rate_reduction ) ) ) )
     return fail();
   if ( version >= 19 ) {
     candidate.sound.stretch_mode = static_cast<StretchMode>( stretch_mode );
@@ -553,6 +555,10 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
   }
   candidate.sound.stretch_algorithm =
     static_cast<StretchAlgorithm>( stretch_algorithm );
+  const int rate = candidate.sound.sample_rate_reduction;
+  if ( rate != 0 && rate != 24000 && rate != 12000 && rate != 8000 &&
+       rate != 6000 && rate != 4000 && rate != 2000 )
+    return fail();
   candidate.sound.chop_link = version >= 8 ? chop_link != 0 : true;
   if ( version == 9 ) {
     if ( !( in >> count ) || count > 1024 )
