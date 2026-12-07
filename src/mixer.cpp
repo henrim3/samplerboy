@@ -21,6 +21,7 @@ Mixer::Mixer() {
   for ( size_t slot = 0; slot < 4; ++slot ) {
     set_compressor_settings( slot, {} );
     set_equalizer_settings( slot, {} );
+    set_sidechain_settings( slot, {} );
   }
 }
 
@@ -100,13 +101,40 @@ void Mixer::set_equalizer_settings( size_t slot,
         static_cast<int>( coefficients[i] * 1000000 ) );
   }
 }
-void Mixer::process( float * stereo, size_t frames ) {
+SidechainSettings Mixer::sidechain_settings( size_t slot ) const {
+  return { static_cast<size_t>( _sidechain_source.at( slot ).load() ),
+           _sidechain_threshold_db.at( slot ).load(),
+           _sidechain_ratio_tenths.at( slot ).load(),
+           _sidechain_attack_ms.at( slot ).load(),
+           _sidechain_release_ms.at( slot ).load() };
+}
+void Mixer::set_sidechain_settings( size_t slot,
+                                    const SidechainSettings & settings ) {
+  const int attack = std::clamp( settings.attack_ms, 1, 100 );
+  const int release = std::clamp( settings.release_ms, 10, 1000 );
+  _sidechain_source.at( slot ).store(
+    static_cast<int>( std::min<size_t>( settings.source_track, 63 ) ) );
+  _sidechain_threshold_db.at( slot ).store(
+    std::clamp( settings.threshold_db, -60, 0 ) );
+  _sidechain_ratio_tenths.at( slot ).store(
+    std::clamp( settings.ratio_tenths, 10, 200 ) );
+  _sidechain_attack_coefficient.at( slot ).store( static_cast<int>(
+    std::exp( -1.0 / ( attack * 0.001 * 48000 ) ) * 1000000 ) );
+  _sidechain_release_coefficient.at( slot ).store( static_cast<int>(
+    std::exp( -1.0 / ( release * 0.001 * 48000 ) ) * 1000000 ) );
+  _sidechain_attack_ms.at( slot ).store( attack );
+  _sidechain_release_ms.at( slot ).store( release );
+}
+void Mixer::process( float * stereo, size_t frames,
+                     const float * const * sidechains ) {
   float track = _track_gain.load( std::memory_order_relaxed ) / 1000000.0f;
   float master = _master_gain.load( std::memory_order_relaxed ) / 1000000.0f;
   float tl = 0, tr = 0, ml = 0, mr = 0;
   std::array<float, 4> pre_gain{}, post_gain{}, attack{}, release{};
   std::array<int, 4> threshold{}, ratio{};
   std::array<float, 4> input_peaks{}, reduction_peaks{}, output_peaks{};
+  std::array<float, 4> sidechain_attack{}, sidechain_release{};
+  std::array<int, 4> sidechain_threshold{}, sidechain_ratio{};
   for ( size_t slot = 0; slot < _effects.size(); ++slot ) {
     pre_gain[slot] =
       _pre_gain[slot].load( std::memory_order_relaxed ) / 1000000.0f;
@@ -118,6 +146,16 @@ void Mixer::process( float * stereo, size_t frames ) {
       _attack_coefficient[slot].load( std::memory_order_relaxed ) / 1000000.0f;
     release[slot] =
       _release_coefficient[slot].load( std::memory_order_relaxed ) / 1000000.0f;
+    sidechain_threshold[slot] =
+      _sidechain_threshold_db[slot].load( std::memory_order_relaxed );
+    sidechain_ratio[slot] =
+      _sidechain_ratio_tenths[slot].load( std::memory_order_relaxed );
+    sidechain_attack[slot] =
+      _sidechain_attack_coefficient[slot].load( std::memory_order_relaxed ) /
+      1000000.0f;
+    sidechain_release[slot] =
+      _sidechain_release_coefficient[slot].load( std::memory_order_relaxed ) /
+      1000000.0f;
   }
   std::array<std::array<std::array<float, 5>, 3>, 4> eq_coefficients{};
   for ( size_t slot = 0; slot < _effects.size(); ++slot )
@@ -162,23 +200,35 @@ void Mixer::process( float * stereo, size_t frames ) {
         r = std::clamp( r, -1.0f, 1.0f );
         output_peaks[slot] = std::max(
           output_peaks[slot], std::max( std::abs( l ), std::abs( r ) ) );
-      } else if ( _effects[slot] == Effect::Compressor ) {
+      } else if ( _effects[slot] == Effect::Compressor ||
+                  _effects[slot] == Effect::Sidechain ) {
         l *= pre_gain[slot];
         r *= pre_gain[slot];
         input_peaks[slot] = std::max(
           input_peaks[slot], std::max( std::abs( l ), std::abs( r ) ) );
-        const float detector = std::max( std::abs( l ), std::abs( r ) );
+        const float * sidechain = sidechains ? sidechains[slot] : nullptr;
+        const float detector = _effects[slot] == Effect::Sidechain && sidechain
+                                 ? std::max( std::abs( sidechain[2 * i] ),
+                                             std::abs( sidechain[2 * i + 1] ) )
+                                 : std::max( std::abs( l ), std::abs( r ) );
+        const bool sidechain_effect = _effects[slot] == Effect::Sidechain;
         const float coefficient =
-          detector > _compressor_envelope[slot] ? attack[slot] : release[slot];
-        _compressor_envelope[slot] = coefficient * _compressor_envelope[slot] +
-                                     ( 1.0f - coefficient ) * detector;
+          detector > ( sidechain_effect ? _sidechain_envelope[slot]
+                                        : _compressor_envelope[slot] )
+            ? ( sidechain_effect ? sidechain_attack[slot] : attack[slot] )
+            : ( sidechain_effect ? sidechain_release[slot] : release[slot] );
+        float & envelope = sidechain_effect ? _sidechain_envelope[slot]
+                                            : _compressor_envelope[slot];
+        envelope = coefficient * envelope + ( 1.0f - coefficient ) * detector;
         const float envelope_db =
-          _compressor_envelope[slot] > 0.000001f
-            ? 20.0f * std::log10( _compressor_envelope[slot] )
-            : -120.0f;
-        const float over = std::max( 0.0f, envelope_db - threshold[slot] );
+          envelope > 0.000001f ? 20.0f * std::log10( envelope ) : -120.0f;
+        const float over = std::max(
+          0.0f, envelope_db - ( sidechain_effect ? sidechain_threshold[slot]
+                                                 : threshold[slot] ) );
         const float reduction =
-          over * ( 1.0f - 10.0f / std::max( ratio[slot], 10 ) );
+          over * ( 1.0f - ( sidechain_effect
+                              ? 10.0f / std::max( sidechain_ratio[slot], 10 )
+                              : 10.0f / std::max( ratio[slot], 10 ) ) );
         reduction_peaks[slot] = std::max( reduction_peaks[slot], reduction );
         const float gain = std::pow( 10.0f, -reduction / 20.0f );
         l *= gain * post_gain[slot];
@@ -198,7 +248,8 @@ void Mixer::process( float * stereo, size_t frames ) {
   peak( _master_right, mr );
   for ( size_t slot = 0; slot < _effects.size(); ++slot )
     if ( _effects[slot] == Effect::Limiter ||
-         _effects[slot] == Effect::Compressor ) {
+         _effects[slot] == Effect::Compressor ||
+         _effects[slot] == Effect::Sidechain ) {
       peak( _effect_input[slot], input_peaks[slot] );
       peak( _effect_output[slot], output_peaks[slot] );
       maximum( _effect_reduction[slot],

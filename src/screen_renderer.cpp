@@ -137,7 +137,8 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                 limiter_pre_gain, limiter_editing, limiter_meters,
                 compressor_settings, compressor_parameter, compressor_editing,
                 compressor_meters, equalizer_settings, equalizer_band,
-                equalizer_editing, attack_ms, release_ms, chromatic,
+                equalizer_editing, sidechain_settings, sidechain_parameter,
+                sidechain_editing, attack_ms, release_ms, chromatic,
                 selected_chop_settings, selected_chop_gated,
                 selected_chop_gate_mixed, selected_chop_polyphonic,
                 selected_chop_poly_mixed, selected_chop_pitch,
@@ -175,8 +176,10 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
   _meter.track_right = decay( _meter.track_right, mixer_levels.track_right );
   _meter.master_left = decay( _meter.master_left, mixer_levels.master_left );
   _meter.master_right = decay( _meter.master_right, mixer_levels.master_right );
-  const auto effect_meters =
-    navigation.page() == Page::Compressor ? compressor_meters : limiter_meters;
+  const auto effect_meters = navigation.page() == Page::Compressor ||
+                                 navigation.page() == Page::Sidechain
+                               ? compressor_meters
+                               : limiter_meters;
   _effect_meter.input = decay( _effect_meter.input, effect_meters.input );
   _effect_meter.reduction_db =
     decay( _effect_meter.reduction_db, effect_meters.reduction_db );
@@ -304,7 +307,8 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
               navigation.page() == Page::EffectSelector ||
               navigation.page() == Page::Limiter ||
               navigation.page() == Page::Compressor ||
-              navigation.page() == Page::Equalizer ) {
+              navigation.page() == Page::Equalizer ||
+              navigation.page() == Page::Sidechain ) {
     draw_mixer_screens( renderer, navigation, state, _meter, _effect_meter );
   } else
     line( 110, navigation.title() );

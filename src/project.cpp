@@ -166,6 +166,8 @@ bool save_project( const std::filesystem::path & path, const Project & project,
            project.track_compressor.size() != project.track_gains.size() ) ||
          ( !project.track_equalizer.empty() &&
            project.track_equalizer.size() != project.track_gains.size() ) ||
+         ( !project.track_sidechain.empty() &&
+           project.track_sidechain.size() != project.track_gains.size() ) ||
          project.soundmakers.size() > 256 ||
          ( !project.soundmakers.empty() &&
            project.selected >= project.soundmakers.size() ) ||
@@ -180,12 +182,12 @@ bool save_project( const std::filesystem::path & path, const Project & project,
       }
     for ( const auto & slots : project.track_effects )
       for ( int effect : slots )
-        if ( effect < 0 || effect > 3 ) {
+        if ( effect < 0 || effect > 4 ) {
           error = "Invalid track effect";
           return false;
         }
     for ( int effect : project.master_effects )
-      if ( effect < 0 || effect > 3 ) {
+      if ( effect < 0 || effect > 4 ) {
         error = "Invalid master effect";
         return false;
       }
@@ -224,6 +226,24 @@ bool save_project( const std::filesystem::path & path, const Project & project,
     for ( const auto & settings : project.master_equalizer )
       if ( !valid_equalizer( settings ) ) {
         error = "Invalid master equalizer settings";
+        return false;
+      }
+    auto valid_sidechain = [&]( const SidechainSettings & settings ) {
+      return settings.source_track < project.track_gains.size() &&
+             settings.threshold_db >= -60 && settings.threshold_db <= 0 &&
+             settings.ratio_tenths >= 10 && settings.ratio_tenths <= 200 &&
+             settings.attack_ms >= 1 && settings.attack_ms <= 100 &&
+             settings.release_ms >= 10 && settings.release_ms <= 1000;
+    };
+    for ( const auto & slots : project.track_sidechain )
+      for ( const auto & settings : slots )
+        if ( !valid_sidechain( settings ) ) {
+          error = "Invalid sidechain settings";
+          return false;
+        }
+    for ( const auto & settings : project.master_sidechain )
+      if ( !valid_sidechain( settings ) ) {
+        error = "Invalid master sidechain settings";
         return false;
       }
     for ( const auto & slots : project.track_pre_gain )
@@ -292,7 +312,7 @@ bool save_project( const std::filesystem::path & path, const Project & project,
     return false;
   }
   if ( project.multi ) {
-    out << "SAMPLERBOY 25\n"
+    out << "SAMPLERBOY 30\n"
         << project.soundmakers.size() << ' ' << project.track_gains.size()
         << ' ' << project.selected << ' ' << project.master_db << '\n';
     for ( int gain : project.track_gains )
@@ -348,6 +368,21 @@ bool save_project( const std::filesystem::path & path, const Project & project,
     for ( const auto & settings : project.master_equalizer )
       write_equalizer( settings );
     out << '\n';
+    auto write_sidechain = [&]( const SidechainSettings & settings ) {
+      out << settings.source_track << ' ' << settings.threshold_db << ' '
+          << settings.ratio_tenths << ' ' << settings.attack_ms << ' '
+          << settings.release_ms << ' ';
+    };
+    for ( size_t track = 0; track < project.track_gains.size(); ++track ) {
+      for ( size_t slot = 0; slot < 4; ++slot )
+        write_sidechain( project.track_sidechain.empty()
+                           ? SidechainSettings{}
+                           : project.track_sidechain[track][slot] );
+      out << '\n';
+    }
+    for ( const auto & settings : project.master_sidechain )
+      write_sidechain( settings );
+    out << '\n';
     for ( const auto & maker : project.soundmakers ) {
       std::ostringstream payload( std::ios::binary | std::ios::out );
       write_single( payload, maker );
@@ -400,7 +435,8 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
     return fail();
   if ( version == 5 || version == 6 || version == 7 || version == 8 ||
        version == 13 || version == 20 || version == 21 || version == 22 ||
-       version == 23 || version == 24 || version == 25 ) {
+       version == 23 || version == 24 || version == 25 || version == 29 ||
+       version == 30 ) {
     size_t makers, buses;
     candidate.multi = true;
     if ( !( in >> makers >> buses >> candidate.selected >>
@@ -418,11 +454,15 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
       for ( auto & slots : candidate.track_effects )
         for ( auto & effect : slots )
           if ( !( in >> effect ) || effect < 0 ||
-               effect > ( version >= 23 ? 3 : 2 ) )
+               effect > ( version >= 29   ? 4
+                          : version >= 23 ? 3
+                                          : 2 ) )
             return fail();
       for ( auto & effect : candidate.master_effects )
         if ( !( in >> effect ) || effect < 0 ||
-             effect > ( version >= 23 ? 3 : 2 ) )
+             effect > ( version >= 29   ? 4
+                        : version >= 23 ? 3
+                                        : 2 ) )
           return fail();
       if ( version >= 21 ) {
         candidate.track_pre_gain.resize( buses );
@@ -476,6 +516,28 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
               return fail();
         for ( auto & settings : candidate.master_equalizer )
           if ( !read_equalizer( settings ) )
+            return fail();
+      }
+      if ( version >= 29 ) {
+        candidate.track_sidechain.resize( buses );
+        auto read_sidechain = [&]( SidechainSettings & settings ) {
+          if ( !( in >> settings.source_track >> settings.threshold_db ) ||
+               settings.source_track >= buses || settings.threshold_db < -60 ||
+               settings.threshold_db > 0 )
+            return false;
+          if ( version >= 30 && !( in >> settings.ratio_tenths ) )
+            return false;
+          return in >> settings.attack_ms >> settings.release_ms &&
+                 settings.ratio_tenths >= 10 && settings.ratio_tenths <= 200 &&
+                 settings.attack_ms >= 1 && settings.attack_ms <= 100 &&
+                 settings.release_ms >= 10 && settings.release_ms <= 1000;
+        };
+        for ( auto & slots : candidate.track_sidechain )
+          for ( auto & settings : slots )
+            if ( !read_sidechain( settings ) )
+              return fail();
+        for ( auto & settings : candidate.master_sidechain )
+          if ( !read_sidechain( settings ) )
             return fail();
       }
     }

@@ -22,6 +22,23 @@ bool Tracks::delete_track( size_t track ) {
     else if ( soundmaker->track > track )
       --soundmaker->track;
   }
+  for ( auto & bus : tracks )
+    for ( size_t slot = 0; slot < 4; ++slot ) {
+      auto settings = bus->sidechain_settings( slot );
+      if ( settings.source_track == track )
+        settings.source_track = 0;
+      else if ( settings.source_track > track )
+        --settings.source_track;
+      bus->set_sidechain_settings( slot, settings );
+    }
+  for ( size_t slot = 0; slot < 4; ++slot ) {
+    auto settings = master.sidechain_settings( slot );
+    if ( settings.source_track == track )
+      settings.source_track = 0;
+    else if ( settings.source_track > track )
+      --settings.source_track;
+    master.set_sidechain_settings( slot, settings );
+  }
   return true;
 }
 
@@ -113,11 +130,13 @@ void Tracks::adjust_sequence_bars( int delta ) {
 
 void Tracks::render( float * output, size_t frames, int rate ) {
   std::fill_n( output, frames * 2, 0.0f );
-  float source[1024], bus[1024];
+  float source[1024];
+  std::array<std::array<float, 1024>, 64> buses{};
   for ( size_t offset = 0; offset < frames; offset += 512 ) {
     size_t count = std::min<size_t>( 512, frames - offset );
     for ( size_t index = 0; index < tracks.size(); ++index ) {
-      std::fill_n( bus, count * 2, 0.0f );
+      auto & bus = buses[index];
+      std::fill_n( bus.data(), count * 2, 0.0f );
       for ( const auto & soundmaker : soundmakers ) {
         if ( soundmaker->track != index )
           continue;
@@ -125,10 +144,31 @@ void Tracks::render( float * output, size_t frames, int rate ) {
         for ( size_t i = 0; i < count * 2; ++i )
           bus[i] += source[i];
       }
-      tracks[index]->process( bus, count );
+    }
+    for ( size_t index = 0; index < tracks.size(); ++index )
+      std::copy_n( buses[index].data(), count * 2,
+                   _sidechain_buses[index].data() );
+    for ( size_t index = 0; index < tracks.size(); ++index ) {
+      auto & bus = buses[index];
+      std::array<const float *, 4> sidechains{};
+      for ( size_t slot = 0; slot < sidechains.size(); ++slot )
+        if ( tracks[index]->effect( slot ) == Effect::Sidechain ) {
+          const size_t source_track =
+            std::min( tracks[index]->sidechain_settings( slot ).source_track,
+                      tracks.size() - 1 );
+          sidechains[slot] = _sidechain_buses[source_track].data();
+        }
+      tracks[index]->process( bus.data(), count, sidechains.data() );
       for ( size_t i = 0; i < count * 2; ++i )
         output[offset * 2 + i] += bus[i];
     }
+    std::array<const float *, 4> master_sidechains{};
+    for ( size_t slot = 0; slot < master_sidechains.size(); ++slot )
+      if ( master.effect( slot ) == Effect::Sidechain ) {
+        const size_t source_track = std::min(
+          master.sidechain_settings( slot ).source_track, tracks.size() - 1 );
+        master_sidechains[slot] = _sidechain_buses[source_track].data();
+      }
+    master.process( output + offset * 2, count, master_sidechains.data() );
   }
-  master.process( output, frames );
 }

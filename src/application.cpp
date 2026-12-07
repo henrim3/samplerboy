@@ -670,6 +670,10 @@ int Application::run() {
                 for ( size_t slot = 0; slot < equalizer.size(); ++slot )
                   equalizer[slot] = bus->equalizer_settings( slot );
                 project.track_equalizer.push_back( equalizer );
+                std::array<SidechainSettings, 4> sidechain{};
+                for ( size_t slot = 0; slot < sidechain.size(); ++slot )
+                  sidechain[slot] = bus->sidechain_settings( slot );
+                project.track_sidechain.push_back( sidechain );
               }
               for ( size_t slot = 0; slot < project.master_effects.size();
                     ++slot )
@@ -687,6 +691,10 @@ int Application::run() {
                     ++slot )
                 project.master_equalizer[slot] =
                   tracks.master.equalizer_settings( slot );
+              for ( size_t slot = 0; slot < project.master_sidechain.size();
+                    ++slot )
+                project.master_sidechain[slot] =
+                  tracks.master.sidechain_settings( slot );
               lock();
               for ( const auto & maker : tracks.soundmakers ) {
                 Project saved;
@@ -1442,6 +1450,10 @@ int Application::run() {
             equalizer_band = 0;
             equalizer_editing = false;
             navigation.show( Page::Equalizer );
+          } else if ( effect == Effect::Sidechain ) {
+            sidechain_parameter = 0;
+            sidechain_editing = false;
+            navigation.show( Page::Sidechain );
           }
         } else if ( confirm ) {
           lock();
@@ -1460,7 +1472,7 @@ int Application::run() {
         if ( back )
           navigation.show( Page::TrackEffects );
         else if ( up || down || repeat_up || repeat_down )
-          effect_option = ( effect_option + ( up || repeat_up ? 3 : 1 ) ) % 4;
+          effect_option = ( effect_option + ( up || repeat_up ? 4 : 1 ) ) % 5;
         else if ( confirm ) {
           lock();
           Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
@@ -1476,6 +1488,8 @@ int Application::run() {
                       ? "Compressor added"
                     : effect_option == static_cast<int>( Effect::Equalizer )
                       ? "Equalizer added"
+                    : effect_option == static_cast<int>( Effect::Sidechain )
+                      ? "Sidechain added"
                       : "Effect removed";
         }
       } else if ( navigation.page() == Page::Limiter ) {
@@ -1554,6 +1568,48 @@ int Application::run() {
           }
           bus.set_compressor_settings( static_cast<size_t>( effect_slot ),
                                        settings );
+          unlock();
+        }
+      } else if ( navigation.page() == Page::Sidechain ) {
+        if ( back ) {
+          if ( sidechain_editing )
+            sidechain_editing = false;
+          else
+            navigation.show( Page::TrackEffects );
+        } else if ( !sidechain_editing &&
+                    ( up || down || repeat_up || repeat_down ) ) {
+          sidechain_parameter =
+            ( sidechain_parameter + ( up || repeat_up ? 4 : 1 ) ) % 5;
+        } else if ( confirm ) {
+          sidechain_editing = !sidechain_editing;
+        } else if ( sidechain_editing &&
+                    ( left || right || up || down || repeat_left ||
+                      repeat_right || repeat_up || repeat_down ) ) {
+          const int fine = right || repeat_right ? 1
+                           : left || repeat_left ? -1
+                                                 : 0;
+          const int coarse = up || repeat_up ? 1 : down || repeat_down ? -1 : 0;
+          lock();
+          Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
+                          ? *tracks.tracks[mixer_item]
+                          : tracks.master;
+          auto settings =
+            bus.sidechain_settings( static_cast<size_t>( effect_slot ) );
+          if ( sidechain_parameter == 0 ) {
+            const int count = static_cast<int>( tracks.tracks.size() );
+            const int source = static_cast<int>( settings.source_track );
+            settings.source_track = static_cast<size_t>(
+              ( source + fine + coarse * 5 + count * 100 ) % count );
+          } else if ( sidechain_parameter == 1 )
+            settings.threshold_db += fine + coarse * 5;
+          else if ( sidechain_parameter == 2 )
+            settings.ratio_tenths += fine + coarse * 10;
+          else if ( sidechain_parameter == 3 )
+            settings.attack_ms += fine + coarse * 10;
+          else
+            settings.release_ms += fine + coarse * 10;
+          bus.set_sidechain_settings( static_cast<size_t>( effect_slot ),
+                                      settings );
           unlock();
         }
       } else if ( navigation.page() == Page::Equalizer ) {
@@ -1854,6 +1910,7 @@ int Application::run() {
                     tracks.master.set_pre_gain_db( slot, 0 );
                     tracks.master.set_compressor_settings( slot, {} );
                     tracks.master.set_equalizer_settings( slot, {} );
+                    tracks.master.set_sidechain_settings( slot, {} );
                   }
                   mixer_item =
                     std::min( mixer_item, static_cast<int>( track_count ) );
@@ -1894,6 +1951,7 @@ int Application::run() {
                       bus->set_pre_gain_db( slot, 0 );
                       bus->set_compressor_settings( slot, {} );
                       bus->set_equalizer_settings( slot, {} );
+                      bus->set_sidechain_settings( slot, {} );
                     }
                   }
                   if ( project.multi ) {
@@ -1916,6 +1974,10 @@ int Application::run() {
                         for ( size_t slot = 0; slot < 4; ++slot )
                           tracks.tracks[i]->set_equalizer_settings(
                             slot, project.track_equalizer[i][slot] );
+                      if ( i < project.track_sidechain.size() )
+                        for ( size_t slot = 0; slot < 4; ++slot )
+                          tracks.tracks[i]->set_sidechain_settings(
+                            slot, project.track_sidechain[i][slot] );
                     }
                     std::array<Effect, 4> effects{};
                     for ( size_t slot = 0; slot < effects.size(); ++slot )
@@ -1931,6 +1993,9 @@ int Application::run() {
                     for ( size_t slot = 0; slot < 4; ++slot )
                       tracks.master.set_equalizer_settings(
                         slot, project.master_equalizer[slot] );
+                    for ( size_t slot = 0; slot < 4; ++slot )
+                      tracks.master.set_sidechain_settings(
+                        slot, project.master_sidechain[slot] );
                   }
                   tracks.master.set_master_db( project.master_db );
                   unlock();
@@ -2884,6 +2949,16 @@ int Application::run() {
         bus.equalizer_settings( static_cast<size_t>( effect_slot ) );
       screen_state.equalizer_band = equalizer_band;
       screen_state.equalizer_editing = equalizer_editing;
+    } else if ( navigation.page() == Page::Sidechain ) {
+      Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
+                      ? *tracks.tracks[mixer_item]
+                      : tracks.master;
+      screen_state.sidechain_settings =
+        bus.sidechain_settings( static_cast<size_t>( effect_slot ) );
+      screen_state.sidechain_parameter = sidechain_parameter;
+      screen_state.sidechain_editing = sidechain_editing;
+      screen_state.compressor_meters =
+        bus.take_effect_meters( static_cast<size_t>( effect_slot ) );
     }
     screen_state.selected_soundmaker = tracks.selected;
     screen_state.soundmaker_count = tracks.soundmakers.size();

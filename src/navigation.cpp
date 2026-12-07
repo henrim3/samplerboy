@@ -64,6 +64,8 @@ const char * page_title( Page page ) {
       return "Compressor";
     case Page::Equalizer:
       return "Equalizer";
+    case Page::Sidechain:
+      return "Sidechain";
     case Page::FileExplorer:
       return "File Explorer";
   }

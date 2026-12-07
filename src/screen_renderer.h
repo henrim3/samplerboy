@@ -77,6 +77,9 @@ struct ScreenState {
   EqualizerSettings equalizer_settings;
   int equalizer_band = 0;
   bool equalizer_editing = false;
+  SidechainSettings sidechain_settings;
+  int sidechain_parameter = 0;
+  bool sidechain_editing = false;
   int attack_ms = 0, release_ms = 0;
   bool chromatic = false;
   bool selected_chop_settings = false;

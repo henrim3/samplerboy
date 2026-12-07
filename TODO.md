@@ -18,7 +18,6 @@
 - sequencer select tool (copy, paste)
 - change order of multisampler samples
 - project saving not working on brick
-- group time stretching
 - add delete file option
 - add threshold to limiter
 - make saving existing project not prompt for name

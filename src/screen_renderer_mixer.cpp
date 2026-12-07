@@ -2,6 +2,10 @@
 #include <algorithm>
 #include <cmath>
 
+static float meter_db( float level ) {
+  return level > 0 ? std::max( -60.0f, 20.0f * std::log10( level ) ) : -60.0f;
+}
+
 void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
                          const ScreenState & state,
                          const MixerLevels & meter_levels,
@@ -87,6 +91,7 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
       const char * name = effects[slot] == Effect::Limiter      ? "Limiter"
                           : effects[slot] == Effect::Compressor ? "Compressor"
                           : effects[slot] == Effect::Equalizer  ? "3-Band EQ"
+                          : effects[slot] == Effect::Sidechain  ? "Sidechain"
                                                                 : "Empty";
       line( 68.0f + slot * 28,
             std::string(
@@ -104,6 +109,8 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
                  "Compressor" );
     line( 148,
           std::string( state.effect_option == 3 ? "> " : "  " ) + "3-Band EQ" );
+    line( 168,
+          std::string( state.effect_option == 4 ? "> " : "  " ) + "Sidechain" );
     if ( state.show_controls )
       line( 220, "Up/Down: Choose  A: Add  B: Back" );
   } else if ( navigation.page() == Page::Limiter ) {
@@ -124,12 +131,8 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
       SDL_RenderDebugText( renderer, x, 66, label );
       SDL_RenderDebugText( renderer, x, 194, reading.c_str() );
     };
-    const float input_db = effect_meter.input > 0
-                             ? 20.0f * std::log10( effect_meter.input )
-                             : -60.0f;
-    const float output_db = effect_meter.output > 0
-                              ? 20.0f * std::log10( effect_meter.output )
-                              : -60.0f;
+    const float input_db = meter_db( effect_meter.input );
+    const float output_db = meter_db( effect_meter.output );
     meter( 20, "INPUT", std::clamp( ( input_db + 60 ) / 66, 0.0f, 1.0f ), 1.0f,
            std::to_string( static_cast<int>( input_db ) ) + " dB" );
     meter( 128, "REDUCTION", effect_meter.reduction_db, 24.0f,
@@ -162,12 +165,8 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
                            ? ( state.compressor_editing ? "* " : "> " )
                            : "  " ) +
               parameters[i] );
-    const float input_db = effect_meter.input > 0
-                             ? 20.0f * std::log10( effect_meter.input )
-                             : -60.0f;
-    const float output_db = effect_meter.output > 0
-                              ? 20.0f * std::log10( effect_meter.output )
-                              : -60.0f;
+    const float input_db = meter_db( effect_meter.input );
+    const float output_db = meter_db( effect_meter.output );
     const std::array<std::string, 3> labels{ "INPUT", "REDUCTION", "OUTPUT" };
     const std::array<float, 3> meter_values{
       std::clamp( ( input_db + 60 ) / 66, 0.0f, 1.0f ),
@@ -251,5 +250,61 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
       line( 220, state.equalizer_editing
                    ? "L/R: Gain  U/D: Frequency  A: Done  B: Back"
                    : "U/D: Band  A: Edit  B: Effects" );
+  } else if ( navigation.page() == Page::Sidechain ) {
+    line( 4, "Sidechain" );
+    const std::array<std::string, 5> parameters{
+      "Input track: T" +
+        std::to_string( state.sidechain_settings.source_track + 1 ),
+      "Threshold: " + std::to_string( state.sidechain_settings.threshold_db ) +
+        " dB",
+      "Ratio: " + std::to_string( state.sidechain_settings.ratio_tenths / 10 ) +
+        "." + std::to_string( state.sidechain_settings.ratio_tenths % 10 ) +
+        ":1",
+      "Attack: " + std::to_string( state.sidechain_settings.attack_ms ) + " ms",
+      "Release: " + std::to_string( state.sidechain_settings.release_ms ) +
+        " ms" };
+    for ( size_t i = 0; i < parameters.size(); ++i )
+      line( 22.0f + i * 16,
+            std::string( state.sidechain_parameter == static_cast<int>( i )
+                           ? ( state.sidechain_editing ? "* " : "> " )
+                           : "  " ) +
+              parameters[i] );
+    const float input_db = meter_db( effect_meter.input );
+    const float output_db = meter_db( effect_meter.output );
+    const std::array<std::string, 3> labels{ "INPUT", "REDUCTION", "OUTPUT" };
+    const std::array<float, 3> values{
+      std::clamp( ( input_db + 60 ) / 66, 0.0f, 1.0f ),
+      std::clamp( effect_meter.reduction_db / 24.0f, 0.0f, 1.0f ),
+      std::clamp( ( output_db + 60 ) / 66, 0.0f, 1.0f ) };
+    const std::array<int, 3> readings{
+      static_cast<int>( input_db ),
+      static_cast<int>( effect_meter.reduction_db ),
+      static_cast<int>( output_db ) };
+    for ( size_t i = 0; i < labels.size(); ++i ) {
+      const float y = 112.0f + i * 27;
+      SDL_SetRenderDrawColor( renderer, 45, 50, 58, 255 );
+      SDL_FRect background{ 86, y, 150, 10 };
+      SDL_RenderFillRect( renderer, &background );
+      SDL_SetRenderDrawColor( renderer, 80, 220, 125, 255 );
+      SDL_FRect fill{ 86, y, 150 * values[i], 10 };
+      SDL_RenderFillRect( renderer, &fill );
+      if ( i == 0 ) {
+        const float threshold_x =
+          86 +
+          std::clamp( ( state.sidechain_settings.threshold_db + 60 ) / 66.0f,
+                      0.0f, 1.0f ) *
+            150;
+        SDL_SetRenderDrawColor( renderer, 255, 210, 70, 255 );
+        SDL_RenderLine( renderer, threshold_x, y - 2, threshold_x, y + 12 );
+      }
+      SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+      SDL_RenderDebugText( renderer, 4, y, labels[i].c_str() );
+      SDL_RenderDebugText( renderer, 246, y,
+                           ( std::to_string( readings[i] ) + " dB" ).c_str() );
+    }
+    if ( state.show_controls )
+      line( 220, state.sidechain_editing
+                   ? "L/R Fine  U/D Coarse  A: Done  B: Back"
+                   : "U/D: Parameter  A: Edit  B: Effects" );
   }
 }
