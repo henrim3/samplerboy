@@ -1,12 +1,16 @@
 #pragma once
 
 #include "sdl2_compat.h"
+#include <array>
+#include <cstddef>
 #include <cstdint>
 
 struct InputState {
   bool keydown = false, buttondown = false;
   bool up = false, down = false, left = false, right = false;
   bool confirm = false, confirm_up = false, back = false, trigger = false;
+  bool repeat_up = false, repeat_down = false, repeat_left = false,
+       repeat_right = false;
   bool y = false;
   bool cancel_save = false, start = false, select = false, select_up = false;
   bool zoom_in = false, zoom_out = false, released = false;
@@ -17,6 +21,7 @@ struct InputState {
 class InputMapper {
 public:
   InputState map( const SDL_Event & event );
+  std::array<SDL_Event, 4> repeats( std::uint64_t now, size_t & count );
   bool r2_held() const {
     return _keyboard_r2 || _gamepad_r2;
   }
@@ -24,4 +29,6 @@ public:
 private:
   bool _keyboard_r2 = false, _gamepad_r2 = false;
   bool _zoom_trigger_held = false;
+  std::array<bool, 4> _key_directions{}, _gamepad_directions{};
+  std::array<std::uint64_t, 4> _next_repeat{};
 };

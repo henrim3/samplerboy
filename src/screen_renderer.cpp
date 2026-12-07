@@ -395,10 +395,10 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                          ? "Delete track " + std::to_string( mixer_item + 1 )
                          : "Delete track (select one)" ) );
       } else if ( navigation.page() == Page::Soundmaker && has_soundmaker ) {
-        line( 96, std::string( menu_item == 0 ? ( menu_editing ? "* " : "> " )
-                                              : "  " ) +
-                    "Track: " + std::to_string( routed_track + 1 ) );
         if ( state.multisampler ) {
+          line( 96, std::string( menu_item == 0 ? ( menu_editing ? "* " : "> " )
+                                                : "  " ) +
+                      "Track: " + std::to_string( routed_track + 1 ) );
           line( 112,
                 std::string( menu_item == 1 ? "> " : "  " ) + "Add sample" );
           line( 128,
@@ -463,7 +463,18 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
             items.emplace_back( delete_all_chops_item, "Delete all chops" );
           items.emplace_back( rename_item, "Rename: " + soundmaker_name );
           items.emplace_back( delete_item, "Delete soundmaker" );
-          for ( size_t row = 0; row < items.size(); ++row ) {
+          const size_t visible_rows = 7;
+          size_t selected_row = 0;
+          while ( selected_row < items.size() &&
+                  items[selected_row].first != menu_item )
+            ++selected_row;
+          const size_t first_row = std::min(
+            selected_row > visible_rows - 1 ? selected_row - visible_rows + 1
+                                            : 0,
+            items.size() > visible_rows ? items.size() - visible_rows : 0 );
+          for ( size_t row = first_row;
+                row < std::min( first_row + visible_rows, items.size() );
+                ++row ) {
             const int id = items[row].first;
             const bool disabled =
               sampler && group_edit && ( id == 2 || id == link_item );
@@ -472,7 +483,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                                   id == poly_item || id == sample_rate_item;
             if ( disabled )
               SDL_SetRenderDrawColor( renderer, 125, 130, 140, 255 );
-            line( 96.0f + row * 16,
+            line( 96.0f + ( row - first_row ) * 16,
                   std::string( !disabled && menu_item == id
                                  ? ( editable && menu_editing ? "* " : "> " )
                                  : "  " ) +

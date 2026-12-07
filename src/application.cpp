@@ -257,6 +257,10 @@ int Application::run() {
     chop_markers.mark( target.start(), target.end(), cherry_cursor );
   };
   while ( running ) {
+    size_t repeat_count = 0;
+    auto repeat_events = input_mapper.repeats( SDL_GetTicks(), repeat_count );
+    for ( size_t i = 0; i < repeat_count; ++i )
+      SDL_PushEvent( &repeat_events[i] );
     SDL_Event event;
     while ( SDL_PollEvent( &event ) ) {
       Soundmaker & current = tracks.soundmakers.empty()
@@ -285,6 +289,10 @@ int Application::run() {
                  select = controls.select, select_up = controls.select_up,
                  zoom_in = controls.zoom_in, zoom_out = controls.zoom_out,
                  r2 = controls.r2;
+      const bool repeat_up = controls.repeat_up;
+      const bool repeat_down = controls.repeat_down;
+      const bool repeat_left = controls.repeat_left;
+      const bool repeat_right = controls.repeat_right;
       if ( ( input && input == held_input &&
              ( event.type == SDL_EVENT_KEY_UP ||
                event.type == SDL_EVENT_GAMEPAD_BUTTON_UP ) ) ||
@@ -389,10 +397,11 @@ int Application::run() {
             maker->sound().release();
         unlock();
       }
-      if ( !cherry_pick && !lazy_chop_edit && r2 && ( up || down ) &&
-           menu == Menu::None && !popup && !select_control.held() ) {
+      if ( !cherry_pick && !lazy_chop_edit && r2 &&
+           ( up || down || repeat_up || repeat_down ) && menu == Menu::None &&
+           !popup && !select_control.held() ) {
         lock();
-        bool changed = tracks.select_soundmaker( down ? 1 : -1 );
+        bool changed = tracks.select_soundmaker( down || repeat_down ? 1 : -1 );
         unlock();
         if ( changed ) {
           auto & selected = *tracks.soundmakers[tracks.selected];
@@ -444,9 +453,10 @@ int Application::run() {
       }
       if ( navigation.modifier() )
         continue;
-      if ( navigation.page() == Page::FileExplorer && r2 && ( left || right ) &&
+      if ( navigation.page() == Page::FileExplorer && r2 &&
+           ( left || right || repeat_left || repeat_right ) &&
            menu == Menu::None && !popup && !select_control.held() ) {
-        if ( explorer.cycle_tab( right ? 1 : -1 ) )
+        if ( explorer.cycle_tab( right || repeat_right ? 1 : -1 ) )
           message.clear();
         else
           message = explorer.favorite_count() ? explorer.message()
@@ -456,9 +466,11 @@ int Application::run() {
         continue;
       }
       if ( navigation.page() == Page::Sequencer && has_soundmaker && r2 &&
-           ( left || right ) && menu == Menu::None && !select_control.held() ) {
+           ( left || right || repeat_left || repeat_right ) &&
+           menu == Menu::None && !select_control.held() ) {
         lock();
-        const bool changed = timeline.change_sequence( right ? 1 : -1 );
+        const bool changed =
+          timeline.change_sequence( right || repeat_right ? 1 : -1 );
         unlock();
         if ( changed ) {
           event_drag = false;
@@ -475,7 +487,8 @@ int Application::run() {
         row_input = 0;
         event_drag = false;
         if ( menu == Menu::RenameSoundmaker ) {
-          if ( left || right || up || down || confirm || back )
+          if ( left || right || up || down || repeat_left || repeat_right ||
+               repeat_up || repeat_down || confirm || back )
             save_error.clear();
           if ( cancel_save ) {
             menu = Menu::Page;
@@ -485,8 +498,10 @@ int Application::run() {
           else if ( back ) {
             menu = Menu::Page;
             menu_item = 0;
-          } else if ( left || right || up || down )
-            name_keyboard.move( left, right, up, down );
+          } else if ( left || right || up || down || repeat_left ||
+                      repeat_right || repeat_up || repeat_down )
+            name_keyboard.move( left || repeat_left, right || repeat_right,
+                                up || repeat_up, down || repeat_down );
           else if ( confirm )
             name_keyboard.activate( save_name );
           else if ( trigger ) {
@@ -502,7 +517,8 @@ int Application::run() {
           continue;
         }
         if ( menu == Menu::SaveProject ) {
-          if ( left || right || up || down || confirm || back )
+          if ( left || right || up || down || repeat_left || repeat_right ||
+               repeat_up || repeat_down || confirm || back )
             save_error.clear();
           if ( cancel_save ) {
             menu = quit_after_save ? Menu::QuitProject : Menu::Global;
@@ -514,8 +530,10 @@ int Application::run() {
             menu = quit_after_save ? Menu::QuitProject : Menu::Global;
             menu_item = quit_after_save ? 0 : 1;
             quit_after_save = false;
-          } else if ( left || right || up || down )
-            name_keyboard.move( left, right, up, down );
+          } else if ( left || right || up || down || repeat_left ||
+                      repeat_right || repeat_up || repeat_down )
+            name_keyboard.move( left || repeat_left, right || repeat_right,
+                                up || repeat_up, down || repeat_down );
           else if ( confirm )
             name_keyboard.activate( save_name );
           else if ( trigger ) {
@@ -705,9 +723,9 @@ int Application::run() {
         } else if ( menu == Menu::Global ) {
           if ( menu_item > 4 )
             menu_item = 0;
-          if ( up && menu_item > 0 )
+          if ( ( up || repeat_up ) && menu_item > 0 )
             --menu_item;
-          if ( down && menu_item < 4 )
+          if ( ( down || repeat_down ) && menu_item < 4 )
             ++menu_item;
           if ( confirm ) {
             if ( menu_item == 1 ) {
@@ -736,9 +754,9 @@ int Application::run() {
             menu = Menu::Global;
             menu_item = 3;
           } else {
-            if ( up && menu_item > 0 )
+            if ( ( up || repeat_up ) && menu_item > 0 )
               --menu_item;
-            if ( down && menu_item < 2 )
+            if ( ( down || repeat_down ) && menu_item < 2 )
               ++menu_item;
             if ( confirm ) {
               if ( menu_item == 0 ) {
@@ -756,14 +774,15 @@ int Application::run() {
             }
           }
         } else if ( menu == Menu::Settings ) {
-          select_menu_item( menu_item, menu_editing, 0, up, down, confirm );
+          select_menu_item( menu_item, menu_editing, 0, up || repeat_up,
+                            down || repeat_down, confirm );
           if ( menu_editing && ( left || right ) )
             settings.show_controls = !settings.show_controls;
         } else if ( navigation.page() == Page::FileExplorer ) {
           menu_item = std::min( menu_item, 2 );
-          if ( !menu_editing && up && menu_item > 0 )
+          if ( !menu_editing && ( up || repeat_up ) && menu_item > 0 )
             --menu_item;
-          if ( !menu_editing && down && menu_item < 2 )
+          if ( !menu_editing && ( down || repeat_down ) && menu_item < 2 )
             ++menu_item;
           if ( confirm && menu_item == 2 ) {
             if ( !menu_editing ) {
@@ -778,10 +797,13 @@ int Application::run() {
           } else {
             if ( confirm )
               menu_editing = !menu_editing;
-            if ( menu_editing && ( left || right ) ) {
+            if ( menu_editing &&
+                 ( ( menu_item == 0 &&
+                     ( left || right || repeat_left || repeat_right ) ) ||
+                   ( menu_item == 1 && ( left || right ) ) ) ) {
               if ( menu_item == 0 ) {
                 int sort = static_cast<int>( explorer.sort() );
-                sort = ( sort + ( left ? 3 : 1 ) ) % 4;
+                sort = ( sort + ( left || repeat_left ? 3 : 1 ) ) % 4;
                 explorer.set_sort( static_cast<FileSort>( sort ),
                                    explorer.descending() );
               } else
@@ -790,9 +812,9 @@ int Application::run() {
           }
         } else if ( navigation.page() == Page::Sequencer ) {
           if ( menu_item >= 4 ) {
-            if ( !menu_editing && up && menu_item > 0 )
+            if ( !menu_editing && ( up || repeat_up ) && menu_item > 0 )
               --menu_item;
-            if ( !menu_editing && down && menu_item < 5 )
+            if ( !menu_editing && ( down || repeat_down ) && menu_item < 5 )
               ++menu_item;
             if ( confirm && !menu_editing && menu_item == 4 &&
                  has_soundmaker ) {
@@ -813,7 +835,8 @@ int Application::run() {
                 message = "At least one sequence is required";
             }
           } else
-            select_menu_item( menu_item, menu_editing, 5, up, down, confirm );
+            select_menu_item( menu_item, menu_editing, 5, up || repeat_up,
+                              down || repeat_down, confirm );
           if ( menu_editing && ( left || right || up || down ) &&
                ( menu_item == 0 || menu_item == 2 ) ) {
             const int direction = ( right || up ) ? 1 : -1;
@@ -826,10 +849,13 @@ int Application::run() {
             else
               tracks.adjust_sequence_bars( ramp.initial() );
             unlock();
-          } else if ( menu_editing && ( left || right ) && menu_item == 1 ) {
-            if ( right && snap_index + 1 < snap_options.size() )
+          } else if ( menu_editing &&
+                      ( left || right || repeat_left || repeat_right ) &&
+                      menu_item == 1 ) {
+            if ( ( right || repeat_right ) &&
+                 snap_index + 1 < snap_options.size() )
               ++snap_index;
-            if ( left && snap_index > 0 )
+            if ( ( left || repeat_left ) && snap_index > 0 )
               --snap_index;
             if ( snap_index != 0 )
               grid_snap_index = snap_index;
@@ -839,9 +865,9 @@ int Application::run() {
             gated_audition = !gated_audition;
           }
         } else if ( navigation.page() == Page::EffectsMixer ) {
-          if ( !menu_editing && up && menu_item > 0 )
+          if ( !menu_editing && ( up || repeat_up ) && menu_item > 0 )
             --menu_item;
-          if ( !menu_editing && down && menu_item < 1 )
+          if ( !menu_editing && ( down || repeat_down ) && menu_item < 1 )
             ++menu_item;
           if ( confirm && menu_item == 0 ) {
             lock();
@@ -868,9 +894,10 @@ int Application::run() {
           const int last_item =
             chop_mode == ChopMode::Lazy && chop_markers.markers().empty() ? 1
                                                                           : 2;
-          if ( !menu_editing && up && menu_item > 0 )
+          if ( !menu_editing && ( up || repeat_up ) && menu_item > 0 )
             --menu_item;
-          if ( !menu_editing && down && menu_item < last_item )
+          if ( !menu_editing && ( down || repeat_down ) &&
+               menu_item < last_item )
             ++menu_item;
           if ( confirm && menu_item == 0 ) {
             menu_editing = !menu_editing;
@@ -951,9 +978,10 @@ int Application::run() {
                     ( delete_chop_item >= 0 ) + ( delete_all_chops_item >= 0 );
             const int delete_item = rename_item + 1;
             const int last_item = delete_item;
-            if ( !menu_editing && up && menu_item > 0 )
+            if ( !menu_editing && ( up || repeat_up ) && menu_item > 0 )
               --menu_item;
-            if ( !menu_editing && down && menu_item < last_item )
+            if ( !menu_editing && ( down || repeat_down ) &&
+                 menu_item < last_item )
               ++menu_item;
             if ( confirm &&
                  ( menu_item == 0 || ( sampler && menu_item == group_item ) ||
@@ -961,11 +989,13 @@ int Application::run() {
                    ( menu_item == poly_item ) ||
                    ( sampler && menu_item == sample_rate_item ) ) )
               menu_editing = !menu_editing;
-            if ( menu_item == 0 && menu_editing && ( left || right ) ) {
+            if ( menu_item == 0 && menu_editing &&
+                 ( left || right || repeat_left || repeat_right ) ) {
               lock();
-              current.track = ( current.track + tracks.tracks.size() +
-                                ( right ? 1 : tracks.tracks.size() - 1 ) ) %
-                              tracks.tracks.size();
+              current.track =
+                ( current.track + tracks.tracks.size() +
+                  ( right || repeat_right ? 1 : tracks.tracks.size() - 1 ) ) %
+                tracks.tracks.size();
               if ( group_edit )
                 each_sampler_in_group(
                   current.group,
@@ -973,9 +1003,9 @@ int Application::run() {
               unlock();
             }
             if ( sampler && menu_item == group_item && menu_editing &&
-                 ( left || right ) ) {
+                 ( left || right || repeat_left || repeat_right ) ) {
               const size_t next_group = tracks.next_sampler_group();
-              if ( right )
+              if ( right || repeat_right )
                 current.group =
                   current.group >= next_group ? 0 : current.group + 1;
               else
@@ -1087,7 +1117,7 @@ int Application::run() {
               unlock();
             }
             if ( menu_editing && sampler && menu_item == sample_rate_item &&
-                 ( left || right ) ) {
+                 ( left || right || repeat_left || repeat_right ) ) {
               constexpr int rates[] = { 24000, 12000, 8000, 6000, 4000, 2000 };
               std::vector<int> choices{ 0 };
               for ( int rate : rates )
@@ -1099,7 +1129,7 @@ int Application::run() {
               int index = selected == choices.end()
                             ? 0
                             : static_cast<int>( selected - choices.begin() );
-              index = std::clamp( index + ( right ? 1 : -1 ), 0,
+              index = std::clamp( index + ( right || repeat_right ? 1 : -1 ), 0,
                                   static_cast<int>( choices.size() ) - 1 );
               lock();
               sampler_sound.set_sample_rate_reduction( choices[index] );
@@ -1132,10 +1162,6 @@ int Application::run() {
           move_sequence_rows( sound, sequence_row, row_ramp.initial(),
                               event_drag, drag_row, drag_start );
         }
-        bool repeat_left = event.type == SDL_EVENT_KEY_DOWN &&
-                           event.key.repeat && event.key.keysym.sym == SDLK_A;
-        bool repeat_right = event.type == SDL_EVENT_KEY_DOWN &&
-                            event.key.repeat && event.key.keysym.sym == SDLK_D;
         const size_t snap = snap_options[snap_index].ticks;
         if ( left || repeat_left )
           sequence_column =
@@ -1169,9 +1195,9 @@ int Application::run() {
       } else if ( navigation.page() == Page::TrackEffects ) {
         if ( back )
           navigation.show( Page::EffectsMixer );
-        else if ( up )
+        else if ( up || repeat_up )
           effect_slot = ( effect_slot + 3 ) % 4;
-        else if ( down )
+        else if ( down || repeat_down )
           effect_slot = ( effect_slot + 1 ) % 4;
         else if ( trigger ) {
           lock();
@@ -1209,8 +1235,8 @@ int Application::run() {
       } else if ( navigation.page() == Page::EffectSelector ) {
         if ( back )
           navigation.show( Page::TrackEffects );
-        else if ( up || down )
-          effect_option = ( effect_option + ( up ? 3 : 1 ) ) % 4;
+        else if ( up || down || repeat_up || repeat_down )
+          effect_option = ( effect_option + ( up || repeat_up ? 3 : 1 ) ) % 4;
         else if ( confirm ) {
           lock();
           Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
@@ -1236,13 +1262,15 @@ int Application::run() {
             navigation.show( Page::TrackEffects );
         } else if ( confirm ) {
           limiter_editing = !limiter_editing;
-        } else if ( limiter_editing && ( left || right || up || down ) ) {
-          const int delta = ( right  ? 1
-                              : left ? -1
-                                     : 0 ) +
-                            ( up     ? 5
-                              : down ? -5
-                                     : 0 );
+        } else if ( limiter_editing &&
+                    ( left || right || up || down || repeat_left ||
+                      repeat_right || repeat_up || repeat_down ) ) {
+          const int delta = ( right || repeat_right ? 1
+                              : left || repeat_left ? -1
+                                                    : 0 ) +
+                            ( up || repeat_up       ? 5
+                              : down || repeat_down ? -5
+                                                    : 0 );
           lock();
           Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
                           ? *tracks.tracks[mixer_item]
@@ -1258,15 +1286,19 @@ int Application::run() {
             compressor_editing = false;
           else
             navigation.show( Page::TrackEffects );
-        } else if ( up && !compressor_editing ) {
+        } else if ( ( up || repeat_up ) && !compressor_editing ) {
           compressor_parameter = ( compressor_parameter + 5 ) % 6;
-        } else if ( down && !compressor_editing ) {
+        } else if ( ( down || repeat_down ) && !compressor_editing ) {
           compressor_parameter = ( compressor_parameter + 1 ) % 6;
         } else if ( confirm ) {
           compressor_editing = !compressor_editing;
-        } else if ( compressor_editing && ( left || right || up || down ) ) {
-          const int fine = right ? 1 : left ? -1 : 0;
-          const int coarse = up ? 1 : down ? -1 : 0;
+        } else if ( compressor_editing &&
+                    ( left || right || up || down || repeat_left ||
+                      repeat_right || repeat_up || repeat_down ) ) {
+          const int fine = right || repeat_right ? 1
+                           : left || repeat_left ? -1
+                                                 : 0;
+          const int coarse = up || repeat_up ? 1 : down || repeat_down ? -1 : 0;
           lock();
           Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
                           ? *tracks.tracks[mixer_item]
@@ -1308,9 +1340,12 @@ int Application::run() {
             navigation.show( Page::TrackEffects );
         } else if ( confirm ) {
           equalizer_editing = !equalizer_editing;
-        } else if ( !equalizer_editing && ( up || down ) ) {
-          equalizer_band = ( equalizer_band + ( up ? 2 : 1 ) ) % 3;
-        } else if ( equalizer_editing && ( left || right || up || down ) ) {
+        } else if ( !equalizer_editing &&
+                    ( up || down || repeat_up || repeat_down ) ) {
+          equalizer_band = ( equalizer_band + ( up || repeat_up ? 2 : 1 ) ) % 3;
+        } else if ( equalizer_editing &&
+                    ( left || right || up || down || repeat_left ||
+                      repeat_right || repeat_up || repeat_down ) ) {
           lock();
           Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
                           ? *tracks.tracks[mixer_item]
@@ -1321,12 +1356,14 @@ int Application::run() {
                           &settings.high_db };
           int * frequencies[]{ &settings.low_hz, &settings.mid_hz,
                                &settings.high_hz };
-          *values[equalizer_band] += right ? 1 : left ? -1 : 0;
+          *values[equalizer_band] += right || repeat_right ? 1
+                                     : left || repeat_left ? -1
+                                                           : 0;
           const int frequency = *frequencies[equalizer_band];
           *frequencies[equalizer_band] =
-            std::clamp( frequency + ( up     ? 1
-                                      : down ? -1
-                                             : 0 ) *
+            std::clamp( frequency + ( up || repeat_up       ? 1
+                                      : down || repeat_down ? -1
+                                                            : 0 ) *
                                       std::max( 1, frequency / 20 ),
                         20, 20000 );
           bus.set_equalizer_settings( static_cast<size_t>( effect_slot ),
@@ -1334,17 +1371,17 @@ int Application::run() {
           unlock();
         }
       } else if ( navigation.page() == Page::EffectsMixer ) {
-        if ( left )
+        if ( left || repeat_left )
           mixer_item = std::max( 0, mixer_item - 1 );
-        if ( right )
+        if ( right || repeat_right )
           mixer_item = std::min( static_cast<int>( tracks.tracks.size() ),
                                  mixer_item + 1 );
         if ( confirm ) {
           effect_slot = 0;
           navigation.show( Page::TrackEffects );
         }
-        if ( up || down ) {
-          int delta = up ? 1 : -1;
+        if ( up || down || repeat_up || repeat_down ) {
+          int delta = up || repeat_up ? 1 : -1;
           if ( mixer_item < static_cast<int>( tracks.tracks.size() ) ) {
             auto & bus = *tracks.tracks[mixer_item];
             bus.set_track_db( bus.track_db() + delta );
@@ -1352,9 +1389,9 @@ int Application::run() {
             tracks.master.set_master_db( tracks.master.master_db() + delta );
         }
       } else if ( navigation.page() == Page::Startup ) {
-        if ( up )
+        if ( up || repeat_up )
           startup_item = ( startup_item + 2 ) % 3;
-        else if ( down )
+        else if ( down || repeat_down )
           startup_item = ( startup_item + 1 ) % 3;
         if ( confirm ) {
           if ( startup_item == 0 )
@@ -1380,9 +1417,9 @@ int Application::run() {
           const bool can_append = multi_sampler && !startup_file_browser;
           if ( back )
             popup = false;
-          if ( up || down )
-            load_option =
-              ( load_option + ( down ? 1 : 2 ) ) % ( can_append ? 3 : 2 );
+          if ( up || down || repeat_up || repeat_down )
+            load_option = ( load_option + ( down || repeat_down ? 1 : 2 ) ) %
+                          ( can_append ? 3 : 2 );
           if ( confirm ) {
             const auto path = explorer.entries()[explorer.selected()].path();
             const bool append = can_append && load_option == 0;
@@ -1710,8 +1747,10 @@ int Application::run() {
                 sound.preview( cherry_cursor, sound.end() );
               }
               unlock();
-            } else if ( r2 && ( left || right ) &&
-                        chop_markers.move_selection( right, cherry_cursor ) ) {
+            } else if ( r2 &&
+                        ( left || right || repeat_left || repeat_right ) &&
+                        chop_markers.move_selection( right || repeat_right,
+                                                     cherry_cursor ) ) {
               cherry_seek_cursor = cherry_cursor;
               const size_t end =
                 chop_markers.selected() + 1 < chop_markers.markers().size()
@@ -1753,9 +1792,11 @@ int Application::run() {
                 menu_item = 0;
                 chop_markers.clear();
               }
-            } else if ( !menu_editing && up && menu_item > 0 ) {
+            } else if ( !menu_editing && ( up || repeat_up ) &&
+                        menu_item > 0 ) {
               --menu_item;
-            } else if ( !menu_editing && down && menu_item < last_item ) {
+            } else if ( !menu_editing && ( down || repeat_down ) &&
+                        menu_item < last_item ) {
               ++menu_item;
             } else if ( confirm && menu_item == 0 ) {
               menu_editing = !menu_editing;
@@ -1823,9 +1864,9 @@ int Application::run() {
           menu_editing = !menu_editing;
           ramp.release();
           held_input = 0;
-        } else if ( !menu_editing && up && menu_item > 0 ) {
+        } else if ( !menu_editing && ( up || repeat_up ) && menu_item > 0 ) {
           --menu_item;
-        } else if ( !menu_editing && down &&
+        } else if ( !menu_editing && ( down || repeat_down ) &&
                     menu_item <
                       ( edit_sound.stretch_mode() == StretchMode::Beats
                           ? 3
@@ -1990,9 +2031,10 @@ int Application::run() {
                 ramp.release();
                 held_input = 0;
               }
-            } else if ( !cherry_menu_editing && up && cherry_menu_item > 0 )
+            } else if ( !cherry_menu_editing && ( up || repeat_up ) &&
+                        cherry_menu_item > 0 )
               --cherry_menu_item;
-            else if ( !cherry_menu_editing && down &&
+            else if ( !cherry_menu_editing && ( down || repeat_down ) &&
                       cherry_menu_item < exit_item )
               ++cherry_menu_item;
             continue;
@@ -2045,10 +2087,12 @@ int Application::run() {
             }
             unlock();
           }
-          if ( r2 && ( left || right ) && !cherry_regions.empty() ) {
+          if ( r2 && ( left || right || repeat_left || repeat_right ) &&
+               !cherry_regions.empty() ) {
             cherry_selected =
-              right ? std::min( cherry_selected + 1, cherry_regions.size() - 1 )
-                    : ( cherry_selected ? cherry_selected - 1 : 0 );
+              right || repeat_right
+                ? std::min( cherry_selected + 1, cherry_regions.size() - 1 )
+                : ( cherry_selected ? cherry_selected - 1 : 0 );
             lock();
             sound.preview( cherry_regions[cherry_selected].first,
                            cherry_regions[cherry_selected].second );
@@ -2077,14 +2121,14 @@ int Application::run() {
         }
         int last_item = 3;
         if ( ( sampler || multi_sampler ) && r2 ) {
-          if ( left || right ) {
+          if ( left || right || repeat_left || repeat_right ) {
             lock();
             size_t previous = multi_sampler ? current.multisampler.active_pad()
                                             : sampler_sound.chop_index();
             if ( multi_sampler )
-              current.multisampler.select_pad( right ? 1 : -1 );
+              current.multisampler.select_pad( right || repeat_right ? 1 : -1 );
             else
-              sampler_sound.select_chop( right ? 1 : -1 );
+              sampler_sound.select_chop( right || repeat_right ? 1 : -1 );
             size_t selected = multi_sampler ? current.multisampler.active_pad()
                                             : sampler_sound.chop_index();
             unlock();
@@ -2123,9 +2167,9 @@ int Application::run() {
             ramp.release();
             held_input = 0;
           } else if ( !editing ) {
-            if ( up && item > 0 )
+            if ( ( up || repeat_up ) && item > 0 )
               --item;
-            if ( down && item < last_item )
+            if ( ( down || repeat_down ) && item < last_item )
               ++item;
           } else if ( item < 2 && ( left || right || up || down ) ) {
             ramp.press( ( right || up ) ? 1 : -1, up || down, SDL_GetTicks() );
