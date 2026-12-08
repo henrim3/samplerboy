@@ -3,7 +3,9 @@
 #include "sequencer_controls.h"
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cstddef>
+#include <future>
 #include <vector>
 
 static void copy_effects( const Mixer & source, Mixer & target ) {
@@ -921,6 +923,9 @@ int Application::run() {
                 chop_markers.clear();
               }
               message = deleted ? "Chop deleted" : "Chop not found";
+            } else if ( delete_target == DeleteTarget::File ) {
+              explorer.delete_selected_file();
+              message = explorer.message();
             }
             const bool close_menu =
               delete_target == DeleteTarget::Soundmaker && !has_soundmaker;
@@ -1020,10 +1025,23 @@ int Application::run() {
             menu_editing = false;
           }
         } else if ( navigation.page() == Page::FileExplorer ) {
-          menu_item = std::min( menu_item, 2 );
+          std::error_code entry_error;
+          const bool selected_file =
+            !explorer.entries().empty() &&
+            explorer.entries()[explorer.selected()].is_regular_file(
+              entry_error ) &&
+            !entry_error;
+          const int delete_item = selected_file ? 3 : -1;
+          int next_item = selected_file ? 4 : 3;
+          const int move_up_item =
+            explorer.can_move_favorite( -1 ) ? next_item++ : -1;
+          const int move_down_item =
+            explorer.can_move_favorite( 1 ) ? next_item++ : -1;
+          menu_item = std::min( menu_item, next_item - 1 );
           if ( !menu_editing && ( up || repeat_up ) && menu_item > 0 )
             --menu_item;
-          if ( !menu_editing && ( down || repeat_down ) && menu_item < 2 )
+          if ( !menu_editing && ( down || repeat_down ) &&
+               menu_item < next_item - 1 )
             ++menu_item;
           if ( confirm && menu_item == 2 ) {
             if ( !menu_editing ) {
@@ -1035,6 +1053,22 @@ int Application::run() {
               menu = Menu::None;
               menu_item = 0;
             }
+          } else if ( confirm && menu_item == delete_item && selected_file ) {
+            const auto path = explorer.entries()[explorer.selected()].path();
+            delete_target = DeleteTarget::File;
+            delete_prompt = "Delete " + path.filename().u8string() + "?";
+            menu = Menu::ConfirmDelete;
+            menu_editing = false;
+          } else if ( confirm && menu_item == move_up_item ) {
+            explorer.move_favorite( -1 );
+            message = explorer.message();
+            menu = Menu::None;
+            menu_item = 0;
+          } else if ( confirm && menu_item == move_down_item ) {
+            explorer.move_favorite( 1 );
+            message = explorer.message();
+            menu = Menu::None;
+            menu_item = 0;
           } else {
             if ( confirm )
               menu_editing = !menu_editing;
@@ -2206,7 +2240,16 @@ int Application::run() {
               if ( ext == ".samplerboy" ) {
                 Project project;
                 auto path = entry.path();
-                bool ok = read_project( path, project, message );
+                std::string project_error;
+                screens.draw_loading( renderer, path.filename().u8string() );
+                auto loading = std::async( std::launch::async, [&] {
+                  return read_project( path, project, project_error );
+                } );
+                while ( loading.wait_for( std::chrono::milliseconds( 16 ) ) !=
+                        std::future_status::ready )
+                  screens.draw_loading( renderer, path.filename().u8string() );
+                bool ok = loading.get();
+                message = std::move( project_error );
                 if ( ok && !project.sample.empty() &&
                      project.sample.is_relative() )
                   project.sample = path.parent_path() / project.sample;

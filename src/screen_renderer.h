@@ -124,6 +124,7 @@ public:
              FileExplorer & explorer, AudioSoundmaker & sound,
              WaveformView & view, const std::string & message,
              SamplerSoundmaker * sampler, const ScreenState & state );
+  void draw_loading( SDL_Renderer * renderer, const std::string & filename );
 
 private:
   std::vector<float> _peaks;

@@ -1,20 +1,16 @@
 - add project loading bar
 - add ability to view logs from global menu
-- add samplerate setting
-- add undo
+- add undo (at least for sequencer) r2 + l1/l2
 - switch file playback to play/pause + seek + show waveform
 - save settings
 - zero crossings
 - fix soundmaker playheads during sequence playback
 - scroll long file names
-- automatically open last project
-- add looping
+- add looping samples/chops/chromatic
 - add ghost notes (onion skin)
-- change order of file explorer favorites
 - switch delete cherry pick region to menu
 - change order of multisampler samples
 - project saving not working on brick
-- add delete file option
 - add threshold to limiter
 - make saving existing project not prompt for name
 - fix menu graphical issues
@@ -25,3 +21,5 @@
 - make it so mono for whole sampler means between chops
 - lazy chop b stops and goes back to previous chop
 - add clipper
+- add high pass, low pass filters
+- change order of effects

@@ -148,6 +148,27 @@ void FileExplorer::back() {
     load( parent );
 }
 
+bool FileExplorer::delete_selected_file() {
+  if ( _entries.empty() ) {
+    _message = "No file selected";
+    return false;
+  }
+  std::error_code error;
+  const auto & entry = _entries[_selected];
+  if ( !entry.is_regular_file( error ) || error ) {
+    _message = "Selected entry is not a file";
+    return false;
+  }
+  if ( !std::filesystem::remove( entry.path(), error ) ) {
+    _message = error ? "Cannot delete file: " + error.message()
+                     : "File no longer exists";
+    return false;
+  }
+  load( _path );
+  _message = "File deleted";
+  return true;
+}
+
 bool FileExplorer::add_favorite() {
   const auto directory = normalized( _path );
   if ( std::find( _favorites.begin(), _favorites.end(), directory ) !=
@@ -182,6 +203,37 @@ bool FileExplorer::remove_favorite() {
   for ( const auto & path : _favorites )
     favorites << std::quoted( path.u8string() ) << '\n';
   _message = favorites ? "Removed favorite" : "Favorite removed; save failed";
+  return true;
+}
+
+bool FileExplorer::can_move_favorite( int direction ) const {
+  const auto favorite =
+    std::find( _favorites.begin(), _favorites.end(), normalized( _path ) );
+  if ( favorite == _favorites.end() )
+    return false;
+  return direction < 0 ? favorite != _favorites.begin()
+                       : direction > 0 && favorite + 1 != _favorites.end();
+}
+
+bool FileExplorer::move_favorite( int direction ) {
+  if ( !can_move_favorite( direction ) )
+    return false;
+  const auto directory = normalized( _path );
+  auto favorite = std::find( _favorites.begin(), _favorites.end(), directory );
+  const size_t old_index = static_cast<size_t>( favorite - _favorites.begin() );
+  const bool active_favorite_tab = _tab_index &&
+                                   _tab_index <= _favorites.size() &&
+                                   _favorites[_tab_index - 1] == directory;
+  const size_t new_index = static_cast<size_t>(
+    static_cast<long long>( old_index ) + ( direction < 0 ? -1 : 1 ) );
+  std::iter_swap( favorite, _favorites.begin() + new_index );
+  if ( active_favorite_tab )
+    _tab_index = new_index + 1;
+  std::ofstream favorites( favorites_file(), std::ios::trunc );
+  for ( const auto & path : _favorites )
+    favorites << std::quoted( path.u8string() ) << '\n';
+  _message =
+    favorites ? "Favorite order changed" : "Favorite moved; save failed";
   return true;
 }
 

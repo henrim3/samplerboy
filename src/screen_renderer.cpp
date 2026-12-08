@@ -109,6 +109,38 @@ static void settings_menu( SDL_Renderer * renderer,
                            : "A: Edit  Up/Down: Select" );
 }
 
+void ScreenRenderer::draw_loading( SDL_Renderer * renderer,
+                                   const std::string & filename ) {
+  int output_width = 0, output_height = 0;
+  SDL_GetRendererOutputSize( renderer, &output_width, &output_height );
+  if ( output_width > 0 && output_height > 0 )
+    SDL_SetRenderScale( renderer, output_width / 320.0f,
+                        output_height / 240.0f );
+  SDL_SetRenderDrawColor( renderer, 0, 0, 0, 255 );
+  SDL_RenderClear( renderer );
+  SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+  constexpr int logical_width = 320;
+  constexpr int character_width = 6;
+  constexpr char title[] = "Loading project";
+  const auto label = filename.substr( 0, 36 );
+  SDL_RenderDebugText(
+    renderer, ( logical_width - ( sizeof( title ) - 1 ) * character_width ) / 2,
+    94, title );
+  SDL_RenderDebugText( renderer,
+                       ( logical_width - label.size() * character_width ) / 2,
+                       116, label.c_str() );
+  SDL_FRect bar{ 40, 132, 240, 12 };
+  SDL_SetRenderDrawColor( renderer, 50, 60, 75, 255 );
+  SDL_RenderFillRect( renderer, &bar );
+  const int step = static_cast<int>( ( SDL_GetTicks() / 8 ) % 360 );
+  bar.x += step <= 180 ? step : 360 - step;
+  bar.w = 60;
+  SDL_SetRenderDrawColor( renderer, 125, 190, 255, 255 );
+  SDL_RenderFillRect( renderer, &bar );
+  SDL_SetRenderScale( renderer, 1, 1 );
+  SDL_RenderPresent( renderer );
+}
+
 void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                            FileExplorer & explorer, AudioSoundmaker & sound,
                            WaveformView & view, const std::string & message,
@@ -451,15 +483,25 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
       } else if ( navigation.page() == Page::FileExplorer ) {
         const char * names[] = { "Alphabetical", "Created", "Updated",
                                  "Random" };
-        settings_menu(
-          renderer,
-          { std::string( "Sort: " ) +
-              names[static_cast<int>( explorer.sort() )],
-            std::string( "Direction: " ) +
-              ( explorer.descending() ? "Descending" : "Ascending" ),
-            explorer.is_favorite() ? "Remove current dir from favorites"
-                                   : "Add current dir to favorites" },
-          menu_item, menu_editing, show_controls );
+        std::error_code error;
+        const bool selected_file =
+          !explorer.entries().empty() &&
+          explorer.entries()[explorer.selected()].is_regular_file( error ) &&
+          !error;
+        std::vector<std::string> options{
+          std::string( "Sort: " ) + names[static_cast<int>( explorer.sort() )],
+          std::string( "Direction: " ) +
+            ( explorer.descending() ? "Descending" : "Ascending" ),
+          explorer.is_favorite() ? "Remove current dir from favorites"
+                                 : "Add current dir to favorites" };
+        if ( selected_file )
+          options.push_back( "Delete selected file" );
+        if ( explorer.can_move_favorite( -1 ) )
+          options.push_back( "Move favorite earlier" );
+        if ( explorer.can_move_favorite( 1 ) )
+          options.push_back( "Move favorite later" );
+        settings_menu( renderer, options, menu_item, menu_editing,
+                       show_controls );
       } else if ( navigation.page() == Page::Sequencer ) {
         settings_menu(
           renderer,

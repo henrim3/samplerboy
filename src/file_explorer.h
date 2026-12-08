@@ -11,11 +11,14 @@ public:
   void move( int direction );
   void open();
   void back();
+  bool delete_selected_file();
   void change_directory( const std::filesystem::path & path ) {
     load( path );
   }
   bool add_favorite();
   bool remove_favorite();
+  bool can_move_favorite( int direction ) const;
+  bool move_favorite( int direction );
   bool cycle_tab( int direction );
   bool is_favorite() const;
   size_t tab_index() const {
