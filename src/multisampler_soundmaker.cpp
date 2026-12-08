@@ -16,6 +16,40 @@ bool MultiSamplerSoundmaker::add_pad( std::vector<float> samples,
   return true;
 }
 
+bool MultiSamplerSoundmaker::duplicate_pad( size_t row ) {
+  if ( row >= _pads.size() || _pads.size() >= 64 )
+    return false;
+  Pad copy = _pads[row];
+  copy.sound.stop();
+  copy.name += " copy";
+  _pads.push_back( std::move( copy ) );
+  _gate_ticks.push_back( 0 );
+  _active_pad = _pads.size() - 1;
+  return true;
+}
+
+bool MultiSamplerSoundmaker::delete_pad( size_t row ) {
+  if ( row >= _pads.size() || _pads.size() <= 1 )
+    return false;
+  auto state = AudioSoundmaker::state();
+  for ( auto & sequence : state.sequences ) {
+    for ( size_t target = row; target + 1 < _pads.size(); ++target )
+      sequence[target] = sequence[target + 1];
+    sequence[_pads.size() - 1] = {};
+  }
+  state.events = state.sequences[state.active_sequence];
+  stop();
+  if ( !AudioSoundmaker::apply_state( state ) )
+    return false;
+  _pads.erase( _pads.begin() + static_cast<std::ptrdiff_t>( row ) );
+  _gate_ticks.erase( _gate_ticks.begin() + static_cast<std::ptrdiff_t>( row ) );
+  if ( _active_pad > row )
+    --_active_pad;
+  else if ( _active_pad == row )
+    _active_pad = std::min( row, _pads.size() - 1 );
+  return true;
+}
+
 void MultiSamplerSoundmaker::set_polyphonic( bool polyphonic ) {
   AudioSoundmaker::set_polyphonic( polyphonic );
 }

@@ -107,24 +107,18 @@ readelf -d build/brick-arm64-sdl2/samplerboy | grep NEEDED
 
 The output binary is `build/brick-arm64-sdl2/samplerboy`. The `NEEDED` list should include `libSDL2-2.0.so.0` and `libSDL2_gfx-1.0.so.0`, with no direct X11 or Wayland libraries. CMake prefers the shared SDL2 target so the Brick uses Knulli's SDL2 runtime instead of pulling in the Ubuntu chroot's desktop backends. The ARM64 build does not require Task; `task build-brick-arm64` is also available if Go Task is installed in the chroot.
 
-From Windows PowerShell in the project directory, copy the binary to the Brick. Replace `<BRICK-IP>` with the address used for SSH:
+From Windows PowerShell in the project directory, deploy the binary and `words` directory, set the executable bit, and check linked libraries. Pass the Brick's SSH address as `BRICK_IP`:
 
 ```powershell
-scp .\build\brick-arm64-sdl2\samplerboy root@<BRICK-IP>:/userdata/roms/ports/samplerboy/samplerboy
-scp -r .\words root@<BRICK-IP>:/userdata/roms/ports/samplerboy/
+task deploy-brick BRICK_IP=192.168.1.42
 ```
 
-Then connect to the Brick over SSH and restore the executable bit:
+Check that the `ldd` output reports no `not found` libraries, then launch Samplerboy from the Knulli Ports menu using the existing launcher. Startup and SDL2 graphics were confirmed on a TrimUI Brick running KNULLI Gladiator II 2025/08/12. Hardware control mappings and long-duration audio behavior still need separate device checks. Compressed audio import requires FFmpeg on the Brick's `PATH`.
 
-```sh
-chmod +x /userdata/roms/ports/samplerboy/samplerboy
-ldd /userdata/roms/ports/samplerboy/samplerboy
-```
-
-Check that `ldd` reports no `not found` libraries, then launch Samplerboy from the Knulli Ports menu using the existing launcher. Startup and SDL2 graphics were confirmed on a TrimUI Brick running KNULLI Gladiator II 2025/08/12. Hardware control mappings and long-duration audio behavior still need separate device checks. Compressed audio import requires FFmpeg on the Brick's `PATH`.
+The task uses `scp` and `ssh`, so those commands must be available on Windows. It deploys the existing ARM64 build; build it first with `task build-brick-arm64` from the chroot.
 
 ## Development tasks
 
-With [Task](https://taskfile.dev/) installed, run `task` to list the available commands. Task loads local settings from the ignored `.env` file; `.env.example` shows the expected `VCPKG_ROOT` and `BUILD_DIR` values. Use `task build`, `task test`, or `task run` to configure and build as needed; `task clean` removes generated build outputs through CMake, and `task rebuild` cleans and builds again. The tasks default to the Windows Visual Studio Debug configuration; pass `CONFIG=Release` (for example, `task test CONFIG=Release`) to use another configuration. The run task uses the Visual Studio build output layout.
+With [Task](https://taskfile.dev/) installed, run `task` to list the available commands. Task loads local settings from the ignored `.env` file; `.env.example` shows the expected `VCPKG_ROOT` and `BUILD_DIR` values. Use `task build`, `task test`, or `task run` to configure and build as needed; `task clean` removes generated build outputs through CMake, and `task rebuild` cleans and builds again. The tasks default to the Windows Visual Studio Debug configuration; pass `CONFIG=Release` (for example, `task test CONFIG=Release`) to use another configuration. The run task uses the Visual Studio build output layout. `task deploy-brick BRICK_IP=192.168.1.42` deploys the ARM64 build to a TrimUI Brick and checks its linked libraries.
 
 Install clang-format and run `task format` to format the C and C++ files in `src` and `tests` using the root `.clang-format` configuration.

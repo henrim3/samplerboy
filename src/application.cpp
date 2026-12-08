@@ -1004,6 +1004,23 @@ int Application::run() {
               event_drag = false;
               message = deleted ? "Sequence deleted"
                                 : "At least one sequence is required";
+            } else if ( delete_target == DeleteTarget::Sample ) {
+              lock();
+              const bool deleted =
+                tracks.soundmakers[tracks.selected]->multisampler.delete_pad(
+                  delete_index );
+              if ( deleted ) {
+                auto & multi =
+                  tracks.soundmakers[tracks.selected]->multisampler;
+                multisampler_page = static_cast<int>( multi.active_pad() ) + 1;
+                multisampler_item = 0;
+                auto * pad = multi.pad( multi.active_pad() );
+                view.reset( pad->sound.frames() );
+                view.fit( pad->sound.start(), pad->sound.end() );
+              }
+              unlock();
+              message = deleted ? "Sample deleted"
+                                : "A multisampler must keep one sample";
             } else if ( delete_target == DeleteTarget::Chops ) {
               lock();
               tracks.soundmakers[tracks.selected]->sampler.clear_chops();
@@ -1417,27 +1434,34 @@ int Application::run() {
                                                 : 1;
             const int sample_rate_item = sampler ? poly_item + 1 : -1;
             const int add_sample_item = multi_sampler ? 2 : 1;
+            const int duplicate_sample_item =
+              multi_sampler && !current.is_chromatic ? 3 : -1;
+            const int delete_sample_item =
+              multi_sampler && !current.is_chromatic ? 4 : -1;
             const int replace_sample_item =
-              multi_sampler ? ( current.is_chromatic ? 2 : 3 ) : -1;
+              multi_sampler ? ( current.is_chromatic ? 2 : 5 ) : -1;
             const int stretch_page_item =
-              multi_sampler ? ( current.is_chromatic ? 3 : 4 )
+              multi_sampler ? ( current.is_chromatic ? 3 : 6 )
                             : poly_item + 1 + ( sampler ? 1 : 0 );
             const int select_chops_item = menu_shift ? 0 : -1;
             const int cherry_item = multi_sampler ? -1 : stretch_page_item + 1;
             const int extract_chop_item =
               sampler && !main_sampler ? cherry_item + 1 : -1;
-            const int delete_chop_item =
+            const int duplicate_chop_item =
               sampler && !main_sampler ? cherry_item + 2 : -1;
+            const int delete_chop_item =
+              sampler && !main_sampler ? cherry_item + 3 : -1;
             const int delete_all_chops_item =
               sampler && sampler_sound.chop_count()
                 ? cherry_item + 1 + ( extract_chop_item >= 0 ) +
-                    ( delete_chop_item >= 0 )
+                    ( duplicate_chop_item >= 0 ) + ( delete_chop_item >= 0 )
                 : -1;
             const int bounce_item =
               multi_sampler
-                ? ( current.is_chromatic ? 4 : 5 )
+                ? ( current.is_chromatic ? 4 : 7 )
                 : cherry_item + 1 + ( extract_chop_item >= 0 ) +
-                    ( delete_chop_item >= 0 ) + ( delete_all_chops_item >= 0 );
+                    ( duplicate_chop_item >= 0 ) + ( delete_chop_item >= 0 ) +
+                    ( delete_all_chops_item >= 0 );
             const int rename_item = bounce_item + 1;
             const int delete_item = rename_item + 1;
             const int last_item = delete_item;
@@ -1491,6 +1515,30 @@ int Application::run() {
               menu = Menu::None;
               startup_file_browser = false;
               navigation.show( Page::FileExplorer );
+            } else if ( confirm && !menu_editing &&
+                        menu_item == duplicate_sample_item ) {
+              lock();
+              const bool duplicated = current.multisampler.duplicate_pad(
+                current.multisampler.active_pad() );
+              if ( duplicated ) {
+                const auto * pad =
+                  current.multisampler.pad( current.multisampler.active_pad() );
+                view.fit( pad->sound.start(), pad->sound.end() );
+              }
+              unlock();
+              message = duplicated ? "Sample duplicated"
+                                   : "Cannot duplicate sample (64 maximum)";
+            } else if ( confirm && !menu_editing &&
+                        menu_item == delete_sample_item ) {
+              if ( current.multisampler.pads().size() <= 1 ) {
+                message = "A multisampler must keep one sample";
+              } else {
+                delete_target = DeleteTarget::Sample;
+                delete_index = current.multisampler.active_pad();
+                const auto * pad = current.multisampler.pad( delete_index );
+                delete_prompt = "Delete sample " + pad->name + "?";
+                menu = Menu::ConfirmDelete;
+              }
             } else if ( confirm && !menu_editing && multi_sampler &&
                         menu_item == replace_sample_item ) {
               menu = Menu::None;
@@ -1566,6 +1614,26 @@ int Application::run() {
                 menu = Menu::None;
                 message = "Extracted chop to new Sampler";
               }
+            } else if ( confirm && !menu_editing &&
+                        menu_item == duplicate_chop_item ) {
+              lock();
+              auto duplicate = sampler_sound.state();
+              const size_t source = sampler_sound.chop_index() - 1;
+              if ( duplicate.chops.size() >= 64 ) {
+                message = "Sampler holds up to 64 chops";
+              } else {
+                duplicate.chops.push_back( duplicate.chops[source] );
+                duplicate.chop_parameters.push_back(
+                  duplicate.chop_parameters[source] );
+                sampler_sound.apply_state( duplicate );
+                for ( size_t i = 0; i < sampler_sound.chop_count(); ++i )
+                  sampler_sound.select_chop( 1 );
+                chop_count = static_cast<int>( sampler_sound.chop_count() );
+                chop_selection.clear();
+                view.fit( sampler_sound.start(), sampler_sound.end() );
+                message = "Chop duplicated";
+              }
+              unlock();
             } else if ( confirm && !menu_editing &&
                         menu_item == delete_chop_item ) {
               delete_target = DeleteTarget::Chop;

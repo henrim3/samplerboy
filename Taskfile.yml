@@ -38,6 +38,15 @@ tasks:
       - 'cmake -S . -B build/brick-arm64-sdl2 -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF'
       - cmake --build build/brick-arm64-sdl2 --target samplerboy
 
+  deploy-brick:
+    desc: Copy the ARM64 build to the Brick and check its libraries
+    requires:
+      vars: [BRICK_IP]
+    cmds:
+      - 'scp .\build\brick-arm64-sdl2\samplerboy root@{{.BRICK_IP}}:/userdata/roms/ports/samplerboy/samplerboy'
+      - 'scp -r .\words root@{{.BRICK_IP}}:/userdata/roms/ports/samplerboy/'
+      - 'ssh root@{{.BRICK_IP}} "chmod +x /userdata/roms/ports/samplerboy/samplerboy && ldd /userdata/roms/ports/samplerboy/samplerboy"'
+
   test:
     desc: Build and run the headless tests
     cmds:

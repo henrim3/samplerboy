@@ -633,10 +633,11 @@ void ScreenRenderer::draw(
                          : "Delete track (select one)" ) );
       } else if ( navigation.page() == Page::Soundmaker && has_soundmaker ) {
         if ( state.multisampler ) {
-          line( 96, std::string( menu_item == 0 ? ( menu_editing ? "* " : "> " )
-                                                : "  " ) +
-                      "Track: " + std::to_string( routed_track + 1 ) );
-          line( 112,
+          line( state.chromatic ? 96 : 82,
+                std::string( menu_item == 0 ? ( menu_editing ? "* " : "> " )
+                                            : "  " ) +
+                  "Track: " + std::to_string( routed_track + 1 ) );
+          line( state.chromatic ? 112 : 96,
                 std::string( menu_item == 1 ? ( menu_editing ? "* " : "> " )
                                             : "  " ) +
                   ( state.multisampler_main ? "Across samples: "
@@ -650,23 +651,33 @@ void ScreenRenderer::draw(
                     : sound.polyphonic() ? "Poly"
                                          : "Mono" ) );
           if ( !state.chromatic )
-            line( 128,
+            line( 110,
                   std::string( menu_item == 2 ? "> " : "  " ) + "Add sample" );
-          const int replace_item = state.chromatic ? 2 : 3;
-          const int stretch_item = state.chromatic ? 3 : 4;
-          const int bounce_item = state.chromatic ? 4 : 5;
+          const int duplicate_sample_item = state.chromatic ? -1 : 3;
+          if ( duplicate_sample_item >= 0 )
+            line( 124, std::string(
+                         menu_item == duplicate_sample_item ? "> " : "  " ) +
+                         "Duplicate sample" );
+          const int delete_sample_item = state.chromatic ? -1 : 4;
+          if ( delete_sample_item >= 0 )
+            line( 138,
+                  std::string( menu_item == delete_sample_item ? "> " : "  " ) +
+                    "Delete sample" );
+          const int replace_item = state.chromatic ? 2 : 5;
+          const int stretch_item = state.chromatic ? 3 : 6;
+          const int bounce_item = state.chromatic ? 4 : 7;
           const int rename_item = bounce_item + 1;
           const int delete_item = rename_item + 1;
-          line( state.chromatic ? 128 : 144,
+          line( state.chromatic ? 128 : 152,
                 std::string( menu_item == replace_item ? "> " : "  " ) +
                   "Replace sample" );
-          line( state.chromatic ? 144 : 160,
+          line( state.chromatic ? 144 : 166,
                 std::string( menu_item == stretch_item ? "> " : "  " ) +
                   "Time Stretch" );
-          line( state.chromatic ? 160 : 176,
+          line( state.chromatic ? 160 : 180,
                 std::string( menu_item == bounce_item ? "> " : "  " ) +
                   "Bounce to new soundmaker" );
-          line( state.chromatic ? 176 : 192,
+          line( state.chromatic ? 176 : 194,
                 std::string( menu_item == rename_item ? "> " : "  " ) +
                   "Rename: " + soundmaker_name );
           line( state.chromatic ? 192 : 208,
@@ -686,14 +697,17 @@ void ScreenRenderer::draw(
           const int cherry_item = stretch_page_item + 1;
           const int extract_chop_item =
             sampler && !main_sampler ? cherry_item + 1 : -1;
-          const int delete_chop_item =
+          const int duplicate_chop_item =
             sampler && !main_sampler ? cherry_item + 2 : -1;
-          const int delete_all_chops_item = sampler && sampler->chop_count()
-                                              ? cherry_item + 1 +
-                                                  ( extract_chop_item >= 0 ) +
-                                                  ( delete_chop_item >= 0 )
-                                              : -1;
+          const int delete_chop_item =
+            sampler && !main_sampler ? cherry_item + 3 : -1;
+          const int delete_all_chops_item =
+            sampler && sampler->chop_count()
+              ? cherry_item + 1 + ( extract_chop_item >= 0 ) +
+                  ( duplicate_chop_item >= 0 ) + ( delete_chop_item >= 0 )
+              : -1;
           const int bounce_item = cherry_item + 1 + ( extract_chop_item >= 0 ) +
+                                  ( duplicate_chop_item >= 0 ) +
                                   ( delete_chop_item >= 0 ) +
                                   ( delete_all_chops_item >= 0 );
           const int rename_item = bounce_item + 1;
@@ -747,6 +761,8 @@ void ScreenRenderer::draw(
           items.emplace_back( cherry_item, "Cherry Pick" );
           if ( extract_chop_item >= 0 )
             items.emplace_back( extract_chop_item, "Extract chop" );
+          if ( duplicate_chop_item >= 0 )
+            items.emplace_back( duplicate_chop_item, "Duplicate chop" );
           if ( delete_chop_item >= 0 )
             items.emplace_back( delete_chop_item, "Delete chop" );
           if ( delete_all_chops_item >= 0 )
@@ -816,8 +832,12 @@ void ScreenRenderer::draw(
                             : sampler          ? link_item + 1
                                                : 1;
       const int sample_rate_item = sampler ? poly_item + 1 : -1;
+      const int duplicate_sample_item =
+        state.multisampler && !state.chromatic ? 3 : -1;
+      const int delete_sample_item =
+        state.multisampler && !state.chromatic ? 4 : -1;
       const int stretch_page_item = state.multisampler
-                                      ? ( state.chromatic ? 3 : 4 )
+                                      ? ( state.chromatic ? 3 : 6 )
                                       : poly_item + 1 + ( sampler ? 1 : 0 );
       const int select_chops_item = menu_shift ? 0 : -1;
       const int cherry_item = state.multisampler ? -1 : stretch_page_item + 1;
@@ -829,18 +849,21 @@ void ScreenRenderer::draw(
           menu_item == poly_item );
       const int extract_chop_item =
         sampler && !main_sampler ? cherry_item + 1 : -1;
-      const int delete_chop_item =
+      const int duplicate_chop_item =
         sampler && !main_sampler ? cherry_item + 2 : -1;
-      const int delete_all_chops_item = sampler && sampler->chop_count()
-                                          ? cherry_item + 1 +
-                                              ( extract_chop_item >= 0 ) +
-                                              ( delete_chop_item >= 0 )
-                                          : -1;
+      const int delete_chop_item =
+        sampler && !main_sampler ? cherry_item + 3 : -1;
+      const int delete_all_chops_item =
+        sampler && sampler->chop_count()
+          ? cherry_item + 1 + ( extract_chop_item >= 0 ) +
+              ( duplicate_chop_item >= 0 ) + ( delete_chop_item >= 0 )
+          : -1;
       const int bounce_soundmaker_item =
         state.multisampler
-          ? ( state.chromatic ? 4 : 5 )
+          ? ( state.chromatic ? 4 : 7 )
           : cherry_item + 1 + ( extract_chop_item >= 0 ) +
-              ( delete_chop_item >= 0 ) + ( delete_all_chops_item >= 0 );
+              ( duplicate_chop_item >= 0 ) + ( delete_chop_item >= 0 ) +
+              ( delete_all_chops_item >= 0 );
       const int rename_soundmaker_item = bounce_soundmaker_item + 1;
       const int delete_soundmaker_item = rename_soundmaker_item + 1;
       line( soundmaker_menu        ? 220
@@ -853,6 +876,15 @@ void ScreenRenderer::draw(
               ? "A: Select   B: Back"
             : navigation.page() == Page::Soundmaker &&
                 menu_item == delete_chop_item
+              ? "A: Delete   B: Back"
+            : navigation.page() == Page::Soundmaker &&
+                menu_item == duplicate_chop_item
+              ? "A: Duplicate   B: Back"
+            : navigation.page() == Page::Soundmaker &&
+                menu_item == duplicate_sample_item
+              ? "A: Duplicate   B: Back"
+            : navigation.page() == Page::Soundmaker &&
+                menu_item == delete_sample_item
               ? "A: Delete   B: Back"
             : navigation.page() == Page::Soundmaker &&
                 menu_item == delete_all_chops_item

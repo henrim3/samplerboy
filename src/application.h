@@ -29,6 +29,7 @@ private:
     Track,
     Soundmaker,
     Sequence,
+    Sample,
     Chop,
     Chops,
     File
