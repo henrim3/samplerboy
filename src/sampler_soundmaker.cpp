@@ -66,6 +66,9 @@ bool SamplerSoundmaker::apply_state( const SoundState & state ) {
   _main_release_ms = state.release_ms;
   _main_gated = state.gated;
   _main_polyphonic = state.polyphonic;
+  if ( _main_stretch_mode != StretchMode::Off )
+    for ( auto & params : _chop_parameters )
+      params.stretch_mode = StretchMode::Off;
   _attack_ms = state.attack_ms;
   _release_ms = state.release_ms;
   return true;
@@ -168,50 +171,60 @@ void SamplerSoundmaker::set_chop_polyphonic( size_t index, bool polyphonic ) {
 }
 
 StretchMode SamplerSoundmaker::stretch_mode() const {
-  return _chop_index ? _chop_parameters[_chop_index - 1].stretch_mode
-                     : _main_stretch_mode;
+  return _chop_index && _main_stretch_mode == StretchMode::Off
+           ? _chop_parameters[_chop_index - 1].stretch_mode
+           : _main_stretch_mode;
 }
 int SamplerSoundmaker::stretch_percent() const {
-  return _chop_index ? _chop_parameters[_chop_index - 1].stretch_percent
-                     : _main_stretch_percent;
+  return _chop_index && _main_stretch_mode == StretchMode::Off
+           ? _chop_parameters[_chop_index - 1].stretch_percent
+           : _main_stretch_percent;
 }
 int SamplerSoundmaker::stretch_beats() const {
-  return _chop_index ? _chop_parameters[_chop_index - 1].stretch_beats
-                     : _main_stretch_beats;
+  return _chop_index && _main_stretch_mode == StretchMode::Off
+           ? _chop_parameters[_chop_index - 1].stretch_beats
+           : _main_stretch_beats;
 }
 StretchAlgorithm SamplerSoundmaker::stretch_algorithm() const {
-  return _chop_index ? _chop_parameters[_chop_index - 1].stretch_algorithm
-                     : _main_stretch_algorithm;
+  return _chop_index && _main_stretch_mode == StretchMode::Off
+           ? _chop_parameters[_chop_index - 1].stretch_algorithm
+           : _main_stretch_algorithm;
 }
 void SamplerSoundmaker::set_stretch_mode( StretchMode mode ) {
   AudioSoundmaker::set_stretch_mode( mode );
-  if ( _chop_index )
+  if ( _chop_index ) {
+    _main_stretch_mode = StretchMode::Off;
     _chop_parameters[_chop_index - 1].stretch_mode = mode;
-  else
+  } else {
     _main_stretch_mode = mode;
+    if ( mode != StretchMode::Off )
+      for ( auto & params : _chop_parameters )
+        params.stretch_mode = StretchMode::Off;
+  }
 }
 void SamplerSoundmaker::set_stretch_algorithm( StretchAlgorithm algorithm ) {
   AudioSoundmaker::set_stretch_algorithm( algorithm );
-  if ( _chop_index )
+  if ( _chop_index && _main_stretch_mode == StretchMode::Off )
     _chop_parameters[_chop_index - 1].stretch_algorithm = algorithm;
   else
     _main_stretch_algorithm = algorithm;
 }
 void SamplerSoundmaker::adjust_stretch_percent( int delta ) {
   AudioSoundmaker::adjust_stretch_percent( delta );
-  if ( _chop_index )
+  if ( _chop_index && _main_stretch_mode == StretchMode::Off )
     _chop_parameters[_chop_index - 1].stretch_percent =
       AudioSoundmaker::stretch_percent();
   else
-    _main_stretch_percent = AudioSoundmaker::stretch_percent();
+    _main_stretch_percent =
+      std::clamp( _main_stretch_percent + delta, 25, 400 );
 }
 void SamplerSoundmaker::set_stretch_beats( int beats ) {
   AudioSoundmaker::set_stretch_beats( beats );
-  if ( _chop_index )
+  if ( _chop_index && _main_stretch_mode == StretchMode::Off )
     _chop_parameters[_chop_index - 1].stretch_beats =
       AudioSoundmaker::stretch_beats();
   else
-    _main_stretch_beats = AudioSoundmaker::stretch_beats();
+    _main_stretch_beats = std::clamp( beats, 1, 16 );
 }
 
 bool SamplerSoundmaker::polyphonic_for_row( size_t row ) const {
@@ -224,8 +237,16 @@ double SamplerSoundmaker::stretch_rate_for_row( size_t row, size_t start,
                                                 size_t end ) const {
   if ( _chops.empty() || row >= _chop_parameters.size() )
     return AudioSoundmaker::stretch_rate( start, end );
-  const auto mode = _chop_parameters[row].stretch_mode;
   const double pitch_rate = std::pow( 2.0, _chop_parameters[row].pitch / 12.0 );
+  if ( _main_stretch_mode != StretchMode::Off && _main_start < _main_end ) {
+    if ( _main_stretch_mode == StretchMode::Percent )
+      return 100.0 / _main_stretch_percent / pitch_rate;
+    const double target_frames = static_cast<double>( sample_rate() ) * 60.0 *
+                                 _main_stretch_beats / std::max( 1, tempo() );
+    return static_cast<double>( _main_end - _main_start ) / target_frames /
+           pitch_rate;
+  }
+  const auto mode = _chop_parameters[row].stretch_mode;
   if ( mode == StretchMode::Off || start >= end )
     return 1.0;
   if ( mode == StretchMode::Percent )
@@ -242,11 +263,15 @@ double SamplerSoundmaker::pitch_rate_for_row( size_t row ) const {
 }
 StretchAlgorithm
 SamplerSoundmaker::stretch_algorithm_for_row( size_t row ) const {
+  if ( _main_stretch_mode != StretchMode::Off )
+    return _main_stretch_algorithm;
   return _chops.empty() || row >= _chop_parameters.size()
            ? AudioSoundmaker::stretch_algorithm()
            : _chop_parameters[row].stretch_algorithm;
 }
 StretchMode SamplerSoundmaker::stretch_mode_for_row( size_t row ) const {
+  if ( _main_stretch_mode != StretchMode::Off )
+    return _main_stretch_mode;
   return _chops.empty() || row >= _chop_parameters.size()
            ? AudioSoundmaker::stretch_mode()
            : _chop_parameters[row].stretch_mode;
@@ -466,6 +491,8 @@ void SamplerSoundmaker::set_chop_stretch( size_t index, StretchMode mode,
                                           bool set_beats ) {
   if ( index >= _chop_parameters.size() )
     return;
+  if ( set_mode || set_algorithm || set_percent || set_beats )
+    _main_stretch_mode = StretchMode::Off;
   auto & params = _chop_parameters[index];
   if ( set_mode )
     params.stretch_mode = mode;

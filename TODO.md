@@ -27,3 +27,4 @@
 - what does timestretch on main page of sampler with chops do
   - only allow one of main sampler page time stretch or chop timestretch at a time. don't allow time stretching the entire sample as well as a chop at the same time
 - add main page for multisampler that shows all samples
+- add drive effect

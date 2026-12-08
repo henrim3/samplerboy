@@ -29,6 +29,9 @@ public:
   int stretch_percent() const override;
   int stretch_beats() const override;
   StretchAlgorithm stretch_algorithm() const override;
+  bool main_stretch_active() const {
+    return _main_stretch_mode != StretchMode::Off;
+  }
   void set_stretch_mode( StretchMode mode ) override;
   void set_stretch_algorithm( StretchAlgorithm algorithm ) override;
   void adjust_stretch_percent( int delta ) override;

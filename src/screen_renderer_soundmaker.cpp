@@ -50,25 +50,31 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
   const bool chop_page = navigation.page() == Page::Chop;
   const bool chop_selection_page = navigation.page() == Page::ChopSelection;
   const bool stretch_page = navigation.page() == Page::TimeStretch;
-  line(
-    4,
-    state.has_soundmaker
-      ? ( stretch_page ? ( state.batch_chop_stretch
-                             ? "Batch Time Stretch  " + state.soundmaker_name
-                             : "Time Stretch  " + state.soundmaker_name )
-          : chop_selection_page ? "Select Chops  " + state.soundmaker_name
-          : chop_page           ? "Chop  " + state.soundmaker_name
-          : sampler && sampler->chop_index()
-            ? state.soundmaker_name + " (" +
-                std::to_string( sampler->chop_index() ) + "/" +
-                std::to_string( sampler->chop_count() ) + ")"
-          : state.multisampler ? state.soundmaker_name + " (" +
-                                   std::to_string( state.sample_index ) + "/" +
-                                   std::to_string( state.sample_count ) + ")"
-                               : state.soundmaker_name )
-      : ( stretch_page ? "Time Stretch  No soundmaker"
-          : chop_page  ? "Chop  No sampler"
-                       : "No soundmaker" ) );
+  line( 4,
+        state.has_soundmaker
+          ? ( stretch_page
+                ? ( state.batch_chop_stretch
+                      ? "Batch Time Stretch  " + state.soundmaker_name
+                      : "Time Stretch" +
+                          ( sampler && sampler->chop_index()
+                              ? sampler->main_stretch_active() ? " (Main)  "
+                                                               : " (Chop)  "
+                              : "  " ) +
+                          state.soundmaker_name )
+              : chop_selection_page ? "Select Chops  " + state.soundmaker_name
+              : chop_page           ? "Chop  " + state.soundmaker_name
+              : sampler && sampler->chop_index()
+                ? state.soundmaker_name + " (" +
+                    std::to_string( sampler->chop_index() ) + "/" +
+                    std::to_string( sampler->chop_count() ) + ")"
+              : state.multisampler
+                ? state.soundmaker_name + " (" +
+                    std::to_string( state.sample_index ) + "/" +
+                    std::to_string( state.sample_count ) + ")"
+                : state.soundmaker_name )
+          : ( stretch_page ? "Time Stretch  No soundmaker"
+              : chop_page  ? "Chop  No sampler"
+                           : "No soundmaker" ) );
   if ( sampler && !chop_page ) {
     std::string group_status =
       state.group_edit
