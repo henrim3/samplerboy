@@ -3032,9 +3032,10 @@ int Application::run() {
             continue;
           }
           if ( cherry_menu ) {
-            constexpr size_t output_item = 3;
-            constexpr size_t create_item = 4;
-            constexpr size_t exit_item = 5;
+            constexpr size_t delete_item = 3;
+            constexpr size_t output_item = 4;
+            constexpr size_t create_item = 5;
+            constexpr size_t exit_item = 6;
             if ( back ) {
               if ( cherry_menu_editing )
                 cherry_menu_editing = false;
@@ -3045,7 +3046,7 @@ int Application::run() {
             } else if ( cherry_menu_editing &&
                         cherry_menu_item == output_item && ( left || right ) ) {
               cherry_create_chops = right;
-            } else if ( cherry_menu_editing && cherry_menu_item < output_item &&
+            } else if ( cherry_menu_editing && cherry_menu_item < delete_item &&
                         cherry_regions.size() &&
                         ( left || right || up || down ) ) {
               ramp.press( ( right || up ) ? 1 : -1, up || down,
@@ -3131,10 +3132,20 @@ int Application::run() {
                   message = "No regions to create";
               } else if ( cherry_menu_item == create_item ) {
                 message = "No regions to create";
+              } else if ( cherry_menu_item == delete_item &&
+                          !cherry_regions.empty() ) {
+                cherry_regions.erase( cherry_regions.begin() +
+                                      cherry_selected );
+                cherry_selected =
+                  cherry_regions.empty()
+                    ? 0
+                    : std::min( cherry_selected, cherry_regions.size() - 1 );
+                sound.set_cherry_regions( cherry_regions );
               } else if ( cherry_menu_item == exit_item ) {
                 cherry_menu = false;
                 cherry_exit = true;
-              } else if ( cherry_menu_item < create_item &&
+              } else if ( ( cherry_menu_item < delete_item ||
+                            cherry_menu_item == output_item ) &&
                           !cherry_regions.empty() ) {
                 cherry_menu_editing = !cherry_menu_editing;
                 ramp.release();
@@ -3184,17 +3195,6 @@ int Application::run() {
               cherry_pending = false;
               sound.set_cherry_regions( cherry_regions );
             }
-          }
-          if ( !cherry_exit && !cherry_pending && r2 && trigger &&
-               !cherry_regions.empty() ) {
-            cherry_regions.erase( cherry_regions.begin() + cherry_selected );
-            if ( cherry_regions.empty() )
-              cherry_selected = 0;
-            else
-              cherry_selected =
-                std::min( cherry_selected, cherry_regions.size() - 1 );
-            sound.set_cherry_regions( cherry_regions );
-            continue;
           }
           if ( trigger && sound.frames() ) {
             lock();

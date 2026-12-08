@@ -7,8 +7,6 @@
 - fix soundmaker playheads during sequence playback
 - scroll long file names
 - add looping samples/chops/chromatic
-- add ghost notes (onion skin)
-- switch delete cherry pick region to menu
 - change order of multisampler samples
 - project saving not working on brick
 - add threshold to limiter

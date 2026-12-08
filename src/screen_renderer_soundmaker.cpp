@@ -303,6 +303,7 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
                            : std::string( "0/0" ) ),
           "Start: " + ( has_regions ? std::to_string( region.first ) : "-" ),
           "End: " + ( has_regions ? std::to_string( region.second ) : "-" ),
+          "Delete region",
           std::string( "Output: " ) +
             ( state.cherry_create_chops
                 ? ( state.cherry_chops_available ? "Current Sampler"
@@ -315,16 +316,18 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
             : "Create Samplers",
           "Exit Cherry Pick" };
         for ( size_t row = 0; row < std::size( labels ); ++row )
-          line( 122.0f + row * 16,
+          line( 120.0f + row * 14,
                 std::string( row == state.cherry_menu_item
                                ? ( state.cherry_menu_editing ? "* " : "> " )
                                : "  " ) +
                   labels[row] );
         if ( state.show_controls )
           line( 218, state.cherry_menu_editing
-                       ? ( state.cherry_menu_item == 3
+                       ? ( state.cherry_menu_item == 4
                              ? "L/R: Change  A/B: Done"
                              : "L/R: Fine  U/D: Coarse  A/B: Done" )
+                     : state.cherry_menu_item == 3
+                       ? "A: Delete  Up/Down: Select  B: Back"
                        : "Up/Down: Select  A: Edit  B: Back" );
       } else {
         line( 126, "CHERRY PICK  " +
@@ -335,7 +338,7 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
         line( 146, state.cherry_pending ? "START SET  A: End  B: Stop"
                                         : "A: Mark  X: Play/Pause" );
         line( 162, "L/R: Seek  Up/Down: Fast seek" );
-        line( 178, "R2+L/R: Select  R2+X: Delete" );
+        line( 178, "R2+L/R: Select" );
         line( 194, "Select: Region menu" );
         line( 210, "B: Stop  Select: Menu" );
       }
