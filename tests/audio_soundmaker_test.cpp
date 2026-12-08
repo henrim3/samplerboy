@@ -92,6 +92,15 @@ int main() {
   assert( std::abs( enveloped[32] - 1.0f ) < 0.001f );
   assert( std::abs( enveloped[38] - 0.25f ) < 0.001f );
 
+  AudioSoundmaker gain;
+  gain.set_samples( std::vector<float>( 8, 1 ) );
+  gain.set_sample_rate( 1000 );
+  gain.set_gain_db( 6 );
+  float gained[2];
+  gain.press();
+  gain.render( gained, 1, 1000 );
+  assert( std::abs( gained[0] - 1.995262f ) < 0.001f );
+
   envelope.set_gate( true );
   envelope.press();
   envelope.render( enveloped, 4, 1000 );

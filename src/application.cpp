@@ -174,6 +174,28 @@ int Application::run() {
       } );
     }
   };
+  auto adjust_gain = [&]( Soundmaker & maker, AudioSoundmaker & target,
+                          int delta ) {
+    if ( has_selected_chops( maker ) ) {
+      const auto & params = maker.sampler.chop_parameters();
+      const auto first =
+        std::find( chop_selection.begin(), chop_selection.end(), true );
+      const size_t index =
+        static_cast<size_t>( first - chop_selection.begin() );
+      const int gain = std::clamp( params[index].gain_db + delta, -60, 12 );
+      each_selected_chop( maker, [&]( size_t chop ) {
+        maker.sampler.set_chop_gain_db( chop, gain );
+      } );
+      return;
+    }
+    target.set_gain_db( target.gain_db() + delta );
+    if ( group_edit && maker.is_sampler && maker.group ) {
+      const int gain = target.gain_db();
+      each_sampler_in_group( maker.group, [&]( Soundmaker & member ) {
+        member.edit_sound().set_gain_db( gain );
+      } );
+    }
+  };
   auto adjust_stretch_type = []( AudioSoundmaker & sound, int delta ) {
     const StretchMode current = sound.stretch_mode();
     const int type = current == StretchMode::Off       ? 0
@@ -2832,7 +2854,7 @@ int Application::run() {
             view.zoom( zoom_in, cherry_cursor );
           continue;
         }
-        int last_item = 5;
+        int last_item = 6;
         if ( ( sampler || multi_sampler ) && r2 ) {
           if ( left || right || repeat_left || repeat_right ) {
             lock();
@@ -2936,6 +2958,17 @@ int Application::run() {
                 target = &pad->sound;
             const int delta = ramp.initial();
             adjust_envelope( current, *target, item == 4, delta );
+            unlock();
+          } else if ( item == 6 && ( left || right || up || down ) ) {
+            ramp.press( ( right || up ) ? 1 : -1, up || down, SDL_GetTicks() );
+            held_input = input;
+            lock();
+            AudioSoundmaker * target = &edit_sound;
+            if ( multi_sampler )
+              if ( auto * pad = current.row_sampler().pad(
+                     current.row_sampler().active_pad() ) )
+                target = &pad->sound;
+            adjust_gain( current, *target, ramp.initial() );
             unlock();
           }
         }
@@ -3214,6 +3247,19 @@ int Application::run() {
         unlock();
       }
     }
+    if ( navigation.page() == Page::Soundmaker && editing && item == 6 ) {
+      const int delta = ramp.poll( SDL_GetTicks() );
+      if ( delta ) {
+        lock();
+        AudioSoundmaker * target = &edit_sound;
+        if ( multi_sampler )
+          if ( auto * pad = current.row_sampler().pad(
+                 current.row_sampler().active_pad() ) )
+            target = &pad->sound;
+        adjust_gain( current, *target, delta );
+        unlock();
+      }
+    }
     if ( event_drag && navigation.page() == Page::Sequencer &&
          menu == Menu::None ) {
       int delta = ramp.poll( SDL_GetTicks() );
@@ -3430,10 +3476,12 @@ int Application::run() {
              current.row_sampler().pad( current.row_sampler().active_pad() ) ) {
         screen_state.attack_ms = pad->sound.attack_ms();
         screen_state.release_ms = pad->sound.release_ms();
+        screen_state.gain_db = pad->sound.gain_db();
       }
     } else {
       screen_state.attack_ms = edit_sound.attack_ms();
       screen_state.release_ms = edit_sound.release_ms();
+      screen_state.gain_db = edit_sound.gain_db();
     }
     screen_state.load_append_available =
       popup && multi_sampler && !startup_file_browser;
@@ -3487,6 +3535,7 @@ int Application::run() {
           screen_state.selected_chop_pitch = value.pitch;
           screen_state.selected_chop_attack_ms = value.attack_ms;
           screen_state.selected_chop_release_ms = value.release_ms;
+          screen_state.selected_chop_gain_db = value.gain_db;
           first = false;
           continue;
         }
@@ -3500,6 +3549,8 @@ int Application::run() {
           screen_state.selected_chop_attack_ms != value.attack_ms;
         screen_state.selected_chop_release_mixed |=
           screen_state.selected_chop_release_ms != value.release_ms;
+        screen_state.selected_chop_gain_mixed |=
+          screen_state.selected_chop_gain_db != value.gain_db;
       }
     }
     screen_state.batch_chop_stretch = batch_chop_stretch;

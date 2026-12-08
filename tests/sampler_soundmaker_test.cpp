@@ -22,6 +22,17 @@ int main() {
   equal.chop( 2, ChopMode::Equal );
   assert( equal.chops()[0].second == 1200 );
 
+  SamplerSoundmaker chop_gain;
+  chop_gain.set_samples( std::vector<float>( 8, 1 ) );
+  chop_gain.chop( 2 );
+  chop_gain.set_gain_db( 6 );
+  chop_gain.set_chop_gain_db( 1, -6 );
+  assert( chop_gain.gain_db() == 6 );
+  chop_gain.audition( 1, false );
+  float quiet_chop[2];
+  chop_gain.render( quiet_chop, 1, 48000 );
+  assert( std::abs( quiet_chop[0] - 0.501187f ) < 0.001f );
+
   SamplerSoundmaker source;
   source.set_samples( { 1, 1, 2, 2, 3, 3, 4, 4 } );
   source.set_sample_rate( 44100 );

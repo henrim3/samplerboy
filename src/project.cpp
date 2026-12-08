@@ -75,7 +75,7 @@ bool valid_project_name( const std::string & name ) {
 
 static void write_single( std::ostream & out, const Project & project ) {
   const auto & s = project.sound;
-  out << "SAMPLERBOY 28\n"
+  out << "SAMPLERBOY 34\n"
       << std::quoted( project.name ) << '\n'
       << project.sampler << ' ' << project.multisampler << ' '
       << project.chromatic << ' ' << s.start << ' ' << s.end << ' ' << s.pitch
@@ -84,7 +84,7 @@ static void write_single( std::ostream & out, const Project & project ) {
       << ' ' << s.polyphonic << ' ' << static_cast<int>( s.stretch_mode ) << ' '
       << static_cast<int>( s.stretch_algorithm ) << ' ' << s.stretch_percent
       << ' ' << s.stretch_beats << ' ' << s.sample_rate_reduction << ' '
-      << s.attack_ms << ' ' << s.release_ms << '\n'
+      << s.attack_ms << ' ' << s.release_ms << ' ' << s.gain_db << '\n'
       << s.cherry_regions.size() << '\n';
   for ( const auto & region : s.cherry_regions )
     out << region.first << ' ' << region.second << '\n';
@@ -97,7 +97,8 @@ static void write_single( std::ostream & out, const Project & project ) {
         << ' ' << static_cast<int>( params.stretch_mode ) << ' '
         << static_cast<int>( params.stretch_algorithm ) << ' '
         << params.stretch_percent << ' ' << params.stretch_beats << ' '
-        << params.attack_ms << ' ' << params.release_ms << '\n';
+        << params.attack_ms << ' ' << params.release_ms << ' ' << params.gain_db
+        << '\n';
   size_t count = 0;
   for ( const auto & row : s.events )
     for ( auto length : row )
@@ -334,7 +335,7 @@ bool save_project( const std::filesystem::path & path, const Project & project,
     return false;
   }
   if ( project.multi ) {
-    out << "SAMPLERBOY 32\n"
+    out << "SAMPLERBOY 33\n"
         << project.soundmakers.size() << ' ' << project.track_gains.size()
         << ' ' << project.selected << ' ' << project.master_db << '\n';
     for ( int gain : project.track_gains )
@@ -480,7 +481,7 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
   if ( version == 5 || version == 6 || version == 7 || version == 8 ||
        version == 13 || version == 20 || version == 21 || version == 22 ||
        version == 23 || version == 24 || version == 25 || version == 29 ||
-       version == 30 || version == 31 || version == 32 ) {
+       version == 30 || version == 31 || version == 32 || version == 33 ) {
     size_t makers, buses;
     candidate.multi = true;
     if ( !( in >> makers >> buses >> candidate.selected >>
@@ -670,7 +671,7 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
          version != 8 && version != 9 && version != 10 && version != 11 &&
          version != 12 && version != 14 && version != 15 && version != 16 &&
          version != 17 && version != 18 && version != 19 && version != 26 &&
-         version != 27 && version != 28 ) ||
+         version != 27 && version != 28 && version != 34 ) ||
        !( in >> std::quoted( sample ) ) || sample.size() > 32768 ||
        !( in >> sampler ) ||
        ( version >= 12 && !( in >> candidate.multisampler ) ) ||
@@ -714,6 +715,10 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
                               candidate.sound.attack_ms > 5000 ||
                               candidate.sound.release_ms < 0 ||
                               candidate.sound.release_ms > 5000 ) ) ) )
+    return fail();
+  if ( version >= 33 &&
+       ( !( in >> candidate.sound.gain_db ) || candidate.sound.gain_db < -60 ||
+         candidate.sound.gain_db > 12 ) )
     return fail();
   if ( version >= 19 ) {
     candidate.sound.stretch_mode = static_cast<StretchMode>( stretch_mode );
@@ -800,6 +805,9 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
                ( !( in >> params.attack_ms >> params.release_ms ) ||
                  params.attack_ms < 0 || params.attack_ms > 5000 ||
                  params.release_ms < 0 || params.release_ms > 5000 ) ) ) )
+        return fail();
+      if ( version >= 33 && ( !( in >> params.gain_db ) ||
+                              params.gain_db < -60 || params.gain_db > 12 ) )
         return fail();
       params.gated = gated != 0;
       params.polyphonic = polyphonic != 0;

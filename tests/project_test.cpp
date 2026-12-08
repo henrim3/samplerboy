@@ -35,12 +35,14 @@ int main() {
   SamplerSoundmaker original;
   assert( load_sound( wav, original, 0, error ) );
   original.set_stretch_mode( StretchMode::Percent );
+  original.set_gain_db( 4 );
   original.set_attack_ms( 23 );
   original.set_release_ms( 45 );
   original.set_stretch_algorithm( StretchAlgorithm::Granular );
   original.adjust_stretch_percent( 25 );
   original.chop( 2 );
   original.select_chop( 1 );
+  original.set_gain_db( -5 );
   original.set_stretch_mode( StretchMode::Beats );
   original.set_stretch_algorithm( StretchAlgorithm::Varispeed );
   original.adjust_stretch_percent( -10 );
@@ -65,6 +67,8 @@ int main() {
   Project read;
   assert( read_project( path, read, error ) );
   assert( read.track_db == -6 && read.master_db == 3 );
+  assert( read.sound.gain_db == 4 );
+  assert( read.sound.chop_parameters[0].gain_db == -5 );
   Project effects;
   effects.multi = true;
   effects.track_gains = { 0, -6 };
@@ -176,6 +180,8 @@ int main() {
   assert( restored.stretch_percent() == 115 );
   assert( restored.stretch_beats() == 8 );
   assert( restored.pitch() == 7 && restored.gated() );
+  assert( restored.gain_db() == -5 );
+  restored.set_gain_db( 0 );
   restored.set_attack_ms( 0 );
   restored.set_release_ms( 0 );
   restored.press();
@@ -204,6 +210,8 @@ int main() {
   SamplerSoundmaker after_delete;
   assert( load_project_sound( read, after_delete, 0, error ) );
   after_delete.select_chop( 1 );
+  assert( after_delete.gain_db() == -5 );
+  after_delete.set_gain_db( 0 );
   after_delete.set_attack_ms( 0 );
   after_delete.set_release_ms( 0 );
   after_delete.press();

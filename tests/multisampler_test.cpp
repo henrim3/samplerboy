@@ -38,6 +38,8 @@ int main() {
   kit.pad( 0 )->sound.set_release_ms( 15 );
   kit.pad( 1 )->sound.set_attack_ms( 25 );
   kit.pad( 1 )->sound.set_release_ms( 35 );
+  kit.pad( 0 )->sound.set_gain_db( 6 );
+  kit.pad( 1 )->sound.set_gain_db( -6 );
 
   Project project;
   project.multi = true;
@@ -95,10 +97,14 @@ int main() {
           loaded.pad( 0 )->sound.release_ms() == 15 );
   assert( loaded.pad( 1 )->sound.attack_ms() == 25 &&
           loaded.pad( 1 )->sound.release_ms() == 35 );
+  assert( loaded.pad( 0 )->sound.gain_db() == 6 &&
+          loaded.pad( 1 )->sound.gain_db() == -6 );
   loaded.pad( 0 )->sound.set_attack_ms( 0 );
   loaded.pad( 0 )->sound.set_release_ms( 0 );
   loaded.pad( 1 )->sound.set_attack_ms( 0 );
   loaded.pad( 1 )->sound.set_release_ms( 0 );
+  loaded.pad( 0 )->sound.set_gain_db( 0 );
+  loaded.pad( 1 )->sound.set_gain_db( 0 );
   loaded.toggle_transport();
   loaded.render( output, 1 );
   assert( output[0] == 12 && output[1] == 12 );

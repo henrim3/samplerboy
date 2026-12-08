@@ -17,6 +17,7 @@ enum class StretchAlgorithm : int { Varispeed, Granular };
 struct SoundState {
   size_t start = 0, end = 0;
   int pitch = 0, tempo = 88, sequence_bars = 4;
+  int gain_db = 0;
   bool gated = false, chop_link = false, polyphonic = false;
   StretchMode stretch_mode = StretchMode::Off;
   StretchAlgorithm stretch_algorithm = StretchAlgorithm::Varispeed;
@@ -37,6 +38,7 @@ struct SoundState {
     int stretch_percent = 100;
     int stretch_beats = 1;
     int attack_ms = 0, release_ms = 0;
+    int gain_db = 0;
   };
   std::vector<ChopParameters> chop_parameters;
   std::vector<SampleRegion> cherry_regions;
@@ -58,6 +60,15 @@ public:
   void set_pitch_offset( int semitones );
   virtual int pitch() const {
     return _pitch;
+  }
+  virtual int gain_db() const {
+    return _gain_db;
+  }
+  virtual void set_gain_db( int db ) {
+    _gain_db = std::clamp( db, -60, 12 );
+  }
+  virtual int gain_db_for_row( size_t ) const {
+    return gain_db();
   }
   virtual StretchMode stretch_mode() const {
     return _stretch_mode;
@@ -237,6 +248,7 @@ protected:
     StretchAlgorithm stretch_algorithm = StretchAlgorithm::Varispeed;
     StretchMode stretch_mode = StretchMode::Off;
     int attack_ms = 0, release_ms = 0;
+    double gain = 1;
     bool playing = false;
   };
   void preserve_voice();
@@ -255,12 +267,16 @@ protected:
   virtual StretchMode stretch_mode_for_row( size_t ) const {
     return stretch_mode();
   }
+  virtual int gain_db_for_playback( size_t row ) const {
+    return gain_db_for_row( row );
+  }
   std::shared_ptr<std::vector<float>> _samples =
     std::make_shared<std::vector<float>>();
   size_t _start = 0, _end = 0;
   double _position = 0, _pitch_rate = 1;
   double _playback_rate = 1;
   int _pitch = 0;
+  int _gain_db = 0;
   int _pitch_min = -24, _pitch_max = 24;
   StretchMode _stretch_mode = StretchMode::Off;
   StretchAlgorithm _stretch_algorithm = StretchAlgorithm::Varispeed;
@@ -274,6 +290,7 @@ protected:
   StretchAlgorithm _play_stretch_algorithm = StretchAlgorithm::Varispeed;
   StretchMode _play_stretch_mode = StretchMode::Off;
   int _play_attack_ms = 0, _play_release_ms = 0;
+  double _play_gain = 1;
   bool _gated = false, _playing = false, _polyphonic = false;
   bool _release_active = false;
   double _release_elapsed = 0;

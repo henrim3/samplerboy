@@ -574,15 +574,23 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
                                           ? state.selected_chop_release_ms
                                           : state.release_ms ) +
                           " ms" ) );
+        row( 6, "Gain: " + ( state.selected_chop_settings &&
+                                 state.selected_chop_gain_mixed
+                               ? std::string( "Mixed" )
+                               : std::to_string( state.selected_chop_settings
+                                                   ? state.selected_chop_gain_db
+                                                   : state.gain_db ) +
+                                   " dB" ) );
         if ( sampler && sampler->chop_index() == 0 &&
              state.selected_chop_count ) {
           const auto selected_lines = chop_selection_lines();
           if ( !selected_lines.empty() )
-            line( 204, selected_lines.front() +
+            line( 216, selected_lines.front() +
                          ( selected_lines.size() > 1 ? " ..." : "" ) );
         }
         if ( state.show_controls )
-          line( 220, state.editing && ( state.item == 4 || state.item == 5 )
+          line( 230, state.editing && ( state.item == 4 || state.item == 5 ||
+                                        state.item == 6 )
                        ? "A/B: Done  L/R: Fine  U/D: Coarse"
                      : sampler ? "A: Edit  X: Play  Y: Group"
                                : "A: Edit  X: Play/Pause" );
