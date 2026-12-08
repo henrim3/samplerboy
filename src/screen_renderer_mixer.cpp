@@ -11,6 +11,7 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
                          const MixerLevels & meter_levels,
                          const EffectMeters & effect_meter ) {
   auto line = [&]( float y, const std::string & text ) {
+    SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
     SDL_RenderDebugText( renderer, 4, y, text.substr( 0, 39 ).c_str() );
   };
   if ( navigation.page() == Page::EffectsMixer ) {

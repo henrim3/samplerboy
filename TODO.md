@@ -12,7 +12,6 @@
 - add ghost notes (onion skin)
 - change order of file explorer favorites
 - switch delete cherry pick region to menu
-- sequencer select tool (copy, paste)
 - change order of multisampler samples
 - project saving not working on brick
 - add delete file option
