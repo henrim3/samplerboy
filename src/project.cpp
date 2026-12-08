@@ -700,7 +700,7 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
          stretch_mode > ( version >= 19 ? 2 : 6 ) ||
          ( version >= 18 &&
            ( !( in >> stretch_algorithm ) || stretch_algorithm < 0 ||
-             stretch_algorithm > 1 ) ) ||
+             stretch_algorithm > 2 ) ) ||
          !( in >> candidate.sound.stretch_percent ) ||
          candidate.sound.stretch_percent < 25 ||
          candidate.sound.stretch_percent > 400 ||
@@ -795,7 +795,7 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
              stretch_mode > ( version >= 19 ? 2 : 6 ) ||
              ( version >= 18 &&
                ( !( in >> stretch_algorithm ) || stretch_algorithm < 0 ||
-                 stretch_algorithm > 1 ) ) ||
+                 stretch_algorithm > 2 ) ) ||
              !( in >> params.stretch_percent ) || params.stretch_percent < 25 ||
              params.stretch_percent > 400 ||
              ( version >= 19 &&

@@ -85,3 +85,51 @@ TimeStretch::wsola_frame( const std::vector<float> & samples, size_t start,
   }
   return output;
 }
+
+std::array<float, 2> TimeStretch::ola_frame( const std::vector<float> & samples,
+                                             size_t start, size_t end,
+                                             double elapsed, double factor,
+                                             double pitch_rate, int sample_rate,
+                                             int output_rate, State & state ) {
+  const double rate = std::max( 0.25, pitch_rate );
+  const size_t length = end - start;
+  const size_t grain = std::max<size_t>(
+    8, std::min<size_t>( length, static_cast<size_t>( sample_rate / 12 ) ) );
+  const size_t half = std::max<size_t>( 1, grain / 2 );
+  const double hop_output =
+    std::max( 1.0, half * output_rate / ( sample_rate * rate ) );
+  const double source_hop = half / std::max( 0.25, factor * rate );
+  const size_t grain_index = static_cast<size_t>( elapsed / hop_output );
+  while ( state.grain_index < grain_index ) {
+    state.previous_start = state.current_start;
+    state.current_start = std::min( static_cast<double>( end - 1 ),
+                                    static_cast<double>( start ) +
+                                      ( state.grain_index + 1 ) * source_hop );
+    ++state.grain_index;
+  }
+  auto read = [&]( double source, size_t channel ) {
+    source = std::clamp( source, static_cast<double>( start ),
+                         static_cast<double>( end - 1 ) );
+    const size_t frame = static_cast<size_t>( source );
+    const size_t next = std::min( frame + 1, end - 1 );
+    const double fraction = source - frame;
+    return samples[2 * frame + channel] * ( 1.0 - fraction ) +
+           samples[2 * next + channel] * fraction;
+  };
+  const double within = elapsed - grain_index * hop_output;
+  const double blend = std::clamp( within / hop_output, 0.0, 1.0 );
+  std::array<float, 2> output{};
+  for ( size_t channel = 0; channel < output.size(); ++channel ) {
+    const double current =
+      read( state.current_start + within * rate * sample_rate / output_rate,
+            channel );
+    output[channel] = static_cast<float>(
+      grain_index == 0 ? current
+                       : read( state.previous_start + half +
+                                 within * rate * sample_rate / output_rate,
+                               channel ) *
+                             ( 1.0 - blend ) +
+                           current * blend );
+  }
+  return output;
+}

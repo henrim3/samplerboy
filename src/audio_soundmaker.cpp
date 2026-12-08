@@ -35,7 +35,7 @@ bool AudioSoundmaker::apply_state( const SoundState & state ) {
        static_cast<int>( state.stretch_mode ) < 0 ||
        static_cast<int>( state.stretch_mode ) > 2 ||
        static_cast<int>( state.stretch_algorithm ) < 0 ||
-       static_cast<int>( state.stretch_algorithm ) > 1 ||
+       static_cast<int>( state.stretch_algorithm ) > 2 ||
        state.stretch_percent < 25 || state.stretch_percent > 400 ||
        state.stretch_beats < 1 || state.stretch_beats > 16 ||
        state.attack_ms < 0 || state.attack_ms > 5000 || state.release_ms < 0 ||
@@ -629,28 +629,35 @@ void AudioSoundmaker::render( float * output, size_t count, int output_rate ) {
       if ( position >= end || position >= frames() )
         return false;
       if ( stretch_mode != StretchMode::Off &&
-           stretch_algorithm == StretchAlgorithm::Granular ) {
+           stretch_algorithm != StretchAlgorithm::Varispeed ) {
         const double factor = 1.0 / ( playback_rate * pitch_rate );
         const double duration =
           ( end - start ) * factor * output_rate / _sample_rate;
         if ( elapsed >= duration )
           return false;
-        const auto granular = TimeStretch::wsola_frame(
-          *_samples, start, end,
+        const double stretch_elapsed =
           _sample_rate_reduction > 0 && _sample_rate_reduction < output_rate
             ? std::floor( elapsed / ( static_cast<double>( output_rate ) /
                                       _sample_rate_reduction ) ) *
                 ( static_cast<double>( output_rate ) / _sample_rate_reduction )
-            : elapsed,
-          factor, pitch_rate, _sample_rate, output_rate, stretch_state );
+            : elapsed;
+        const auto stretched =
+          stretch_algorithm == StretchAlgorithm::Granular
+            ? TimeStretch::wsola_frame( *_samples, start, end, stretch_elapsed,
+                                        factor, pitch_rate, _sample_rate,
+                                        output_rate, stretch_state )
+            : TimeStretch::ola_frame( *_samples, start, end, stretch_elapsed,
+                                      factor, pitch_rate, _sample_rate,
+                                      output_rate, stretch_state );
         const double gain =
           std::min( 1.0, ( elapsed + 1 ) /
                            std::max( 1.0, attack_ms * 0.001 * output_rate ) ) *
           std::min( 1.0, ( duration - elapsed ) /
                            std::max( 1.0, release_ms * 0.001 * output_rate ) );
-        output[2 * i] += static_cast<float>( granular[0] * gain * source_gain );
+        output[2 * i] +=
+          static_cast<float>( stretched[0] * gain * source_gain );
         output[2 * i + 1] +=
-          static_cast<float>( granular[1] * gain * source_gain );
+          static_cast<float>( stretched[1] * gain * source_gain );
         elapsed += 1;
         position =
           start + std::min<double>( end - start, elapsed * _sample_rate /

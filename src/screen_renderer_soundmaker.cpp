@@ -380,7 +380,7 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
         }
       } else if ( stretch_page ) {
         const char * modes[] = { "Off", "Percentage", "Beats" };
-        const char * algorithms[] = { "Varispeed", "WSOLA" };
+        const char * algorithms[] = { "Varispeed", "WSOLA", "OLA" };
         line( 126, state.sample_filename.empty() ? "Embedded audio"
                                                  : state.sample_filename );
         const char * cursor = state.menu_editing ? "* " : "> ";

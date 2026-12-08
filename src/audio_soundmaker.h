@@ -13,7 +13,7 @@ inline constexpr size_t max_sequence_rows = 128;
 using SequenceEvents =
   std::array<std::vector<std::uint16_t>, max_sequence_rows>;
 enum class StretchMode : int { Off, Percent, Beats };
-enum class StretchAlgorithm : int { Varispeed, Granular };
+enum class StretchAlgorithm : int { Varispeed, Granular, OLA };
 struct SoundState {
   size_t start = 0, end = 0;
   int pitch = 0, tempo = 88, sequence_bars = 4;

@@ -2511,10 +2511,8 @@ int Application::run() {
           held_input = input;
           lock();
           if ( batch_chop_stretch ) {
-            batch_stretch_algorithm =
-              batch_stretch_algorithm == StretchAlgorithm::Varispeed
-                ? StretchAlgorithm::Granular
-                : StretchAlgorithm::Varispeed;
+            batch_stretch_algorithm = static_cast<StretchAlgorithm>(
+              ( static_cast<int>( batch_stretch_algorithm ) + 1 ) % 3 );
             batch_algorithm_mixed = false;
             for ( size_t i = 0; i < chop_selection.size(); ++i )
               if ( chop_selection[i] )
@@ -2523,10 +2521,9 @@ int Application::run() {
                   batch_stretch_percent, batch_stretch_beats, false, true,
                   false, false );
           } else {
-            edit_sound.set_stretch_algorithm( edit_sound.stretch_algorithm() ==
-                                                  StretchAlgorithm::Varispeed
-                                                ? StretchAlgorithm::Granular
-                                                : StretchAlgorithm::Varispeed );
+            edit_sound.set_stretch_algorithm( static_cast<StretchAlgorithm>(
+              ( static_cast<int>( edit_sound.stretch_algorithm() ) + 1 ) %
+              3 ) );
           }
           unlock();
         } else if ( menu_editing && ( menu_item == 2 || menu_item == 3 ) &&

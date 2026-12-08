@@ -41,7 +41,7 @@ bool SamplerSoundmaker::apply_state( const SoundState & state ) {
          static_cast<int>( params.stretch_mode ) < 0 ||
          static_cast<int>( params.stretch_mode ) > 2 ||
          static_cast<int>( params.stretch_algorithm ) < 0 ||
-         static_cast<int>( params.stretch_algorithm ) > 1 ||
+         static_cast<int>( params.stretch_algorithm ) > 2 ||
          params.stretch_percent < 25 || params.stretch_percent > 400 ||
          params.stretch_beats < 1 || params.stretch_beats > 16 )
       return false;
