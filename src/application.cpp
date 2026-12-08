@@ -591,6 +591,14 @@ int Application::run() {
         explorer_ramp.release();
         explorer_input = 0;
       }
+      if ( ( input && input == preview_seek_input &&
+             ( event.type == SDL_EVENT_KEY_UP ||
+               event.type == SDL_EVENT_GAMEPAD_BUTTON_UP ) ) ||
+           sdl_window_focus_lost( event ) ||
+           event.type == SDL_EVENT_GAMEPAD_REMOVED ) {
+        preview_seek_ramp.release();
+        preview_seek_input = 0;
+      }
       if ( confirm_up || sdl_window_focus_lost( event ) ||
            event.type == SDL_EVENT_GAMEPAD_REMOVED ) {
         if ( event_drag )
@@ -655,10 +663,13 @@ int Application::run() {
           unlock();
         }
         audition_held = false;
-        if ( preview_stream ) {
+        if ( preview_stream && ( navigation.page() != Page::FileExplorer ||
+                                 sdl_window_focus_lost( event ) ||
+                                 event.type == SDL_EVENT_GAMEPAD_REMOVED ) ) {
           SDL_LockAudioDevice( preview_stream );
           preview_sound.stop();
           SDL_UnlockAudioDevice( preview_stream );
+          preview_full_playback = false;
         }
         lock();
         if ( sdl_window_focus_lost( event ) ||
@@ -2373,13 +2384,70 @@ int Application::run() {
             if ( entry.is_regular_file( error ) ) {
               if ( !preview_stream )
                 message = "Audio output unavailable";
-              else if ( load_sound( entry.path(), preview_sound, preview_stream,
-                                    message ) ) {
+              else if ( entry.path() != preview_path ) {
+                if ( load_sound( entry.path(), preview_sound, preview_stream,
+                                 message ) ) {
+                  preview_path = entry.path();
+                  preview_view.reset( preview_sound.frames() );
+                  preview_seek_cursor = 0;
+                  preview_seek_ramp.release();
+                  preview_seek_input = 0;
+                  SDL_LockAudioDevice( preview_stream );
+                  preview_sound.press();
+                  SDL_UnlockAudioDevice( preview_stream );
+                  preview_full_playback = true;
+                }
+              } else {
                 SDL_LockAudioDevice( preview_stream );
-                preview_sound.press();
+                if ( preview_full_playback && preview_sound.sample_playing() ) {
+                  preview_seek_cursor = preview_sound.play_position();
+                  preview_sound.toggle_preview();
+                  preview_full_playback = false;
+                } else if ( preview_sound.play_position() >=
+                            preview_sound.frames() ) {
+                  preview_sound.seek( 0 );
+                  preview_seek_cursor = 0;
+                  preview_sound.press();
+                  preview_full_playback = true;
+                } else {
+                  preview_seek_cursor =
+                    std::min( preview_seek_cursor, preview_sound.frames() );
+                  preview_sound.preview( preview_seek_cursor,
+                                         preview_sound.frames() );
+                  preview_full_playback = true;
+                }
                 SDL_UnlockAudioDevice( preview_stream );
               }
             }
+          }
+          const bool preview_selected =
+            !explorer.entries().empty() &&
+            explorer.entries()[explorer.selected()].path() == preview_path;
+          if ( preview_selected && ( left || right ) ) {
+            const int direction = right ? 1 : -1;
+            const bool new_seek = preview_seek_input != input;
+            preview_seek_ramp.press( direction, false, SDL_GetTicks() );
+            preview_seek_input = input;
+            const int amount = preview_seek_ramp.initial();
+            const size_t step =
+              std::max<size_t>( 1, preview_view.length() / 312 );
+            SDL_LockAudioDevice( preview_stream );
+            const bool continue_full_playback =
+              preview_full_playback && preview_sound.sample_playing();
+            if ( preview_full_playback && !continue_full_playback ) {
+              preview_seek_cursor = preview_sound.play_position();
+              preview_full_playback = false;
+            } else if ( new_seek && continue_full_playback )
+              preview_seek_cursor = preview_sound.play_position();
+            preview_seek_cursor =
+              seek_sample( preview_sound, preview_seek_cursor, amount, step, 0,
+                           preview_sound.frames(), continue_full_playback );
+            SDL_UnlockAudioDevice( preview_stream );
+          }
+          if ( preview_selected && ( zoom_in || zoom_out ) ) {
+            SDL_LockAudioDevice( preview_stream );
+            preview_view.zoom( zoom_in, preview_sound.play_position() );
+            SDL_UnlockAudioDevice( preview_stream );
           }
           if ( up || down ) {
             explorer_ramp.press( down ? 1 : -1, false, SDL_GetTicks() );
@@ -3465,6 +3533,9 @@ int Application::run() {
     auto & mixer = *tracks.tracks[0];
     AudioSoundmaker & sound = current.sound();
     AudioSoundmaker & edit_sound = current.edit_sound();
+    const bool preview_seek_selected =
+      !explorer.entries().empty() &&
+      explorer.entries()[explorer.selected()].path() == preview_path;
     if ( navigation.page() == Page::FileExplorer && !popup &&
          menu == Menu::None && !select_control.held() &&
          !navigation.modifier() ) {
@@ -3474,6 +3545,25 @@ int Application::run() {
     } else {
       explorer_ramp.release();
       explorer_input = 0;
+    }
+    if ( navigation.page() == Page::FileExplorer && preview_seek_selected &&
+         !popup && menu == Menu::None && !select_control.held() &&
+         !navigation.modifier() && preview_seek_input ) {
+      int delta = preview_seek_ramp.poll( SDL_GetTicks() );
+      if ( delta ) {
+        const size_t step = std::max<size_t>( 1, preview_view.length() / 312 );
+        SDL_LockAudioDevice( preview_stream );
+        const bool continue_full_playback =
+          preview_full_playback && preview_sound.sample_playing();
+        if ( preview_full_playback && !continue_full_playback ) {
+          preview_seek_cursor = preview_sound.play_position();
+          preview_full_playback = false;
+        }
+        preview_seek_cursor =
+          seek_sample( preview_sound, preview_seek_cursor, delta, step, 0,
+                       preview_sound.frames(), continue_full_playback );
+        SDL_UnlockAudioDevice( preview_stream );
+      }
     }
     if ( ( cherry_pick || lazy_chop_edit ) && !input_mapper.r2_held() ) {
       int delta = cherry_seek_ramp.poll( SDL_GetTicks() );
@@ -4030,8 +4120,28 @@ int Application::run() {
     screen_state.chop_cursor = cherry_cursor;
     if ( cherry_pick )
       screen_state.cherry_regions = cherry_regions;
-    screens.draw( renderer, navigation, explorer, edit_sound, view, message,
-                  sampler ? &sampler_sound : nullptr, screen_state );
+    const bool file_preview_selected =
+      navigation.page() == Page::FileExplorer && !explorer.entries().empty() &&
+      explorer.entries()[explorer.selected()].path() == preview_path;
+    size_t preview_position = 0;
+    bool preview_playing = false;
+    if ( preview_stream ) {
+      SDL_LockAudioDevice( preview_stream );
+      const size_t audio_position = preview_sound.play_position();
+      preview_playing = preview_sound.sample_playing();
+      if ( preview_full_playback && !preview_playing ) {
+        preview_seek_cursor = audio_position;
+        preview_full_playback = false;
+      }
+      preview_position = preview_full_playback && preview_playing
+                           ? audio_position
+                           : preview_seek_cursor;
+      SDL_UnlockAudioDevice( preview_stream );
+    }
+    screens.draw( renderer, navigation, explorer, edit_sound, preview_sound,
+                  file_preview_selected, preview_path.u8string(),
+                  preview_position, preview_playing, preview_view, view,
+                  message, sampler ? &sampler_sound : nullptr, screen_state );
     SDL_Delay( 16 );
   }
   if ( stream )

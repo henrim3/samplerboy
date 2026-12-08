@@ -163,6 +163,7 @@ int main() {
   assert( preview[0] == 0 );
   sound.set_samples( { 1, -1, 2, -2, 3, -3 } );
   sound.adjust_pitch( -12 );
+  sound.set_polyphonic( false );
   sound.press();
   float pitched[8];
   sound.render( pitched, 4 );

@@ -129,11 +129,16 @@ public:
     _peak_length = 0;
     _preview_sampler = nullptr;
     _file_first = 0;
+    _file_waveform_path.clear();
+    _file_peaks.clear();
     _menu_scroll_context.clear();
     _menu_scroll_first = _menu_scroll_selected = _menu_scroll_count = 0;
   }
   void draw( SDL_Renderer * renderer, Navigation & navigation,
              FileExplorer & explorer, AudioSoundmaker & sound,
+             AudioSoundmaker & preview_sound, bool file_preview_selected,
+             const std::string & preview_path, size_t preview_position,
+             bool preview_playing, WaveformView & preview_view,
              WaveformView & view, const std::string & message,
              SamplerSoundmaker * sampler, const ScreenState & state );
   void draw_loading( SDL_Renderer * renderer, const std::string & filename );
@@ -144,6 +149,9 @@ private:
   std::vector<float> _peaks;
   size_t _peak_begin = 0, _peak_length = 0;
   size_t _file_first = 0;
+  std::string _file_waveform_path;
+  size_t _file_waveform_begin = 0, _file_waveform_length = 0;
+  std::vector<float> _file_peaks;
   std::string _menu_scroll_context;
   size_t _menu_scroll_first = 0, _menu_scroll_selected = 0,
          _menu_scroll_count = 0;

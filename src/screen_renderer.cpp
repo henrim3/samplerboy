@@ -162,11 +162,13 @@ void ScreenRenderer::draw_loading( SDL_Renderer * renderer,
   SDL_RenderPresent( renderer );
 }
 
-void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
-                           FileExplorer & explorer, AudioSoundmaker & sound,
-                           WaveformView & view, const std::string & message,
-                           SamplerSoundmaker * sampler,
-                           const ScreenState & state ) {
+void ScreenRenderer::draw(
+  SDL_Renderer * renderer, Navigation & navigation, FileExplorer & explorer,
+  AudioSoundmaker & sound, AudioSoundmaker & preview_sound,
+  bool file_preview_selected, const std::string & preview_path,
+  size_t preview_position, bool preview_playing, WaveformView & preview_view,
+  WaveformView & view, const std::string & message, SamplerSoundmaker * sampler,
+  const ScreenState & state ) {
   const auto & [item, chop_count, menu_item, startup_item, chop_mode, editing,
                 popup, has_soundmaker, chop_edit, menu_editing, show_controls,
                 sequence_row, sequence_column, sequence_zoom, sequence_snap,
@@ -328,7 +330,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
       path = "..." + path.substr( path.size() - 36 );
     line( 16, path );
     const auto & entries = explorer.entries();
-    const size_t visible = show_controls ? 14 : 16;
+    const size_t visible = file_preview_selected ? 10 : show_controls ? 14 : 16;
     const size_t selected = explorer.selected();
     if ( selected < _file_first )
       _file_first = selected;
@@ -344,6 +346,52 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
     }
     if ( entries.empty() )
       line( 30, "(empty)" );
+    if ( file_preview_selected && preview_sound.frames() ) {
+      if ( preview_playing )
+        preview_view.follow( preview_position );
+      if ( preview_path != _file_waveform_path ||
+           preview_view.begin() != _file_waveform_begin ||
+           preview_view.length() != _file_waveform_length ) {
+        _file_waveform_path = preview_path;
+        _file_waveform_begin = preview_view.begin();
+        _file_waveform_length = preview_view.length();
+        _file_peaks.assign( 312, 0 );
+        const auto & samples = preview_sound.samples();
+        for ( size_t x = 0; x < _file_peaks.size(); ++x ) {
+          const size_t begin = preview_view.begin() +
+                               x * preview_view.length() / _file_peaks.size();
+          const size_t end = std::min(
+            preview_sound.frames(),
+            preview_view.begin() +
+              std::max( ( x * preview_view.length() / _file_peaks.size() ) + 1,
+                        ( x + 1 ) * preview_view.length() /
+                          _file_peaks.size() ) );
+          for ( size_t i = begin; i < end && i < preview_sound.frames(); ++i )
+            _file_peaks[x] = std::max(
+              _file_peaks[x], std::max( std::abs( samples[2 * i] ),
+                                        std::abs( samples[2 * i + 1] ) ) );
+        }
+      }
+      line( 148,
+            std::filesystem::u8path( preview_path ).filename().u8string() );
+      SDL_SetRenderDrawColor( renderer, 90, 170, 230, 255 );
+      for ( size_t x = 0; x < _file_peaks.size(); ++x ) {
+        const float height = std::clamp( _file_peaks[x], 0.0f, 1.0f ) * 30;
+        SDL_RenderLine( renderer, static_cast<float>( x + 4 ), 180 - height,
+                        static_cast<float>( x + 4 ), 180 + height );
+      }
+      const float playhead = static_cast<float>(
+        4 + 312 *
+              ( std::clamp( preview_position, preview_view.begin(),
+                            preview_view.begin() + preview_view.length() ) -
+                preview_view.begin() ) /
+              preview_view.length() );
+      SDL_SetRenderDrawColor( renderer, 255, 220, 90, 255 );
+      SDL_RenderLine( renderer, playhead, 160, playhead, 200 );
+      SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+      line( 204, std::string( preview_playing ? "Playing" : "Paused" ) +
+                   ( show_controls ? "  U/I: Zoom" : "" ) );
+    }
     if ( popup ) {
       menu_box( renderer, 72, 92 );
       line( 80, load_replace_available ? "Replace sample with:"
@@ -367,10 +415,14 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                      ? "A: Replace  B: Cancel"
                      : "Up/Down: Choose  A: Load  B: Cancel" );
     }
-    line( show_controls ? 202 : 220,
+    line( file_preview_selected ? 216
+          : show_controls       ? 202
+                                : 220,
           message.empty() ? explorer.message() : message );
     if ( show_controls )
-      line( 220, "R2+L/R: Tabs  A: Open  B: Back" );
+      line( 228, file_preview_selected
+                   ? "X Play/Pause  L/R Seek  A Open  B Back"
+                   : "R2+L/R: Tabs  A: Open  B: Back" );
   } else if ( navigation.page() == Page::Soundmaker &&
               state.multisampler_main ) {
     line( 4, "Multisampler  " + state.soundmaker_name );

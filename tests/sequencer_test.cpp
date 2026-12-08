@@ -57,6 +57,7 @@ int main() {
   mode.adjust_tempo( 32 );
   mode.set_samples( { 1, 1, 2, 2, 3, 3, 4, 4 } );
   mode.set_sample_rate( 64 );
+  mode.set_polyphonic( false );
   assert( mode.place_event( 0, 0 ) );
   float mode_out[10];
   mode.toggle_transport();

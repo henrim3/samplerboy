@@ -1,7 +1,5 @@
-- add project loading bar
 - add ability to view logs from global menu
 - add undo (at least for sequencer) r2 + l1/l2
-- switch file playback to play/pause + seek + show waveform
 - save settings
 - zero crossings
 - fix soundmaker playheads during sequence playback
@@ -19,3 +17,4 @@
 - make it so mono for whole sampler means between chops
 - add high pass, low pass filters
 - add reverb
+- make release work like koala

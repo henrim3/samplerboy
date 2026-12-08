@@ -46,6 +46,7 @@ private:
   SDL_Window * window = nullptr;
   SDL_Renderer * renderer = nullptr;
   AudioSoundmaker preview_sound;
+  std::filesystem::path preview_path;
   Soundmaker empty_soundmaker;
   Tracks tracks;
   Mixer preview_mixer;
@@ -57,9 +58,11 @@ private:
   FileExplorer explorer{ std::filesystem::current_path() };
   ScreenRenderer screens;
   WaveformView view;
+  WaveformView preview_view;
   InputMapper input_mapper;
 
   bool running = true, popup = false, editing = false;
+  bool preview_full_playback = false;
   bool startup_file_browser = false;
   bool replace_sample_pending = false;
   int load_option = 0;
@@ -140,6 +143,7 @@ private:
   AdjustmentRamp ramp;
   AdjustmentRamp cherry_seek_ramp;
   AdjustmentRamp explorer_ramp;
+  AdjustmentRamp preview_seek_ramp;
   AdjustmentRamp row_ramp;
   AdjustmentRamp column_ramp;
   std::uint64_t held_input = 0;
@@ -148,6 +152,8 @@ private:
   std::uint64_t cherry_seek_input = 0;
   std::uint64_t boundary_preview_input = 0;
   std::uint64_t explorer_input = 0;
+  std::uint64_t preview_seek_input = 0;
   size_t cherry_seek_cursor = 0, cherry_cursor = 0, cherry_play_start = 0;
+  size_t preview_seek_cursor = 0;
   size_t boundary_preview_cursor = 0;
 };
