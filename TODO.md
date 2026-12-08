@@ -8,7 +8,6 @@
 - project saving not working on brick
 - add threshold to limiter
 - make saving existing project not prompt for name
-- fix menu graphical issues
 - split up application.cpp for different pages etc
 - add sound pool
 - add normalize

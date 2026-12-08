@@ -132,6 +132,7 @@ class ScreenRenderer {
 public:
   void reset() {
     _peak_length = 0;
+    _peak_samples = nullptr;
     _preview_sampler = nullptr;
     _file_first = 0;
     _file_waveform_path.clear();
@@ -152,6 +153,7 @@ private:
   size_t first_menu_row( const std::string & context, size_t selected,
                          size_t item_count, size_t visible_rows );
   std::vector<float> _peaks;
+  const float * _peak_samples = nullptr;
   size_t _peak_begin = 0, _peak_length = 0;
   size_t _file_first = 0;
   std::string _file_waveform_path;

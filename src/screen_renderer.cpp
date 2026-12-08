@@ -285,7 +285,8 @@ void ScreenRenderer::draw(
       display_view.anchor( chop_cursor, 25 );
     if ( item >= 2 && !state.cherry_pick && !state.sequence.sample_playing )
       display_view.fit( sound.start(), sound.end() );
-    if ( display_view.begin() != _peak_begin ||
+    if ( sound.samples().data() != _peak_samples ||
+         display_view.begin() != _peak_begin ||
          display_view.length() != _peak_length ) {
       _peaks.assign( 312, 0 );
       const auto & samples = sound.samples();
@@ -303,6 +304,7 @@ void ScreenRenderer::draw(
       }
       _peak_begin = display_view.begin();
       _peak_length = display_view.length();
+      _peak_samples = samples.data();
     }
   }
   SDL_SetRenderDrawColor( renderer, 0, 0, 0, 255 );
