@@ -213,7 +213,7 @@ void AudioSoundmaker::press( bool preview_end ) {
   if ( _polyphonic )
     preserve_voice();
   else
-    clear_voices();
+    fade_out();
   _playback_rate = stretch_rate( _start, _end );
   _play_start = _start;
   _elapsed = 0;
@@ -275,7 +275,7 @@ void AudioSoundmaker::audition( size_t row, bool gated ) {
   if ( polyphonic_for_row( row ) )
     preserve_voice();
   else
-    clear_voices();
+    fade_out();
   _playback_rate = stretch_rate_for_row( row, range.first, range.second );
   _play_pitch_rate = pitch_rate_for_row( row );
   _play_start = range.first;
@@ -329,14 +329,17 @@ void AudioSoundmaker::release() {
   }
 }
 
-void AudioSoundmaker::preserve_voice() {
+void AudioSoundmaker::preserve_voice( bool allow_more_voices ) {
   if ( !_playing )
     return;
+  const auto voice_limit = allow_more_voices ? _voices.size() : size_t( 7 );
   auto voice =
-    std::find_if( _voices.begin(), _voices.end(),
+    std::find_if( _voices.begin(), _voices.begin() + voice_limit,
                   []( const Voice & item ) { return !item.playing; } );
-  if ( voice == _voices.end() )
+  if ( voice == _voices.begin() + voice_limit )
     voice = _voices.begin();
+  _voice_count = std::max( _voice_count,
+                           static_cast<size_t>( voice - _voices.begin() ) + 1 );
   *voice = { _position,
              _play_pitch_rate,
              _playback_rate,
@@ -355,9 +358,24 @@ void AudioSoundmaker::preserve_voice() {
              true };
 }
 
+void AudioSoundmaker::fade_out() {
+  preserve_voice( true );
+  _playing = false;
+  constexpr int fade_ms = 5;
+  for ( size_t i = 0; i < _voice_count; ++i ) {
+    auto & voice = _voices[i];
+    if ( voice.playing ) {
+      voice.release_ms = std::max( voice.release_ms, fade_ms );
+      voice.release_elapsed = 0;
+      voice.release_active = true;
+    }
+  }
+}
+
 void AudioSoundmaker::clear_voices() {
   for ( auto & voice : _voices )
     voice.playing = false;
+  _voice_count = 0;
 }
 std::pair<size_t, size_t> AudioSoundmaker::sequence_range( size_t ) const {
   return { _start, _end };
@@ -615,7 +633,7 @@ void AudioSoundmaker::render( float * output, size_t count, int output_rate ) {
           if ( polyphonic_for_row( row ) )
             preserve_voice();
           else
-            clear_voices();
+            fade_out();
           _event_release_active = false;
           _event_release_elapsed = 0;
           const auto range = sequence_range( row );
@@ -726,7 +744,8 @@ void AudioSoundmaker::render( float * output, size_t count, int output_rate ) {
         _play_attack_ms, _play_release_ms, _play_gain, _stretch_state,
         _event_release_elapsed, _event_release_active );
     }
-    for ( auto & voice : _voices )
+    for ( size_t voice_index = 0; voice_index < _voice_count; ++voice_index ) {
+      auto & voice = _voices[voice_index];
       if ( voice.playing )
         voice.playing = render_voice(
           voice.position, voice.elapsed, voice.start, voice.end,
@@ -734,6 +753,9 @@ void AudioSoundmaker::render( float * output, size_t count, int output_rate ) {
           voice.stretch_algorithm, voice.attack_ms, voice.release_ms,
           voice.gain, voice.stretch_state, voice.release_elapsed,
           voice.release_active );
+    }
+    while ( _voice_count && !_voices[_voice_count - 1].playing )
+      --_voice_count;
     if ( _release_active ) {
       const double duration = _play_release_ms * 0.001 * output_rate;
       const double gain = std::max( 0.0, 1.0 - _release_elapsed / duration );

@@ -79,7 +79,7 @@ static std::string system_usage() {
 }
 
 static void menu_box( SDL_Renderer * renderer, float y, float height ) {
-  SDL_FRect box{ 16, y, 288, height };
+  SDL_FRect box{ 0, y, 320, height };
   SDL_SetRenderDrawColor( renderer, 50, 60, 75, 255 );
   SDL_RenderFillRect( renderer, &box );
   SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );

@@ -16,4 +16,3 @@
 - make it so mono for whole sampler means between chops
 - add high pass, low pass filters
 - add reverb
-- add vertical zoom for sequencer r2 + l1, l2

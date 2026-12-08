@@ -98,9 +98,11 @@ public:
   virtual bool sample_playing() const {
     if ( _playing )
       return true;
-    for ( const auto & voice : _voices )
+    for ( size_t i = 0; i < _voice_count; ++i ) {
+      const auto & voice = _voices[i];
       if ( voice.playing )
         return true;
+    }
     return false;
   }
   virtual size_t play_position() const {
@@ -110,9 +112,11 @@ public:
     std::vector<size_t> positions;
     if ( _playing )
       positions.push_back( static_cast<size_t>( _position ) );
-    for ( const auto & voice : _voices )
+    for ( size_t i = 0; i < _voice_count; ++i ) {
+      const auto & voice = _voices[i];
       if ( voice.playing )
         positions.push_back( static_cast<size_t>( voice.position ) );
+    }
     return positions;
   }
   virtual void toggle_gate() {
@@ -150,8 +154,7 @@ public:
   void preview( size_t start, size_t end );
   virtual void audition( size_t row, bool gated );
   virtual void stop_audition() {
-    _playing = false;
-    clear_voices();
+    fade_out();
   }
   void scrub( size_t start, size_t end, double rate = 1.0 );
   void toggle_preview();
@@ -264,7 +267,8 @@ protected:
     bool release_active = false;
     bool playing = false;
   };
-  void preserve_voice();
+  void preserve_voice( bool allow_more_voices = false );
+  void fade_out();
   void clear_voices();
   virtual double stretch_rate( size_t start, size_t end ) const;
   virtual double stretch_rate_for_row( size_t row, size_t start,
@@ -309,7 +313,8 @@ protected:
   double _release_elapsed = 0;
   bool _event_release_active = false;
   double _event_release_elapsed = 0;
-  std::array<Voice, 7> _voices{};
+  std::array<Voice, max_sequence_rows - 1> _voices{};
+  size_t _voice_count = 0;
   size_t _play_end = 0;
   size_t _audition_start = 0, _audition_end = 0;
   std::vector<SequenceEvents> _sequences{ 1 };
