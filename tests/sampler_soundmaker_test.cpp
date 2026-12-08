@@ -154,4 +154,23 @@ int main() {
           StretchAlgorithm::Varispeed );
   assert( independent_stretch.stretch_percent() == 125 );
   assert( independent_stretch.stretch_beats() == 13 );
+
+  SamplerSoundmaker row_pitch_stretch;
+  row_pitch_stretch.set_samples( std::vector<float>( 4000 * 2, 0.25f ) );
+  row_pitch_stretch.set_sample_rate( 1000 );
+  row_pitch_stretch.set_tempo( 120 );
+  row_pitch_stretch.set_chops( { { 0, 2000 }, { 2000, 4000 } } );
+  row_pitch_stretch.set_chop_pitch( 0, 12 );
+  row_pitch_stretch.set_chop_pitch( 1, 24 );
+  row_pitch_stretch.set_chop_stretch( 0, StretchMode::Beats,
+                                      StretchAlgorithm::Granular, 100, 1, true,
+                                      true, true, true );
+  row_pitch_stretch.select_chop( 1 );
+  row_pitch_stretch.select_chop( 1 );
+  row_pitch_stretch.audition( 0, false );
+  std::vector<float> beat_audio( 500 * 2 );
+  row_pitch_stretch.render( beat_audio.data(), 499, 1000 );
+  assert( row_pitch_stretch.sample_playing() );
+  row_pitch_stretch.render( beat_audio.data(), 1, 1000 );
+  assert( !row_pitch_stretch.sample_playing() );
 }

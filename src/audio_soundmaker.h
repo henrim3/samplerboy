@@ -245,6 +245,9 @@ protected:
                                        size_t end ) const {
     return stretch_rate( start, end );
   }
+  virtual double pitch_rate_for_row( size_t ) const {
+    return _pitch_rate;
+  }
   virtual StretchAlgorithm stretch_algorithm_for_row( size_t ) const {
     return stretch_algorithm();
   }
@@ -264,6 +267,7 @@ protected:
   int _stretch_beats = 1;
   int _attack_ms = 0, _release_ms = 0;
   double _elapsed = 0;
+  double _play_pitch_rate = 1;
   TimeStretch::State _stretch_state{};
   size_t _play_start = 0;
   StretchAlgorithm _play_stretch_algorithm = StretchAlgorithm::Varispeed;

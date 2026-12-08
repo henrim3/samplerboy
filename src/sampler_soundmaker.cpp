@@ -235,6 +235,11 @@ double SamplerSoundmaker::stretch_rate_for_row( size_t row, size_t start,
                                std::max( 1, tempo() );
   return static_cast<double>( end - start ) / target_frames / pitch_rate;
 }
+double SamplerSoundmaker::pitch_rate_for_row( size_t row ) const {
+  if ( _chops.empty() || row >= _chop_parameters.size() )
+    return _pitch_rate;
+  return std::pow( 2.0, _chop_parameters[row].pitch / 12.0 );
+}
 StretchAlgorithm
 SamplerSoundmaker::stretch_algorithm_for_row( size_t row ) const {
   return _chops.empty() || row >= _chop_parameters.size()

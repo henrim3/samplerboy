@@ -15,7 +15,7 @@ TimeStretch::wsola_frame( const std::vector<float> & samples, size_t start,
   const size_t half = std::max<size_t>( 1, grain / 2 );
   const double hop_output =
     std::max( 1.0, half * output_rate / ( sample_rate * rate ) );
-  const double source_hop = half / std::max( 0.25, factor );
+  const double source_hop = half / std::max( 0.25, factor * rate );
   const size_t grain_index = static_cast<size_t>( elapsed / hop_output );
 
   auto read = [&]( double source, size_t channel ) {

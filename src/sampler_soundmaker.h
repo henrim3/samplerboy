@@ -67,6 +67,7 @@ public:
   bool polyphonic_for_row( size_t row ) const override;
   double stretch_rate_for_row( size_t row, size_t start,
                                size_t end ) const override;
+  double pitch_rate_for_row( size_t row ) const override;
   StretchAlgorithm stretch_algorithm_for_row( size_t row ) const override;
   StretchMode stretch_mode_for_row( size_t row ) const override;
   std::pair<size_t, size_t> sequence_range( size_t row ) const override;

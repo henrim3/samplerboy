@@ -64,6 +64,21 @@ int main() {
   assert( !granular.sample_playing() );
   assert( zero_crossings( granular_tone ) > varispeed_crossings + 30 );
 
+  AudioSoundmaker beat_stretch;
+  beat_stretch.set_samples( std::vector<float>( 2000, 0.25f ) );
+  beat_stretch.set_sample_rate( 1000 );
+  beat_stretch.set_tempo( 120 );
+  beat_stretch.adjust_pitch( 12 );
+  beat_stretch.set_stretch_mode( StretchMode::Beats );
+  beat_stretch.set_stretch_beats( 1 );
+  beat_stretch.set_stretch_algorithm( StretchAlgorithm::Granular );
+  beat_stretch.press();
+  std::vector<float> beat_audio( 500 * 2 );
+  beat_stretch.render( beat_audio.data(), 499, 1000 );
+  assert( beat_stretch.sample_playing() );
+  beat_stretch.render( beat_audio.data(), 1, 1000 );
+  assert( !beat_stretch.sample_playing() );
+
   AudioSoundmaker envelope;
   envelope.set_samples( std::vector<float>( 40, 1 ) );
   envelope.set_sample_rate( 1000 );
