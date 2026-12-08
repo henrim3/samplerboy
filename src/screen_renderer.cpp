@@ -211,7 +211,8 @@ void ScreenRenderer::draw(
                 selected_chop_gain_mixed, track_mutes, track_solos,
                 master_muted, mixer_control, mixer_editing, bounce_target,
                 bounce_item, bounce_effects, bounce_sequence, clipper_settings,
-                clipper_parameter, clipper_editing, clipper_meters] = state;
+                clipper_parameter, clipper_editing, clipper_meters,
+                sequence_row_height] = state;
   if ( navigation.page() == Page::Chop && sampler &&
        chop_mode != ChopMode::Lazy && !lazy_chop_edit ) {
     if ( _preview_sampler != sampler ||

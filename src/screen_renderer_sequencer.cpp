@@ -30,10 +30,14 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
         : 0;
     first_col = std::min( playhead_first_col, max_first_col );
   }
-  const size_t visible = state.show_controls ? 10 : 13;
+  const float row_height = static_cast<float>( state.sequence_row_height );
+  const float event_height = std::max( 1.0f, row_height - 5.0f );
+  const float grid_bottom = state.show_controls ? 178.0f : 220.0f;
+  const size_t visible =
+    std::min( static_cast<size_t>( ( grid_bottom - 30.0f ) / row_height ),
+              static_cast<size_t>( ( grid_bottom - 44.0f ) / row_height ) + 1 );
   size_t first =
     state.sequence_row >= visible ? state.sequence_row - visible + 1 : 0;
-  float grid_bottom = state.show_controls ? 178 : 220;
   const float cell = 280.0f / static_cast<float>( state.sequence_zoom );
   const float beat_width = cell * AudioSoundmaker::ticks_per_beat;
   const size_t label_interval = std::max<size_t>(
@@ -101,7 +105,7 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
                                                    : size_t( 0 ) );
   SDL_SetRenderDrawColor( renderer, 38, 44, 52, 255 );
   for ( size_t row_line = 0; row_line <= visible_rows; ++row_line ) {
-    const float y = 30.0f + static_cast<float>( row_line ) * 14;
+    const float y = 30.0f + static_cast<float>( row_line ) * row_height;
     SDL_RenderLine( renderer, 36, y, 316, y );
   }
   for ( const auto & onion : state.sequence.onion_events ) {
@@ -115,8 +119,9 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
       std::min( start + length, first_col + state.sequence_zoom );
     SDL_FRect event{
       36.0f + static_cast<float>( begin - first_col ) * cell,
-      35.0f + static_cast<float>( row - first ) * 14,
-      std::max( 1.0f, static_cast<float>( end - begin ) * cell - 1 ), 9 };
+      35.0f + static_cast<float>( row - first ) * row_height,
+      std::max( 1.0f, static_cast<float>( end - begin ) * cell - 1 ),
+      event_height };
     SDL_SetRenderDrawColor( renderer, 75, 80, 88, 255 );
     SDL_RenderFillRect( renderer, &event );
   }
@@ -128,7 +133,7 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
                ? state.sequence.row_names[row]
                : ( sampler && sampler->chop_count() ? std::to_string( row + 1 )
                                                     : "A" );
-    line( 35.0f + static_cast<float>( row - first ) * 14, label );
+    line( 35.0f + static_cast<float>( row - first ) * row_height, label );
     for ( size_t col = first_col;
           col < std::min( first_col + state.sequence_zoom,
                           state.sequence.steps[row].size() );
@@ -141,8 +146,9 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
       size_t end = std::min( col + length, first_col + state.sequence_zoom );
       SDL_FRect event{
         36.0f + static_cast<float>( begin - first_col ) * cell,
-        35.0f + static_cast<float>( row - first ) * 14,
-        std::max( 1.0f, static_cast<float>( end - begin ) * cell - 1 ), 9 };
+        35.0f + static_cast<float>( row - first ) * row_height,
+        std::max( 1.0f, static_cast<float>( end - begin ) * cell - 1 ),
+        event_height };
       const bool selected =
         std::find( state.sequence.selected_events.begin(),
                    state.sequence.selected_events.end(),
@@ -170,8 +176,9 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
   if ( cursor_visible && !state.sequence.marquee ) {
     SDL_FRect cursor{
       36.0f + static_cast<float>( state.sequence_column - first_col ) * cell,
-      34.0f + static_cast<float>( state.sequence_row - first ) * 14,
-      std::max( 2.0f, cell * snap_options[state.sequence_snap].ticks ), 11 };
+      34.0f + static_cast<float>( state.sequence_row - first ) * row_height,
+      std::max( 2.0f, cell * snap_options[state.sequence_snap].ticks ),
+      std::max( 1.0f, row_height - 3.0f ) };
     SDL_RenderRect( renderer, &cursor );
   }
   if ( state.sequence.marquee ) {
@@ -189,11 +196,11 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
     const size_t last_column =
       std::min( marquee_last_column, first_col + state.sequence_zoom );
     if ( first_row <= last_row && first_column <= last_column ) {
-      SDL_FRect box{ 36.0f +
-                       static_cast<float>( first_column - first_col ) * cell,
-                     34.0f + static_cast<float>( first_row - first ) * 14,
-                     static_cast<float>( last_column - first_column ) * cell,
-                     static_cast<float>( last_row - first_row + 1 ) * 14 };
+      SDL_FRect box{
+        36.0f + static_cast<float>( first_column - first_col ) * cell,
+        34.0f + static_cast<float>( first_row - first ) * row_height,
+        static_cast<float>( last_column - first_column ) * cell,
+        static_cast<float>( last_row - first_row + 1 ) * row_height };
       SDL_SetRenderDrawColor( renderer, 255, 210, 70, 255 );
       SDL_RenderRect( renderer, &box );
     }
@@ -208,7 +215,7 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
                : state.sequence.selected_events.empty()
                  ? "R2+Y: Paste"
                  : "Y: Marquee  R2+Y: Paste" );
-    line( 218, "R2+L/R: Sequence  R2+X: Free" );
-    line( 232, "L1/L2: Zoom  A: Place/Delete" );
+    line( 218, "R2+L/R Seq R2+X Free Hold R2+L1/L2 Rows" );
+    line( 232, "L1/L2: Time  A: Place/Delete" );
   }
 }

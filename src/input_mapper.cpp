@@ -27,6 +27,7 @@ static int direction_index( Uint8 button ) {
 
 InputState InputMapper::map( const SDL_Event & event ) {
   InputState input;
+  bool gamepad_zoom_in_edge = false;
   input.keydown = event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat;
   input.buttondown = event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
   input.focus_lost = sdl_window_focus_lost( event );
@@ -50,17 +51,40 @@ InputState InputMapper::map( const SDL_Event & event ) {
               event.type == SDL_EVENT_GAMEPAD_BUTTON_UP ) {
     if ( event.cbutton.button == SDL_GAMEPAD_BUTTON_NORTH )
       _gamepad_y = event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+    if ( event.cbutton.button == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER )
+      _gamepad_zoom_out = event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+  }
+  if ( event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP ) {
+    if ( event.key.keysym.sym == SDLK_U )
+      _keyboard_zoom_out = event.type == SDL_EVENT_KEY_DOWN;
+    if ( event.key.keysym.sym == SDLK_I )
+      _keyboard_zoom_in = event.type == SDL_EVENT_KEY_DOWN;
+  }
+  if ( event.type == SDL_EVENT_GAMEPAD_AXIS_MOTION &&
+       event.caxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER ) {
+    const bool pressed = event.caxis.value > 16000;
+    gamepad_zoom_in_edge = pressed && !_gamepad_zoom_in;
+    _gamepad_zoom_in = pressed;
   }
   if ( input.focus_lost ) {
     _key_directions.fill( false );
     _gamepad_directions.fill( false );
-  } else if ( input.gamepad_removed )
+    _keyboard_zoom_in = _keyboard_zoom_out = false;
+    _gamepad_zoom_in = _gamepad_zoom_out = false;
+  } else if ( input.gamepad_removed ) {
     _gamepad_directions.fill( false );
+    _gamepad_zoom_in = _gamepad_zoom_out = false;
+  }
+  const std::array<bool, 6> held{ _key_directions[0] || _gamepad_directions[0],
+                                  _key_directions[1] || _gamepad_directions[1],
+                                  _key_directions[2] || _gamepad_directions[2],
+                                  _key_directions[3] || _gamepad_directions[3],
+                                  _keyboard_zoom_out || _gamepad_zoom_out,
+                                  _keyboard_zoom_in || _gamepad_zoom_in };
   for ( size_t i = 0; i < _next_repeat.size(); ++i ) {
-    const bool held = _key_directions[i] || _gamepad_directions[i];
-    if ( held && !_next_repeat[i] )
+    if ( held[i] && !_next_repeat[i] )
       _next_repeat[i] = static_cast<std::uint64_t>( SDL_GetTicks() ) + 350;
-    else if ( !held )
+    else if ( !held[i] )
       _next_repeat[i] = 0;
   }
 
@@ -120,8 +144,11 @@ InputState InputMapper::map( const SDL_Event & event ) {
     ( event.type == SDL_EVENT_KEY_UP && event.key.keysym.sym == SDLK_COMMA ) ||
     ( event.type == SDL_EVENT_GAMEPAD_BUTTON_UP &&
       event.cbutton.button == SDL_GAMEPAD_BUTTON_BACK );
-  input.zoom_out = action( SDLK_U, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER );
-  input.zoom_in = input.keydown && event.key.keysym.sym == SDLK_I;
+  input.zoom_out = action( SDLK_U, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER ) ||
+                   ( event.type == SDL_USEREVENT && event.user.code == 1004 );
+  input.zoom_in = ( input.keydown && event.key.keysym.sym == SDLK_I ) ||
+                  ( event.type == SDL_USEREVENT && event.user.code == 1005 ) ||
+                  gamepad_zoom_in_edge;
 
   if ( ( event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP ) &&
        event.key.keysym.sym == SDLK_O )
@@ -129,16 +156,10 @@ InputState InputMapper::map( const SDL_Event & event ) {
   if ( event.type == SDL_EVENT_GAMEPAD_AXIS_MOTION &&
        event.caxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER )
     _gamepad_r2 = event.caxis.value > 16000;
-  if ( event.type == SDL_EVENT_GAMEPAD_AXIS_MOTION &&
-       event.caxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER ) {
-    const bool pressed = event.caxis.value > 16000;
-    input.zoom_in = pressed && !_zoom_trigger_held;
-    _zoom_trigger_held = pressed;
-  }
   if ( input.gamepad_removed )
     _gamepad_y = false;
   if ( input.gamepad_removed || input.focus_lost )
-    _zoom_trigger_held = _keyboard_r2 = _gamepad_r2 = false;
+    _keyboard_r2 = _gamepad_r2 = false;
   if ( input.focus_lost )
     _keyboard_y = _gamepad_y = false;
 
@@ -151,9 +172,9 @@ InputState InputMapper::map( const SDL_Event & event ) {
   return input;
 }
 
-std::array<SDL_Event, 4> InputMapper::repeats( std::uint64_t now,
+std::array<SDL_Event, 6> InputMapper::repeats( std::uint64_t now,
                                                size_t & count ) {
-  std::array<SDL_Event, 4> events{};
+  std::array<SDL_Event, 6> events{};
   count = 0;
   for ( size_t i = 0; i < _next_repeat.size(); ++i ) {
     if ( !_next_repeat[i] || now < _next_repeat[i] )

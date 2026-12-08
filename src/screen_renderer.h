@@ -125,6 +125,7 @@ struct ScreenState {
   int clipper_parameter = 0;
   bool clipper_editing = false;
   EffectMeters clipper_meters;
+  size_t sequence_row_height = 14;
 };
 
 class ScreenRenderer {

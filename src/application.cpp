@@ -1803,11 +1803,15 @@ int Application::run() {
               sound.resize_event( row, col, event[2] );
           }
         }
-        if ( zoom_out )
+        if ( r2 && zoom_out )
+          sequence_row_height = std::max<size_t>( sequence_row_height - 2, 10 );
+        else if ( r2 && zoom_in )
+          sequence_row_height = std::min<size_t>( sequence_row_height + 2, 28 );
+        else if ( zoom_out )
           zoom_steps = sequence_zoom( zoom_steps, false,
                                       sound.sequence_bars() *
                                         AudioSoundmaker::ticks_per_bar );
-        if ( zoom_in )
+        else if ( zoom_in )
           zoom_steps = sequence_zoom( zoom_steps, true,
                                       sound.sequence_bars() *
                                         AudioSoundmaker::ticks_per_bar );
@@ -3934,6 +3938,7 @@ int Application::run() {
                               effect_option,
                               mixer_levels };
     screen_state.delete_prompt = delete_prompt;
+    screen_state.sequence_row_height = sequence_row_height;
     screen_state.mixer_control = mixer_control;
     screen_state.mixer_editing = mixer_editing;
     for ( auto & bus : tracks.tracks ) {

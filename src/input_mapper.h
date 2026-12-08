@@ -21,7 +21,7 @@ struct InputState {
 class InputMapper {
 public:
   InputState map( const SDL_Event & event );
-  std::array<SDL_Event, 4> repeats( std::uint64_t now, size_t & count );
+  std::array<SDL_Event, 6> repeats( std::uint64_t now, size_t & count );
   bool r2_held() const {
     return _keyboard_r2 || _gamepad_r2;
   }
@@ -29,7 +29,8 @@ public:
 private:
   bool _keyboard_r2 = false, _gamepad_r2 = false;
   bool _keyboard_y = false, _gamepad_y = false;
-  bool _zoom_trigger_held = false;
+  bool _keyboard_zoom_in = false, _keyboard_zoom_out = false;
+  bool _gamepad_zoom_in = false, _gamepad_zoom_out = false;
   std::array<bool, 4> _key_directions{}, _gamepad_directions{};
-  std::array<std::uint64_t, 4> _next_repeat{};
+  std::array<std::uint64_t, 6> _next_repeat{};
 };
