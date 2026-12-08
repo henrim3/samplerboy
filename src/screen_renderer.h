@@ -40,7 +40,9 @@ struct ScreenState {
   MixerLevels mixer_levels;
   std::vector<int> track_gains;
   std::vector<std::array<Effect, 4>> track_effects;
+  std::vector<std::array<bool, 4>> track_effect_enabled;
   std::array<Effect, 4> master_effects{};
+  std::array<bool, 4> master_effect_enabled{ true, true, true, true };
   std::vector<MixerLevels> track_levels;
   size_t selected_soundmaker, soundmaker_count, routed_track;
   std::string soundmaker_name;

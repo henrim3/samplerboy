@@ -22,4 +22,3 @@
 - lazy chop b stops and goes back to previous chop
 - add clipper
 - add high pass, low pass filters
-- change order of effects

@@ -22,12 +22,14 @@ struct Project {
   std::vector<bool> track_mutes, track_solos;
   bool master_muted = false;
   std::vector<std::array<int, 4>> track_effects;
+  std::vector<std::array<bool, 4>> track_effect_enabled;
   std::vector<std::array<int, 4>> track_pre_gain;
   std::vector<std::array<CompressorSettings, 4>> track_compressor;
   std::vector<std::array<EqualizerSettings, 4>> track_equalizer;
   std::vector<std::array<SidechainSettings, 4>> track_sidechain;
   std::vector<std::array<DriveSettings, 4>> track_drive;
   std::array<int, 4> master_effects{};
+  std::array<bool, 4> master_effect_enabled{ true, true, true, true };
   std::array<int, 4> master_pre_gain{};
   std::array<CompressorSettings, 4> master_compressor{};
   std::array<EqualizerSettings, 4> master_equalizer{};

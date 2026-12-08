@@ -11,6 +11,7 @@
 static void copy_effects( const Mixer & source, Mixer & target ) {
   for ( size_t slot = 0; slot < 4; ++slot ) {
     target.set_effect( slot, source.effect( slot ) );
+    target.set_effect_enabled( slot, source.effect_enabled( slot ) );
     target.set_pre_gain_db( slot, source.pre_gain_db( slot ) );
     target.set_compressor_settings( slot, source.compressor_settings( slot ) );
     target.set_equalizer_settings( slot, source.equalizer_settings( slot ) );
@@ -76,6 +77,7 @@ int Application::run() {
   navigation.show( Page::Startup );
   project_name =
     new_project_name( std::filesystem::current_path() / "projects" );
+  bool effect_reorder_chord = false;
   auto new_project = [&] {
     lock();
     tracks.soundmakers.clear();
@@ -473,6 +475,9 @@ int Application::run() {
       const bool repeat_down = controls.repeat_down;
       const bool repeat_left = controls.repeat_left;
       const bool repeat_right = controls.repeat_right;
+      const bool y_held = controls.y_held, y_up = controls.y_up;
+      if ( y_up && navigation.page() != Page::TrackEffects )
+        effect_reorder_chord = false;
       if ( ( input && input == held_input &&
              ( event.type == SDL_EVENT_KEY_UP ||
                event.type == SDL_EVENT_GAMEPAD_BUTTON_UP ) ) ||
@@ -757,6 +762,10 @@ int Application::run() {
                 for ( size_t slot = 0; slot < effects.size(); ++slot )
                   effects[slot] = static_cast<int>( bus->effect( slot ) );
                 project.track_effects.push_back( effects );
+                std::array<bool, 4> effect_enabled{};
+                for ( size_t slot = 0; slot < effect_enabled.size(); ++slot )
+                  effect_enabled[slot] = bus->effect_enabled( slot );
+                project.track_effect_enabled.push_back( effect_enabled );
                 std::array<int, 4> pre_gain{};
                 for ( size_t slot = 0; slot < pre_gain.size(); ++slot )
                   pre_gain[slot] = bus->pre_gain_db( slot );
@@ -782,6 +791,10 @@ int Application::run() {
                     ++slot )
                 project.master_effects[slot] =
                   static_cast<int>( tracks.master.effect( slot ) );
+              for ( size_t slot = 0; slot < project.master_effects.size();
+                    ++slot )
+                project.master_effect_enabled[slot] =
+                  tracks.master.effect_enabled( slot );
               for ( size_t slot = 0; slot < project.master_pre_gain.size();
                     ++slot )
                 project.master_pre_gain[slot] =
@@ -1708,7 +1721,31 @@ int Application::run() {
         }
         unlock();
       } else if ( navigation.page() == Page::TrackEffects ) {
-        if ( back )
+        if ( y_up ) {
+          if ( !effect_reorder_chord ) {
+            lock();
+            Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
+                            ? *tracks.tracks[mixer_item]
+                            : tracks.master;
+            const size_t slot = static_cast<size_t>( effect_slot );
+            bus.set_effect_enabled( slot, !bus.effect_enabled( slot ) );
+            unlock();
+          }
+          effect_reorder_chord = false;
+        } else if ( y_held && ( up || down || repeat_up || repeat_down ) ) {
+          effect_reorder_chord = true;
+          const int next_slot = effect_slot + ( up || repeat_up ? -1 : 1 );
+          if ( next_slot >= 0 && next_slot < 4 ) {
+            lock();
+            Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
+                            ? *tracks.tracks[mixer_item]
+                            : tracks.master;
+            bus.swap_effects( static_cast<size_t>( effect_slot ),
+                              static_cast<size_t>( next_slot ) );
+            unlock();
+            effect_slot = next_slot;
+          }
+        } else if ( back )
           navigation.show( Page::EffectsMixer );
         else if ( up || repeat_up )
           effect_slot = ( effect_slot + 3 ) % 4;
@@ -2378,6 +2415,10 @@ int Application::run() {
                           effects[slot] = static_cast<Effect>(
                             project.track_effects[i][slot] );
                       tracks.tracks[i]->set_effects( effects );
+                      if ( i < project.track_effect_enabled.size() )
+                        for ( size_t slot = 0; slot < 4; ++slot )
+                          tracks.tracks[i]->set_effect_enabled(
+                            slot, project.track_effect_enabled[i][slot] );
                       if ( i < project.track_pre_gain.size() )
                         for ( size_t slot = 0; slot < 4; ++slot )
                           tracks.tracks[i]->set_pre_gain_db(
@@ -2404,6 +2445,9 @@ int Application::run() {
                       effects[slot] =
                         static_cast<Effect>( project.master_effects[slot] );
                     tracks.master.set_effects( effects );
+                    for ( size_t slot = 0; slot < 4; ++slot )
+                      tracks.master.set_effect_enabled(
+                        slot, project.master_effect_enabled[slot] );
                     for ( size_t slot = 0; slot < 4; ++slot )
                       tracks.master.set_pre_gain_db(
                         slot, project.master_pre_gain[slot] );
@@ -3604,11 +3648,19 @@ int Application::run() {
       screen_state.track_mutes.push_back( bus->muted() );
       screen_state.track_solos.push_back( bus->solo() );
       screen_state.track_effects.push_back( bus->effects() );
+      std::array<bool, 4> effect_enabled{};
+      for ( size_t slot = 0; slot < effect_enabled.size(); ++slot )
+        effect_enabled[slot] = bus->effect_enabled( slot );
+      screen_state.track_effect_enabled.push_back( effect_enabled );
       screen_state.track_levels.push_back(
         bus.get() == &mixer ? mixer_levels : bus->take_levels() );
     }
     screen_state.master_muted = tracks.master.muted();
     screen_state.master_effects = tracks.master.effects();
+    for ( size_t slot = 0; slot < screen_state.master_effect_enabled.size();
+          ++slot )
+      screen_state.master_effect_enabled[slot] =
+        tracks.master.effect_enabled( slot );
     screen_state.limiter_editing = limiter_editing;
     if ( navigation.page() == Page::Limiter ) {
       Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )

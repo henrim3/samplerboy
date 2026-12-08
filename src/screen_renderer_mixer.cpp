@@ -105,6 +105,10 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
     const auto & effects =
       master ? state.master_effects
              : state.track_effects[static_cast<size_t>( state.mixer_item )];
+    const auto & enabled =
+      master
+        ? state.master_effect_enabled
+        : state.track_effect_enabled[static_cast<size_t>( state.mixer_item )];
     for ( size_t slot = 0; slot < effects.size(); ++slot ) {
       const char * name = effects[slot] == Effect::Limiter      ? "Limiter"
                           : effects[slot] == Effect::Compressor ? "Compressor"
@@ -112,13 +116,15 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
                           : effects[slot] == Effect::Sidechain  ? "Sidechain"
                           : effects[slot] == Effect::Drive      ? "Drive"
                                                                 : "Empty";
-      line( 68.0f + slot * 28,
-            std::string(
-              state.effect_slot == static_cast<int>( slot ) ? "> " : "  " ) +
-              "Slot " + std::to_string( slot + 1 ) + ": " + name );
+      line(
+        68.0f + slot * 28,
+        std::string( state.effect_slot == static_cast<int>( slot ) ? "> "
+                                                                   : "  " ) +
+          "Slot " + std::to_string( slot + 1 ) + ": " + name +
+          ( effects[slot] != Effect::None && !enabled[slot] ? " (Off)" : "" ) );
     }
     if ( state.show_controls )
-      line( 220, "Up/Down: Slot  A: Choose  X: Open  B: Mixer" );
+      line( 220, "Y+U/D: Move  Y: On/Off  A: Choose  X: Open" );
   } else if ( navigation.page() == Page::EffectSelector ) {
     line( 4, "Choose effect" );
     line( 88, std::string( state.effect_option == 0 ? "> " : "  " ) + "None" );

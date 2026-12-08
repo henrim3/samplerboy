@@ -43,6 +43,33 @@ void Mixer::set_pre_gain_db( size_t slot, int db ) {
     static_cast<int>( std::pow( 10.0, db / 20.0 ) * 1000000 ) );
   _pre_gain_db.at( slot ).store( db );
 }
+void Mixer::swap_effects( size_t first, size_t second ) {
+  if ( first == second )
+    return;
+  std::swap( _effects.at( first ), _effects.at( second ) );
+  const bool first_enabled = effect_enabled( first );
+  set_effect_enabled( first, effect_enabled( second ) );
+  set_effect_enabled( second, first_enabled );
+  const int first_pre_gain = pre_gain_db( first );
+  set_pre_gain_db( first, pre_gain_db( second ) );
+  set_pre_gain_db( second, first_pre_gain );
+  const auto first_compressor = compressor_settings( first );
+  set_compressor_settings( first, compressor_settings( second ) );
+  set_compressor_settings( second, first_compressor );
+  const auto first_equalizer = equalizer_settings( first );
+  set_equalizer_settings( first, equalizer_settings( second ) );
+  set_equalizer_settings( second, first_equalizer );
+  const auto first_sidechain = sidechain_settings( first );
+  set_sidechain_settings( first, sidechain_settings( second ) );
+  set_sidechain_settings( second, first_sidechain );
+  const auto first_drive = drive_settings( first );
+  set_drive_settings( first, drive_settings( second ) );
+  set_drive_settings( second, first_drive );
+  std::swap( _compressor_envelope[first], _compressor_envelope[second] );
+  std::swap( _sidechain_envelope[first], _sidechain_envelope[second] );
+  for ( size_t channel = 0; channel < 2; ++channel )
+    std::swap( _eq_state[channel][first], _eq_state[channel][second] );
+}
 CompressorSettings Mixer::compressor_settings( size_t slot ) const {
   return { _threshold_db.at( slot ).load(), _ratio_tenths.at( slot ).load(),
            _attack_ms.at( slot ).load(), _release_ms.at( slot ).load(),
@@ -147,9 +174,12 @@ void Mixer::process( float * stereo, size_t frames,
   std::array<float, 4> input_peaks{}, reduction_peaks{}, output_peaks{};
   std::array<float, 4> sidechain_attack{}, sidechain_release{};
   std::array<int, 4> sidechain_threshold{}, sidechain_ratio{};
+  std::array<bool, 4> effect_enabled{};
   std::array<float, 4> drive{}, drive_mix{}, drive_post_gain{}, drive_amount{},
     drive_normalization{};
   for ( size_t slot = 0; slot < _effects.size(); ++slot ) {
+    effect_enabled[slot] =
+      _effect_enabled[slot].load( std::memory_order_relaxed );
     pre_gain[slot] =
       _pre_gain[slot].load( std::memory_order_relaxed ) / 1000000.0f;
     post_gain[slot] =
@@ -193,6 +223,8 @@ void Mixer::process( float * stereo, size_t frames,
     l *= master;
     r *= master;
     for ( size_t slot = 0; slot < _effects.size(); ++slot ) {
+      if ( !effect_enabled[slot] )
+        continue;
       if ( _effects[slot] == Effect::Equalizer ) {
         float * channels[]{ &l, &r };
         for ( size_t channel = 0; channel < 2; ++channel )

@@ -73,6 +73,8 @@ int main() {
   effects.multi = true;
   effects.track_gains = { 0, -6 };
   effects.track_effects = { { 1, 2, 5, 0 }, { 0, 1, 0, 0 } };
+  effects.track_effect_enabled = { { false, true, true, true },
+                                   { true, false, true, true } };
   effects.track_pre_gain = { { 12, 0, 0, 0 }, { 0, -3, 0, 0 } };
   effects.track_compressor = { { CompressorSettings{},
                                  { -24, 80, 5, 250, 3 },
@@ -82,6 +84,7 @@ int main() {
                                  CompressorSettings{}, CompressorSettings{} } };
   effects.master_effects = { 1, 0, 0, 0 };
   effects.master_effects[0] = static_cast<int>( Effect::Drive );
+  effects.master_effect_enabled[0] = false;
   effects.master_pre_gain = { 6, 0, 0, 0 };
   effects.master_compressor[0] = { -30, 60, 2, 400, -2 };
   effects.track_drive.resize( 2 );
@@ -92,6 +95,8 @@ int main() {
   Project restored_effects;
   assert( read_project( effects_path, restored_effects, error ) );
   assert( restored_effects.track_effects == effects.track_effects );
+  assert( restored_effects.track_effect_enabled ==
+          effects.track_effect_enabled );
   assert( restored_effects.track_drive[0][2].drive == 72 &&
           restored_effects.track_drive[0][2].mix == 38 &&
           restored_effects.track_drive[0][2].post_gain_db == -4 );
@@ -102,6 +107,8 @@ int main() {
           restored_effects.track_compressor[0][1].release_ms == 250 &&
           restored_effects.track_compressor[0][1].post_gain_db == 3 );
   assert( restored_effects.master_effects == effects.master_effects );
+  assert( restored_effects.master_effect_enabled ==
+          effects.master_effect_enabled );
   assert( restored_effects.master_drive[0].drive == 91 &&
           restored_effects.master_drive[0].mix == 67 &&
           restored_effects.master_drive[0].post_gain_db == 8 );
@@ -122,6 +129,8 @@ int main() {
           old_effects.track_effects[0][0] == 0 );
   assert( old_effects.track_pre_gain.empty() &&
           old_effects.master_pre_gain[0] == 0 );
+  assert( old_effects.track_effect_enabled.empty() &&
+          old_effects.master_effect_enabled[0] );
   auto legacy_valid = dir / "old.samplerboy";
   {
     std::ofstream file( legacy_valid );

@@ -43,6 +43,14 @@ InputState InputMapper::map( const SDL_Event & event ) {
       _gamepad_directions[direction] =
         event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
   }
+  if ( event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP ) {
+    if ( event.key.keysym.sym == SDLK_SEMICOLON )
+      _keyboard_y = event.type == SDL_EVENT_KEY_DOWN;
+  } else if ( event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ||
+              event.type == SDL_EVENT_GAMEPAD_BUTTON_UP ) {
+    if ( event.cbutton.button == SDL_GAMEPAD_BUTTON_NORTH )
+      _gamepad_y = event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+  }
   if ( input.focus_lost ) {
     _key_directions.fill( false );
     _gamepad_directions.fill( false );
@@ -100,6 +108,11 @@ InputState InputMapper::map( const SDL_Event & event ) {
   input.back = action( SDLK_K, SDL_GAMEPAD_BUTTON_EAST );
   input.trigger = action( SDLK_L, SDL_GAMEPAD_BUTTON_WEST );
   input.y = action( SDLK_SEMICOLON, SDL_GAMEPAD_BUTTON_NORTH );
+  input.y_held = _keyboard_y || _gamepad_y;
+  input.y_up = ( event.type == SDL_EVENT_KEY_UP &&
+                 event.key.keysym.sym == SDLK_SEMICOLON ) ||
+               ( event.type == SDL_EVENT_GAMEPAD_BUTTON_UP &&
+                 event.cbutton.button == SDL_GAMEPAD_BUTTON_NORTH );
   input.cancel_save = input.y;
   input.start = action( SDLK_UNKNOWN, SDL_GAMEPAD_BUTTON_START );
   input.select = action( SDLK_UNKNOWN, SDL_GAMEPAD_BUTTON_BACK );
@@ -122,8 +135,12 @@ InputState InputMapper::map( const SDL_Event & event ) {
     input.zoom_in = pressed && !_zoom_trigger_held;
     _zoom_trigger_held = pressed;
   }
+  if ( input.gamepad_removed )
+    _gamepad_y = false;
   if ( input.gamepad_removed || input.focus_lost )
     _zoom_trigger_held = _keyboard_r2 = _gamepad_r2 = false;
+  if ( input.focus_lost )
+    _keyboard_y = _gamepad_y = false;
 
   input.r2 = _keyboard_r2 || _gamepad_r2;
   input.released =

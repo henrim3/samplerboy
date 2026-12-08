@@ -165,6 +165,9 @@ bool save_project( const std::filesystem::path & path, const Project & project,
            project.track_solos.size() != project.track_gains.size() ) ||
          ( !project.track_effects.empty() &&
            project.track_effects.size() != project.track_gains.size() ) ||
+         ( !project.track_effect_enabled.empty() &&
+           project.track_effect_enabled.size() !=
+             project.track_gains.size() ) ||
          ( !project.track_pre_gain.empty() &&
            project.track_pre_gain.size() != project.track_gains.size() ) ||
          ( !project.track_compressor.empty() &&
@@ -335,7 +338,7 @@ bool save_project( const std::filesystem::path & path, const Project & project,
     return false;
   }
   if ( project.multi ) {
-    out << "SAMPLERBOY 33\n"
+    out << "SAMPLERBOY 34\n"
         << project.soundmakers.size() << ' ' << project.track_gains.size()
         << ' ' << project.selected << ' ' << project.master_db << '\n';
     for ( int gain : project.track_gains )
@@ -358,6 +361,16 @@ bool save_project( const std::filesystem::path & path, const Project & project,
     }
     for ( int effect : project.master_effects )
       out << effect << ' ';
+    out << '\n';
+    for ( size_t track = 0; track < project.track_gains.size(); ++track ) {
+      for ( bool enabled : project.track_effect_enabled.empty()
+                             ? std::array<bool, 4>{ true, true, true, true }
+                             : project.track_effect_enabled[track] )
+        out << enabled << ' ';
+      out << '\n';
+    }
+    for ( bool enabled : project.master_effect_enabled )
+      out << enabled << ' ';
     out << '\n';
     for ( size_t track = 0; track < project.track_gains.size(); ++track ) {
       for ( int db : project.track_pre_gain.empty()
@@ -478,10 +491,13 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
   };
   if ( !( in >> magic >> version ) || magic != "SAMPLERBOY" )
     return fail();
+  in >> std::ws;
+  const bool multi_v34 = version == 34 && in.peek() >= '0' && in.peek() <= '9';
   if ( version == 5 || version == 6 || version == 7 || version == 8 ||
        version == 13 || version == 20 || version == 21 || version == 22 ||
        version == 23 || version == 24 || version == 25 || version == 29 ||
-       version == 30 || version == 31 || version == 32 || version == 33 ) {
+       version == 30 || version == 31 || version == 32 || version == 33 ||
+       multi_v34 ) {
     size_t makers, buses;
     candidate.multi = true;
     if ( !( in >> makers >> buses >> candidate.selected >>
@@ -529,6 +545,21 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
                         : version >= 23 ? 3
                                         : 2 ) )
           return fail();
+      if ( version >= 34 ) {
+        candidate.track_effect_enabled.resize( buses );
+        int enabled;
+        for ( auto & slots : candidate.track_effect_enabled )
+          for ( auto && slot : slots ) {
+            if ( !( in >> enabled ) || ( enabled != 0 && enabled != 1 ) )
+              return fail();
+            slot = enabled != 0;
+          }
+        for ( auto && slot : candidate.master_effect_enabled ) {
+          if ( !( in >> enabled ) || ( enabled != 0 && enabled != 1 ) )
+            return fail();
+          slot = enabled != 0;
+        }
+      }
       if ( version >= 21 ) {
         candidate.track_pre_gain.resize( buses );
         for ( auto & slots : candidate.track_pre_gain )

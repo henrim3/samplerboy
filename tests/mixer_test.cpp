@@ -146,6 +146,32 @@ int main() {
   limiter.set_pre_gain_db( 0, 100 );
   assert( limiter.pre_gain_db( 0 ) == 24 );
 
+  Mixer bypass;
+  bypass.set_effect( 0, Effect::Limiter );
+  bypass.set_effect_enabled( 0, false );
+  float bypassed[]{ 1.5f, -1.5f };
+  bypass.process( bypassed, 1 );
+  assert( std::abs( bypassed[0] - 1.5f ) < 0.001f &&
+          std::abs( bypassed[1] + 1.5f ) < 0.001f );
+
+  Mixer reordered;
+  reordered.set_effect( 0, Effect::Compressor );
+  reordered.set_effect( 1, Effect::Drive );
+  reordered.set_effect_enabled( 0, false );
+  reordered.set_pre_gain_db( 0, 8 );
+  reordered.set_compressor_settings( 0, { -30, 80, 5, 250, 3 } );
+  reordered.set_drive_settings( 1, { 72, 38, -4 } );
+  reordered.swap_effects( 0, 1 );
+  assert( reordered.effect( 0 ) == Effect::Drive &&
+          reordered.effect( 1 ) == Effect::Compressor );
+  assert( reordered.effect_enabled( 0 ) && !reordered.effect_enabled( 1 ) );
+  assert( reordered.pre_gain_db( 1 ) == 8 );
+  assert( reordered.compressor_settings( 1 ).threshold_db == -30 &&
+          reordered.compressor_settings( 1 ).ratio_tenths == 80 );
+  assert( reordered.drive_settings( 0 ).drive == 72 &&
+          reordered.drive_settings( 0 ).mix == 38 &&
+          reordered.drive_settings( 0 ).post_gain_db == -4 );
+
   Mixer compressor;
   compressor.set_effect( 0, Effect::Compressor );
   compressor.set_compressor_settings( 0, { -20, 40, 1, 100, 6 } );

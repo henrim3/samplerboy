@@ -24,7 +24,7 @@ Build a self-contained sampler for the TrimUI Brick running Knulli. The applicat
 
 ## Simulation and integration testing
 
-- Add or update focused automated tests for every new or changed behavior. Use integration tests when a feature spans input, project state, persistence, or audio, and run the relevant tests before reporting completion.
+- Add or update focused automated tests when the behavior or risk makes them useful; cover meaningful state, persistence, and audio paths, and run the relevant tests before reporting completion. Skip tests for trivial changes that have no meaningful failure mode.
 - As sampler features are implemented, keep playback, sequencing, and project state usable independently of physical hardware and the SDL window. Separate platform input and audio output from core behavior so tests can supply simulated controls and capture rendered audio in memory.
 - Add automated integration tests for meaningful end-to-end behavior as features warrant: for example, load a known sample, trigger a pad through the application command path, render audio deterministically, and check the output. Cover state and persistence workflows as they are added. Tests should run headlessly on a desktop without the Brick or a physical audio device, and be runnable through the project's CMake test workflow.
 - Support a desktop SDL simulator as the interface develops, mapping keyboard controls to Brick actions. Keep simulated mappings explicit and test actual device mappings separately.

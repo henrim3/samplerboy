@@ -131,6 +131,7 @@ static void copy_mixer( const Mixer & source, Mixer & target, bool effects ) {
   for ( size_t slot = 0; slot < 4; ++slot ) {
     if ( effects ) {
       target.set_effect( slot, source.effect( slot ) );
+      target.set_effect_enabled( slot, source.effect_enabled( slot ) );
       target.set_pre_gain_db( slot, source.pre_gain_db( slot ) );
       target.set_compressor_settings( slot,
                                       source.compressor_settings( slot ) );

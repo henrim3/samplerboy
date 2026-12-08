@@ -75,13 +75,23 @@ public:
   }
   void set_effect( size_t slot, Effect effect ) {
     _effects.at( slot ) = effect;
+    _effect_enabled.at( slot ).store( true );
   }
   const std::array<Effect, 4> & effects() const {
     return _effects;
   }
   void set_effects( const std::array<Effect, 4> & effects ) {
     _effects = effects;
+    for ( auto & enabled : _effect_enabled )
+      enabled.store( true );
   }
+  bool effect_enabled( size_t slot ) const {
+    return _effect_enabled.at( slot ).load();
+  }
+  void set_effect_enabled( size_t slot, bool enabled ) {
+    _effect_enabled.at( slot ).store( enabled );
+  }
+  void swap_effects( size_t first, size_t second );
   int pre_gain_db( size_t slot ) const {
     return _pre_gain_db.at( slot ).load();
   }
@@ -110,6 +120,7 @@ private:
   std::atomic<int> _track_left{ 0 }, _track_right{ 0 }, _master_left{ 0 },
     _master_right{ 0 };
   std::array<Effect, 4> _effects{};
+  std::array<std::atomic<bool>, 4> _effect_enabled{ true, true, true, true };
   std::array<std::atomic<int>, 4> _pre_gain_db{};
   std::array<std::atomic<int>, 4> _pre_gain{ 1000000, 1000000, 1000000,
                                              1000000 };

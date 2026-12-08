@@ -11,7 +11,7 @@ struct InputState {
   bool confirm = false, confirm_up = false, back = false, trigger = false;
   bool repeat_up = false, repeat_down = false, repeat_left = false,
        repeat_right = false;
-  bool y = false;
+  bool y = false, y_held = false, y_up = false;
   bool cancel_save = false, start = false, select = false, select_up = false;
   bool zoom_in = false, zoom_out = false, released = false;
   bool focus_lost = false, gamepad_removed = false, r2 = false;
@@ -28,6 +28,7 @@ public:
 
 private:
   bool _keyboard_r2 = false, _gamepad_r2 = false;
+  bool _keyboard_y = false, _gamepad_y = false;
   bool _zoom_trigger_held = false;
   std::array<bool, 4> _key_directions{}, _gamepad_directions{};
   std::array<std::uint64_t, 4> _next_repeat{};
