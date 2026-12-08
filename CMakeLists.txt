@@ -40,6 +40,7 @@ target_link_libraries(navigation PUBLIC ${SAMPLERBOY_SDL_TARGET} ${SDL2_GFX_LIBR
 add_executable(samplerboy
     src/main.cpp
     src/application.cpp
+    src/application_render.cpp
     src/audio_output.cpp
     src/screen_renderer.cpp
     src/screen_renderer_soundmaker.cpp

@@ -669,7 +669,7 @@ void AudioSoundmaker::render( float * output, size_t count, int output_rate ) {
       const double gate_gain =
         gate_release_active
           ? std::max(
-              0.0, 1.0 - gate_release_elapsed /
+              0.0, 1.0 - ( gate_release_elapsed + 1 ) /
                            std::max( 1.0, release_ms * 0.001 * output_rate ) )
           : 1.0;
       if ( stretch_mode != StretchMode::Off &&

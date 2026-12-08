@@ -24,6 +24,7 @@ public:
   int run();
 
 private:
+  void draw_frame( SequenceView sequence );
   enum class DeleteTarget {
     None,
     Track,

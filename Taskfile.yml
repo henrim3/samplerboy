@@ -43,8 +43,8 @@ tasks:
     requires:
       vars: [BRICK_IP]
     cmds:
-      - 'scp .\build\brick-arm64-sdl2\samplerboy root@{{.BRICK_IP}}:/userdata/roms/ports/samplerboy/samplerboy'
-      - 'scp -r .\words root@{{.BRICK_IP}}:/userdata/roms/ports/samplerboy/'
+      - 'scp ./build/brick-arm64-sdl2/samplerboy root@{{.BRICK_IP}}:/userdata/roms/ports/samplerboy/samplerboy'
+      - 'scp -r ./words root@{{.BRICK_IP}}:/userdata/roms/ports/samplerboy/'
       - 'ssh root@{{.BRICK_IP}} "chmod +x /userdata/roms/ports/samplerboy/samplerboy && ldd /userdata/roms/ports/samplerboy/samplerboy"'
 
   test:
