@@ -965,12 +965,12 @@ int Application::run() {
             }
           }
         } else if ( navigation.page() == Page::Sequencer ) {
-          if ( menu_item >= 4 ) {
+          if ( menu_item >= 5 ) {
             if ( !menu_editing && ( up || repeat_up ) && menu_item > 0 )
               --menu_item;
-            if ( !menu_editing && ( down || repeat_down ) && menu_item < 10 )
+            if ( !menu_editing && ( down || repeat_down ) && menu_item < 11 )
               ++menu_item;
-            if ( confirm && !menu_editing && menu_item == 4 &&
+            if ( confirm && !menu_editing && menu_item == 5 &&
                  has_soundmaker ) {
               menu = Menu::None;
               if ( export_sequence_wav( tracks, project_name,
@@ -978,14 +978,14 @@ int Application::run() {
                                           "exports",
                                         stream, message ) )
                 popup = true;
-            } else if ( confirm && !menu_editing && menu_item == 5 &&
+            } else if ( confirm && !menu_editing && menu_item == 6 &&
                         has_soundmaker ) {
               lock();
               timeline.create_sequence();
               unlock();
               sequence_row = sequence_column = 0;
               event_drag = false;
-            } else if ( confirm && !menu_editing && menu_item == 6 &&
+            } else if ( confirm && !menu_editing && menu_item == 7 &&
                         has_soundmaker ) {
               if ( timeline.sequence_count() > 1 ) {
                 delete_target = DeleteTarget::Sequence;
@@ -996,7 +996,7 @@ int Application::run() {
               } else
                 message = "At least one sequence is required";
             } else if ( confirm && !menu_editing && has_soundmaker &&
-                        menu_item == 10 ) {
+                        menu_item == 11 ) {
               if ( timeline.sequence_count() < 2 ) {
                 message = "Create another sequence first";
               } else {
@@ -1005,7 +1005,7 @@ int Application::run() {
                 menu_editing = true;
               }
             } else if ( confirm && menu_editing && has_soundmaker &&
-                        menu_item == 10 ) {
+                        menu_item == 11 ) {
               lock();
               const bool changed =
                 timeline.append_sequence_to( sequence_append_target );
@@ -1020,18 +1020,18 @@ int Application::run() {
                 event_drag = false;
               }
             } else if ( confirm && !menu_editing && has_soundmaker &&
-                        menu_item >= 7 ) {
+                        menu_item >= 8 && menu_item <= 10 ) {
               lock();
               const bool changed =
-                menu_item == 7   ? timeline.double_sequence_length()
-                : menu_item == 8 ? timeline.half_sequence_length()
+                menu_item == 8   ? timeline.double_sequence_length()
+                : menu_item == 9 ? timeline.half_sequence_length()
                                  : timeline.duplicate_sequence();
               unlock();
-              message = changed ? ( menu_item == 7   ? "Sequence doubled"
-                                    : menu_item == 8 ? "Sequence halved"
+              message = changed ? ( menu_item == 8   ? "Sequence doubled"
+                                    : menu_item == 9 ? "Sequence halved"
                                                      : "Sequence duplicated" )
-                                : ( menu_item == 7   ? "Cannot double sequence"
-                                    : menu_item == 8 ? "Cannot halve sequence"
+                                : ( menu_item == 8   ? "Cannot double sequence"
+                                    : menu_item == 9 ? "Cannot halve sequence"
                                                      : "Maximum 64 sequences" );
               if ( changed ) {
                 sequence_row = sequence_column = 0;
@@ -1039,7 +1039,7 @@ int Application::run() {
               }
             }
           } else
-            select_menu_item( menu_item, menu_editing, 5, up || repeat_up,
+            select_menu_item( menu_item, menu_editing, 6, up || repeat_up,
                               down || repeat_down, confirm );
           if ( menu_editing && ( left || right || up || down ) &&
                ( menu_item == 0 || menu_item == 2 ) ) {
@@ -1067,9 +1067,11 @@ int Application::run() {
                               snap_options[snap_index].ticks;
           } else if ( menu_editing && ( left || right ) && menu_item == 3 ) {
             gated_audition = !gated_audition;
+          } else if ( menu_editing && ( left || right ) && menu_item == 4 ) {
+            follow_playhead = !follow_playhead;
           } else if ( menu_editing &&
                       ( left || right || repeat_left || repeat_right ) &&
-                      menu_item == 10 && timeline.sequence_count() > 1 ) {
+                      menu_item == 11 && timeline.sequence_count() > 1 ) {
             const size_t count = timeline.sequence_count();
             size_t relative =
               ( sequence_append_target + count - timeline.sequence_index() ) %
@@ -2933,6 +2935,7 @@ int Application::run() {
       lock();
       sequence.playing = sound.transport_playing();
       sequence.gated_audition = gated_audition;
+      sequence.follow_playhead = follow_playhead;
       sequence.play_step = sound.play_step();
       sequence.tempo = sound.tempo();
       sequence.bars = sound.sequence_bars();

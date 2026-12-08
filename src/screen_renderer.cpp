@@ -408,13 +408,15 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
               ( sequence.bars == 1 ? " bar" : " bars" ),
             std::string( "X audition: " ) +
               ( sequence.gated_audition ? "Gated" : "Play/Stop" ),
+            std::string( "Follow playhead: " ) +
+              ( sequence.follow_playhead ? "On" : "Off" ),
             "Export sequence to WAV", "New sequence",
             sequence.count > 1
               ? "Delete sequence " + std::to_string( sequence.index + 1 )
               : "Delete sequence (keep one)",
             "Double length (duplicate events)", "Half length",
             "Duplicate sequence",
-            menu_editing && menu_item == 10
+            menu_editing && menu_item == 11
               ? "Append to sequence " +
                   std::to_string( sequence.append_target + 1 )
               : "Append to sequence..." },

@@ -14,6 +14,7 @@ struct SequenceView {
   bool playing;
   bool sample_playing;
   bool gated_audition;
+  bool follow_playhead;
   int tempo, bars;
   size_t index, count, append_target;
   size_t rows, sample_position, play_step;

@@ -55,7 +55,7 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
           ? ( stretch_page
                 ? ( state.batch_chop_stretch
                       ? "Batch Time Stretch  " + state.soundmaker_name
-                      : "Time Stretch" +
+                      : std::string( "Time Stretch" ) +
                           ( sampler && sampler->chop_index()
                               ? sampler->main_stretch_active() ? " (Main)  "
                                                                : " (Chop)  "

@@ -88,6 +88,7 @@ private:
   size_t snap_index = 2;
   size_t grid_snap_index = 2;
   bool gated_audition = false, audition_held = false;
+  bool follow_playhead = false;
   bool group_edit = false;
   bool menu_editing = false;
   std::vector<bool> chop_selection;

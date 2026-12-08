@@ -18,6 +18,18 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
                  : "" ) );
   size_t first_col =
     state.sequence_column / state.sequence_zoom * state.sequence_zoom;
+  const size_t sequence_end =
+    static_cast<size_t>( state.sequence.bars ) * AudioSoundmaker::ticks_per_bar;
+  if ( state.sequence.follow_playhead && state.sequence.playing ) {
+    const size_t max_first_col = sequence_end > state.sequence_zoom
+                                   ? sequence_end - state.sequence_zoom
+                                   : 0;
+    const size_t playhead_first_col =
+      state.sequence.play_step > state.sequence_zoom / 4
+        ? state.sequence.play_step - state.sequence_zoom / 4
+        : 0;
+    first_col = std::min( playhead_first_col, max_first_col );
+  }
   const size_t visible = state.show_controls ? 10 : 13;
   size_t first =
     state.sequence_row >= visible ? state.sequence_row - visible + 1 : 0;
@@ -45,8 +57,7 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
     }
   }
   SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
-  size_t loop_end =
-    static_cast<size_t>( state.sequence.bars ) * AudioSoundmaker::ticks_per_bar;
+  size_t loop_end = sequence_end;
   if ( loop_end < first_col + state.sequence_zoom ) {
     size_t muted_begin = std::max( loop_end, first_col );
     SDL_FRect outside{
@@ -131,12 +142,16 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
     SDL_RenderLine( renderer, x, 30, x, grid_bottom );
   }
   SDL_SetRenderDrawColor( renderer, 255, 210, 70, 255 );
-  SDL_FRect cursor{
-    36.0f + static_cast<float>( state.sequence_column - first_col ) * cell,
-    34.0f + static_cast<float>( state.sequence_row - first ) * 14,
-    std::max( 2.0f, cell * snap_options[state.sequence_snap].ticks ), 11 };
-  if ( state.sequence.rows )
+  const bool cursor_visible =
+    state.sequence.rows && state.sequence_column >= first_col &&
+    state.sequence_column < first_col + state.sequence_zoom;
+  if ( cursor_visible ) {
+    SDL_FRect cursor{
+      36.0f + static_cast<float>( state.sequence_column - first_col ) * cell,
+      34.0f + static_cast<float>( state.sequence_row - first ) * 14,
+      std::max( 2.0f, cell * snap_options[state.sequence_snap].ticks ), 11 };
     SDL_RenderRect( renderer, &cursor );
+  }
   SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
   if ( state.show_controls ) {
     line( 190, "Hold A + D-pad: Move/Length" );
