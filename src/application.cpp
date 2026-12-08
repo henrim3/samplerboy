@@ -533,6 +533,8 @@ int Application::run() {
             group_edit = false;
           sampler = selected.is_sampler;
           multi_sampler = selected.is_multisampler || selected.is_chromatic;
+          multisampler_page = 0;
+          multisampler_item = 0;
           editing = event_drag = false;
           item = 0;
           sequence_row = 0;
@@ -1853,6 +1855,8 @@ int Application::run() {
                   tracks.soundmakers[tracks.selected]->filename =
                     path.filename().u8string();
                   multi_sampler = true;
+                  multisampler_page = 0;
+                  multisampler_item = 0;
                 }
                 unlock();
                 has_soundmaker = true;
@@ -2443,6 +2447,69 @@ int Application::run() {
           edit_sound.toggle_playback();
           unlock();
         }
+      } else if ( navigation.page() == Page::Soundmaker &&
+                  current.is_multisampler && multisampler_page == 0 &&
+                  has_soundmaker ) {
+        auto & multi = current.row_sampler();
+        const int last_item = static_cast<int>( multi.pads().size() );
+        multisampler_item = std::clamp( multisampler_item, 0, last_item );
+        if ( r2 && ( left || right || repeat_left || repeat_right ) &&
+             !multi.pads().empty() ) {
+          multisampler_page =
+            right || repeat_right ? 1 : static_cast<int>( multi.pads().size() );
+          lock();
+          multi.select_pad( multisampler_page - 1 -
+                            static_cast<int>( multi.active_pad() ) );
+          unlock();
+          multisampler_item = 0;
+          multisampler_pitch_editing = false;
+          auto & selected_pad = current.edit_sound();
+          view.reset( selected_pad.frames() );
+          view.fit( selected_pad.start(), selected_pad.end() );
+        } else if ( multisampler_pitch_editing ) {
+          if ( back || confirm ) {
+            multisampler_pitch_editing = false;
+            ramp.release();
+            held_input = 0;
+          } else if ( left || right || up || down || repeat_left ||
+                      repeat_right || repeat_up || repeat_down ) {
+            ramp.press( ( right || repeat_right || up || repeat_up ) ? 1 : -1,
+                        up || down || repeat_up || repeat_down,
+                        SDL_GetTicks() );
+            held_input = input;
+            multisampler_pitch =
+              std::clamp( multisampler_pitch + ramp.initial(), -24, 24 );
+            lock();
+            for ( auto & pad : multi.pads() )
+              pad.sound.adjust_pitch( multisampler_pitch - pad.sound.pitch() );
+            unlock();
+          }
+        } else if ( back ) {
+          multisampler_page = static_cast<int>( multi.active_pad() ) + 1;
+          multisampler_item = 0;
+        } else if ( up || repeat_up ) {
+          multisampler_item = std::max( 0, multisampler_item - 1 );
+        } else if ( down || repeat_down ) {
+          multisampler_item = std::min( last_item, multisampler_item + 1 );
+        } else if ( confirm && multisampler_item == 0 &&
+                    !multi.pads().empty() ) {
+          multisampler_pitch = multi.pads().front().sound.pitch();
+          multisampler_pitch_editing = true;
+        } else if ( confirm && multisampler_item > 0 ) {
+          lock();
+          multi.select_pad( multisampler_item -
+                            static_cast<int>( multi.active_pad() ) - 1 );
+          unlock();
+          multisampler_page = multisampler_item;
+          multisampler_item = 0;
+          auto & selected_pad = current.edit_sound();
+          view.reset( selected_pad.frames() );
+          view.fit( selected_pad.start(), selected_pad.end() );
+        } else if ( trigger && multisampler_item > 0 ) {
+          lock();
+          multi.audition( static_cast<size_t>( multisampler_item - 1 ), false );
+          unlock();
+        }
       } else if ( navigation.page() == Page::Soundmaker ) {
         event_drag = false;
         if ( cherry_pick ) {
@@ -2662,9 +2729,26 @@ int Application::run() {
             lock();
             size_t previous = multi_sampler ? current.row_sampler().active_pad()
                                             : sampler_sound.chop_index();
-            if ( multi_sampler )
-              current.row_sampler().select_pad( right || repeat_right ? 1
-                                                                      : -1 );
+            const int direction = right || repeat_right ? 1 : -1;
+            if ( multi_sampler && current.is_multisampler ) {
+              const int pad_count =
+                static_cast<int>( current.row_sampler().pads().size() );
+              const int last_page = std::max( 1, pad_count );
+              if ( multisampler_page == 0 )
+                multisampler_page = direction > 0 ? 1 : last_page;
+              else if ( direction < 0 && multisampler_page == 1 )
+                multisampler_page = 0;
+              else if ( direction > 0 && multisampler_page == last_page )
+                multisampler_page = 0;
+              else
+                multisampler_page += direction;
+              if ( multisampler_page )
+                current.row_sampler().select_pad(
+                  multisampler_page - 1 -
+                  static_cast<int>( current.row_sampler().active_pad() ) );
+              multisampler_item = 0;
+            } else if ( multi_sampler )
+              current.row_sampler().select_pad( direction );
             else
               sampler_sound.select_chop( right || repeat_right ? 1 : -1 );
             size_t selected = multi_sampler ? current.row_sampler().active_pad()
@@ -2673,7 +2757,7 @@ int Application::run() {
             editing = false;
             ramp.release();
             held_input = 0;
-            if ( previous != selected ) {
+            if ( previous != selected || current.is_multisampler ) {
               auto & selected_sound = current.edit_sound();
               view.reset( selected_sound.frames() );
               view.fit( selected_sound.start(), selected_sound.end() );
@@ -3111,6 +3195,27 @@ int Application::run() {
     screen_state.soundmaker_count = tracks.soundmakers.size();
     screen_state.routed_track = current.track;
     screen_state.multisampler = multi_sampler;
+    screen_state.multisampler_page = multisampler_page;
+    screen_state.multisampler_main =
+      current.is_multisampler && multisampler_page == 0;
+    screen_state.multisampler_item = multisampler_item;
+    screen_state.multisampler_pitch = multisampler_pitch;
+    screen_state.multisampler_pitch_editing = multisampler_pitch_editing;
+    if ( multi_sampler ) {
+      const auto & multi = current.row_sampler();
+      bool first_pitch = true;
+      for ( const auto & pad : multi.pads() ) {
+        screen_state.multisampler_names.push_back( pad.name );
+        screen_state.multisampler_pitches.push_back( pad.sound.pitch() );
+        screen_state.multisampler_playing.push_back(
+          pad.sound.sample_playing() );
+        if ( first_pitch ) {
+          screen_state.multisampler_pitch = pad.sound.pitch();
+          first_pitch = false;
+        } else if ( screen_state.multisampler_pitch != pad.sound.pitch() )
+          screen_state.multisampler_pitch_mixed = true;
+      }
+    }
     screen_state.chromatic = current.is_chromatic;
     if ( multi_sampler ) {
       if ( const auto * pad =

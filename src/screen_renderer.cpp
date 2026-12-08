@@ -132,8 +132,12 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                 batch_chop_stretch, batch_stretch_mode, batch_stretch_algorithm,
                 batch_stretch_percent, batch_stretch_beats, batch_mode_mixed,
                 batch_algorithm_mixed, batch_percent_mixed, batch_beats_mixed,
-                delete_prompt, multisampler, load_option, load_append_available,
-                lazy_chop_edit, chop_markers, chop_marker_selected, chop_cursor,
+                delete_prompt, multisampler, multisampler_page,
+                multisampler_main, multisampler_names, multisampler_pitches,
+                multisampler_playing, multisampler_item, multisampler_pitch,
+                multisampler_pitch_editing, multisampler_pitch_mixed,
+                load_option, load_append_available, lazy_chop_edit,
+                chop_markers, chop_marker_selected, chop_cursor,
                 limiter_pre_gain, limiter_editing, limiter_meters,
                 compressor_settings, compressor_parameter, compressor_editing,
                 compressor_meters, equalizer_settings, equalizer_band,
@@ -296,6 +300,40 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
           message.empty() ? explorer.message() : message );
     if ( show_controls )
       line( 220, "R2+L/R: Tabs  A: Open  B: Back" );
+  } else if ( navigation.page() == Page::Soundmaker &&
+              state.multisampler_main ) {
+    line( 4, "Multisampler  " + state.soundmaker_name );
+    line(
+      24,
+      std::string( state.multisampler_item == 0
+                     ? ( state.multisampler_pitch_editing ? "* " : "> " )
+                     : "  " ) +
+        "All pitch: " +
+        ( state.multisampler_pitch_mixed && !state.multisampler_pitch_editing
+            ? "Mixed"
+            : ( state.multisampler_pitch > 0 ? "+" : "" ) +
+                std::to_string( state.multisampler_pitch ) + " st" ) );
+    size_t first = state.multisampler_item > 9
+                     ? static_cast<size_t>( state.multisampler_item - 9 )
+                     : 0;
+    for ( size_t i = first;
+          i < state.multisampler_names.size() && i < first + 10; ++i ) {
+      const int row = static_cast<int>( i + 1 );
+      const std::string pitch = std::to_string( state.multisampler_pitches[i] );
+      line( 44 + ( i - first ) * 12,
+            std::string( row == state.multisampler_item ? "> " : "  " ) +
+              ( state.multisampler_playing[i] ? "PLAY " : "     " ) +
+              state.multisampler_names[i].substr( 0, 18 ) + "  " +
+              ( state.multisampler_pitches[i] > 0 ? "+" : "" ) + pitch );
+    }
+    if ( state.show_controls ) {
+      if ( state.multisampler_pitch_editing )
+        line( 190, "L/R: Pitch  U/D: +/-10  A/B: Done" );
+      else {
+        line( 190, "R2+L/R: Pages  U/D: Select" );
+        line( 206, "A: Edit/Pad  X: Play" );
+      }
+    }
   } else if ( navigation.page() == Page::Soundmaker ||
               navigation.page() == Page::Chop ||
               navigation.page() == Page::ChopSelection ||

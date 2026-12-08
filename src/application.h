@@ -70,6 +70,8 @@ private:
   int chop_count = 2, previous_chop_count = 2;
   ChopMode chop_mode = ChopMode::Lazy;
   int item = 0;
+  int multisampler_page = 0, multisampler_item = 0, multisampler_pitch = 0;
+  bool multisampler_pitch_editing = false;
   int mixer_item = 0;
   int mixer_control = 0;
   bool mixer_editing = false;

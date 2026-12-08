@@ -63,6 +63,13 @@ struct ScreenState {
   bool batch_percent_mixed = false, batch_beats_mixed = false;
   std::string delete_prompt;
   bool multisampler = false;
+  int multisampler_page = 0;
+  bool multisampler_main = false;
+  std::vector<std::string> multisampler_names;
+  std::vector<int> multisampler_pitches;
+  std::vector<bool> multisampler_playing;
+  int multisampler_item = 0, multisampler_pitch = 0;
+  bool multisampler_pitch_editing = false, multisampler_pitch_mixed = false;
   int load_option = 0;
   bool load_append_available = false;
   bool lazy_chop_edit = false;

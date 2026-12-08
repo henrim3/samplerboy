@@ -23,6 +23,4 @@
 - split up application.cpp for different pages etc
 - add bounce features
 - add follow sequencer playhead option
-- add main page for multisampler that shows all samples
-- add drive effect
 - sort open projects by descending updated at by default
