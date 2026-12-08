@@ -1781,6 +1781,7 @@ int Application::run() {
             if ( error )
               message = "Cannot open projects: " + error.message();
             else {
+              explorer.set_sort( FileSort::Updated, true );
               explorer.change_directory( projects );
               startup_file_browser = true;
               navigation.show( Page::FileExplorer );
