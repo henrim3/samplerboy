@@ -219,6 +219,27 @@ int main() {
   sound.render( output, 2 );
   assert( output[0] == 1 && output[2] == 2 );
 
+  AudioSoundmaker translation;
+  assert( translation.place_event( 0, 0 ) );
+  translation.resize_event( 0, 0, 2 );
+  std::vector<std::pair<size_t, size_t>> selection{ { 0, 0 } };
+  assert( translate_sequence_events( translation, selection, 0, 4 ) );
+  assert(( selection[0] == std::pair<size_t, size_t>{ 0, 4 } ));
+  assert( translation.event_length( 0, 4 ) == 2 &&
+          !translation.event_length( 0, 0 ) );
+  assert( translation.place_event( 0, 7 ) );
+  translation.resize_event( 0, 7, 2 );
+  const auto marquee_selection =
+    sequence_events_in_region( translation, 0, 0, 4, 7 );
+  assert( marquee_selection.size() == 1 && marquee_selection[0].first == 0 &&
+          marquee_selection[0].second == 4 );
+  const auto partial_selection =
+    sequence_events_in_region( translation, 0, 0, 5, 8 );
+  assert( partial_selection.size() == 2 && partial_selection[0].second == 4 &&
+          partial_selection[1].second == 7 );
+  assert( !translate_sequence_events( translation, selection, 0, 2 ) );
+  assert( translation.event_length( 0, 4 ) == 2 );
+
   AudioSoundmaker audio;
   audio.adjust_tempo( 32 );
   audio.set_samples( { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 } );

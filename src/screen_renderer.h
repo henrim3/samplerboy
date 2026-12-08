@@ -20,6 +20,9 @@ struct SequenceView {
   size_t rows, sample_position, play_step;
   std::array<std::vector<std::uint16_t>, max_sequence_rows> steps;
   std::array<std::string, max_sequence_rows> row_names;
+  std::vector<std::pair<size_t, size_t>> selected_events;
+  bool marquee = false;
+  size_t marquee_row = 0, marquee_column = 0;
 };
 
 struct ScreenState {

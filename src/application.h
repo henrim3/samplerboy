@@ -111,6 +111,11 @@ private:
   bool batch_percent_mixed = false, batch_beats_mixed = false;
   bool event_drag = false;
   size_t drag_row = 0, drag_start = 0;
+  bool sequence_marquee = false;
+  bool sequence_move_held = false;
+  size_t marquee_row = 0, marquee_column = 0;
+  std::vector<std::pair<size_t, size_t>> sequence_selection;
+  std::vector<std::array<size_t, 3>> sequence_clipboard;
   Menu menu = Menu::None;
   DeleteTarget delete_target = DeleteTarget::None;
   size_t delete_index = 0;

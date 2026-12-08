@@ -127,7 +127,13 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
         36.0f + static_cast<float>( begin - first_col ) * cell,
         35.0f + static_cast<float>( row - first ) * 14,
         std::max( 1.0f, static_cast<float>( end - begin ) * cell - 1 ), 9 };
-      SDL_SetRenderDrawColor( renderer, 100, 190, 120, 255 );
+      const bool selected =
+        std::find( state.sequence.selected_events.begin(),
+                   state.sequence.selected_events.end(),
+                   std::pair<size_t, size_t>{ row, col } ) !=
+        state.sequence.selected_events.end();
+      SDL_SetRenderDrawColor( renderer, selected ? 245 : 100,
+                              selected ? 205 : 190, selected ? 75 : 120, 255 );
       SDL_RenderFillRect( renderer, &event );
     }
     SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
@@ -145,17 +151,48 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
   const bool cursor_visible =
     state.sequence.rows && state.sequence_column >= first_col &&
     state.sequence_column < first_col + state.sequence_zoom;
-  if ( cursor_visible ) {
+  if ( cursor_visible && !state.sequence.marquee ) {
     SDL_FRect cursor{
       36.0f + static_cast<float>( state.sequence_column - first_col ) * cell,
       34.0f + static_cast<float>( state.sequence_row - first ) * 14,
       std::max( 2.0f, cell * snap_options[state.sequence_snap].ticks ), 11 };
     SDL_RenderRect( renderer, &cursor );
   }
+  if ( state.sequence.marquee ) {
+    const size_t marquee_first_row =
+      std::min( state.sequence.marquee_row, state.sequence_row );
+    const size_t marquee_last_row =
+      std::max( state.sequence.marquee_row, state.sequence_row );
+    const size_t marquee_first_column =
+      std::min( state.sequence.marquee_column, state.sequence_column );
+    const size_t marquee_last_column =
+      std::max( state.sequence.marquee_column, state.sequence_column );
+    const size_t first_row = std::max( marquee_first_row, first );
+    const size_t last_row = std::min( marquee_last_row, first + visible - 1 );
+    const size_t first_column = std::max( marquee_first_column, first_col );
+    const size_t last_column =
+      std::min( marquee_last_column, first_col + state.sequence_zoom );
+    if ( first_row <= last_row && first_column <= last_column ) {
+      SDL_FRect box{ 36.0f +
+                       static_cast<float>( first_column - first_col ) * cell,
+                     34.0f + static_cast<float>( first_row - first ) * 14,
+                     static_cast<float>( last_column - first_column ) * cell,
+                     static_cast<float>( last_row - first_row + 1 ) * 14 };
+      SDL_SetRenderDrawColor( renderer, 255, 210, 70, 255 );
+      SDL_RenderRect( renderer, &box );
+    }
+  }
   SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
   if ( state.show_controls ) {
-    line( 190, "Hold A + D-pad: Move/Length" );
-    line( 218, "R2 + Left/Right: Sequence" );
-    line( 204, "A: Place/Delete  L1/L2: Zoom" );
+    line( 190, state.sequence.marquee ? "D-pad: Select  Hold A+D-pad: Move"
+               : state.sequence.selected_events.empty()
+                 ? "Y: Marquee  D-pad: Move"
+                 : "Hold A + D-pad: Move" );
+    line( 204, state.sequence.marquee ? "X: Delete/Exit  Y: Copy/Exit  B: Exit"
+               : state.sequence.selected_events.empty()
+                 ? "R2+Y: Paste"
+                 : "Y: Marquee  R2+Y: Paste" );
+    line( 218, "R2+L/R: Sequence  R2+X: Free" );
+    line( 232, "L1/L2: Zoom  A: Place/Delete" );
   }
 }

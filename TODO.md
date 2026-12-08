@@ -21,5 +21,8 @@
 - fix menu graphical issues
 - split up application.cpp for different pages etc
 - add sound pool
-- add OLA timestretch algorithm
 - add normalize
+- prevent click when sample cuts itself off
+- make it so mono for whole sampler means between chops
+- lazy chop b stops and goes back to previous chop
+- add clipper

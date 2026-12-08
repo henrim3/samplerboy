@@ -2,6 +2,8 @@
 #include "audio_soundmaker.h"
 #include <algorithm>
 #include <array>
+#include <utility>
+#include <vector>
 
 struct SnapOption {
   const char * label;
@@ -66,4 +68,64 @@ inline void move_sequence_rows( AudioSoundmaker & sound, size_t & row,
       drag_row = row;
     delta -= direction;
   }
+}
+
+inline bool
+translate_sequence_events( AudioSoundmaker & sound,
+                           std::vector<std::pair<size_t, size_t>> & selected,
+                           int row_delta, int column_delta ) {
+  for ( const auto [row, col] : selected ) {
+    const int destination_row = static_cast<int>( row ) + row_delta;
+    const int destination_col = static_cast<int>( col ) + column_delta;
+    const size_t length = sound.event_length( row, col );
+    if ( !length || destination_row < 0 ||
+         destination_row >= static_cast<int>( sound.sequence_rows() ) ||
+         destination_col < 0 ||
+         destination_col + static_cast<int>( length ) >
+           static_cast<int>( AudioSoundmaker::sequence_length ) )
+      return false;
+    for ( size_t row_index = 0; row_index < sound.sequence_rows(); ++row_index )
+      for ( size_t start = 0; start < sound.sequence_events( row_index ).size();
+            ++start ) {
+        const size_t other_length = sound.event_length( row_index, start );
+        if ( !other_length ||
+             std::find( selected.begin(), selected.end(),
+                        std::pair<size_t, size_t>{ row_index, start } ) !=
+               selected.end() )
+          continue;
+        const size_t target = static_cast<size_t>( destination_col );
+        if ( row_index == static_cast<size_t>( destination_row ) &&
+             start < target + length && target < start + other_length )
+          return false;
+      }
+  }
+  std::vector<size_t> lengths;
+  for ( const auto [row, col] : selected ) {
+    lengths.push_back( sound.event_length( row, col ) );
+    sound.remove_event( row, col );
+  }
+  for ( size_t i = 0; i < selected.size(); ++i ) {
+    auto & [row, col] = selected[i];
+    row = static_cast<size_t>( static_cast<int>( row ) + row_delta );
+    col = static_cast<size_t>( static_cast<int>( col ) + column_delta );
+    sound.place_event( row, col );
+    sound.resize_event( row, col, lengths[i] );
+  }
+  return true;
+}
+
+inline std::vector<std::pair<size_t, size_t>>
+sequence_events_in_region( const AudioSoundmaker & sound, size_t first_row,
+                           size_t last_row, size_t first_column,
+                           size_t last_column ) {
+  std::vector<std::pair<size_t, size_t>> selected;
+  last_row = std::min( last_row, sound.sequence_rows() - 1 );
+  last_column = std::min( last_column, AudioSoundmaker::sequence_length );
+  for ( size_t row = first_row; row <= last_row; ++row )
+    for ( size_t column = 0; column < last_column; ++column ) {
+      const size_t length = sound.event_length( row, column );
+      if ( length && column + length > first_column )
+        selected.emplace_back( row, column );
+    }
+  return selected;
 }
