@@ -633,11 +633,11 @@ void ScreenRenderer::draw(
                          : "Delete track (select one)" ) );
       } else if ( navigation.page() == Page::Soundmaker && has_soundmaker ) {
         if ( state.multisampler ) {
-          line( state.chromatic ? 96 : 82,
+          line( state.chromatic ? 82 : 66,
                 std::string( menu_item == 0 ? ( menu_editing ? "* " : "> " )
                                             : "  " ) +
                   "Track: " + std::to_string( routed_track + 1 ) );
-          line( state.chromatic ? 112 : 96,
+          line( state.chromatic ? 98 : 80,
                 std::string( menu_item == 1 ? ( menu_editing ? "* " : "> " )
                                             : "  " ) +
                   ( state.multisampler_main ? "Across samples: "
@@ -651,36 +651,41 @@ void ScreenRenderer::draw(
                     : sound.polyphonic() ? "Poly"
                                          : "Mono" ) );
           if ( !state.chromatic )
-            line( 110,
+            line( 94,
                   std::string( menu_item == 2 ? "> " : "  " ) + "Add sample" );
           const int duplicate_sample_item = state.chromatic ? -1 : 3;
           if ( duplicate_sample_item >= 0 )
-            line( 124, std::string(
+            line( 108, std::string(
                          menu_item == duplicate_sample_item ? "> " : "  " ) +
                          "Duplicate sample" );
           const int delete_sample_item = state.chromatic ? -1 : 4;
           if ( delete_sample_item >= 0 )
-            line( 138,
+            line( 122,
                   std::string( menu_item == delete_sample_item ? "> " : "  " ) +
                     "Delete sample" );
           const int replace_item = state.chromatic ? 2 : 5;
           const int stretch_item = state.chromatic ? 3 : 6;
-          const int bounce_item = state.chromatic ? 4 : 7;
+          const int normalize_item = state.chromatic ? 4 : 7;
+          const int bounce_item = state.chromatic ? 5 : 8;
           const int rename_item = bounce_item + 1;
           const int delete_item = rename_item + 1;
-          line( state.chromatic ? 128 : 152,
+          line( state.chromatic ? 114 : 136,
                 std::string( menu_item == replace_item ? "> " : "  " ) +
                   "Replace sample" );
-          line( state.chromatic ? 144 : 166,
+          line( state.chromatic ? 130 : 150,
                 std::string( menu_item == stretch_item ? "> " : "  " ) +
                   "Time Stretch" );
-          line( state.chromatic ? 160 : 180,
+          line( state.chromatic ? 146 : 164,
+                std::string( menu_item == normalize_item ? "> " : "  " ) +
+                  ( state.multisampler_main ? "Normalize all samples"
+                                            : "Normalize sample" ) );
+          line( state.chromatic ? 162 : 178,
                 std::string( menu_item == bounce_item ? "> " : "  " ) +
                   "Bounce to new soundmaker" );
-          line( state.chromatic ? 176 : 194,
+          line( state.chromatic ? 178 : 192,
                 std::string( menu_item == rename_item ? "> " : "  " ) +
                   "Rename: " + soundmaker_name );
-          line( state.chromatic ? 192 : 208,
+          line( state.chromatic ? 194 : 206,
                 std::string( menu_item == delete_item ? "> " : "  " ) +
                   "Delete soundmaker" );
         } else {
@@ -693,8 +698,9 @@ void ScreenRenderer::draw(
           const int poly_item = sampler ? link_item + 1 : 1;
           const int sample_rate_item = sampler ? poly_item + 1 : -1;
           const int stretch_page_item = poly_item + 1 + ( sampler ? 1 : 0 );
+          const int normalize_item = stretch_page_item + 1;
           const int select_chops_item = menu_shift ? 0 : -1;
-          const int cherry_item = stretch_page_item + 1;
+          const int cherry_item = normalize_item + 1;
           const int extract_chop_item =
             sampler && !main_sampler ? cherry_item + 1 : -1;
           const int duplicate_chop_item =
@@ -758,6 +764,7 @@ void ScreenRenderer::draw(
               ? "Time Stretch (" + std::to_string( state.selected_chop_count ) +
                   " chops)"
               : "Time Stretch" );
+          items.emplace_back( normalize_item, "Normalize" );
           items.emplace_back( cherry_item, "Cherry Pick" );
           if ( extract_chop_item >= 0 )
             items.emplace_back( extract_chop_item, "Extract chop" );
@@ -839,8 +846,11 @@ void ScreenRenderer::draw(
       const int stretch_page_item = state.multisampler
                                       ? ( state.chromatic ? 3 : 6 )
                                       : poly_item + 1 + ( sampler ? 1 : 0 );
+      const int normalize_item = state.multisampler
+                                   ? ( state.chromatic ? 4 : 7 )
+                                   : stretch_page_item + 1;
       const int select_chops_item = menu_shift ? 0 : -1;
-      const int cherry_item = state.multisampler ? -1 : stretch_page_item + 1;
+      const int cherry_item = state.multisampler ? -1 : normalize_item + 1;
       const bool soundmaker_edit_item =
         navigation.page() == Page::Soundmaker &&
         ( menu_item == track_item || ( sampler && menu_item == group_item ) ||
@@ -860,7 +870,7 @@ void ScreenRenderer::draw(
           : -1;
       const int bounce_soundmaker_item =
         state.multisampler
-          ? ( state.chromatic ? 4 : 7 )
+          ? ( state.chromatic ? 5 : 8 )
           : cherry_item + 1 + ( extract_chop_item >= 0 ) +
               ( duplicate_chop_item >= 0 ) + ( delete_chop_item >= 0 ) +
               ( delete_all_chops_item >= 0 );
@@ -901,6 +911,8 @@ void ScreenRenderer::draw(
             : navigation.page() == Page::Soundmaker &&
                 menu_item == rename_soundmaker_item
               ? "A: Rename   B: Back"
+            : soundmaker_menu && menu_item == normalize_item
+              ? "A: Normalize   B: Back"
             : soundmaker_menu && menu_item == bounce_soundmaker_item
               ? "A: Bounce   B: Back"
             : soundmaker_menu && sampler && sampler->chop_index() == 0 &&

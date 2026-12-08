@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cctype>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <future>
 #include <vector>
@@ -207,6 +208,27 @@ int Application::run() {
         member.edit_sound().set_gain_db( gain );
       } );
     }
+  };
+  auto normalized_gain = []( const AudioSoundmaker & target, size_t start,
+                             size_t end ) {
+    const auto & samples = target.samples();
+    end = std::min( end, samples.size() / 2 );
+    start = std::min( start, end );
+    float peak = 0;
+    for ( size_t frame = start; frame < end; ++frame )
+      peak = std::max( peak, std::max( std::abs( samples[2 * frame] ),
+                                       std::abs( samples[2 * frame + 1] ) ) );
+    return peak > 0
+             ? static_cast<int>( std::lround( -20 * std::log10( peak ) ) )
+             : -1000;
+  };
+  auto normalize_gain = [&]( AudioSoundmaker & target, size_t start,
+                             size_t end ) {
+    const int gain = normalized_gain( target, start, end );
+    if ( gain == -1000 )
+      return false;
+    target.set_gain_db( gain );
+    return true;
   };
   auto adjust_stretch_type = []( AudioSoundmaker & sound, int delta ) {
     const StretchMode current = sound.stretch_mode();
@@ -1443,8 +1465,11 @@ int Application::run() {
             const int stretch_page_item =
               multi_sampler ? ( current.is_chromatic ? 3 : 6 )
                             : poly_item + 1 + ( sampler ? 1 : 0 );
+            const int normalize_item = multi_sampler
+                                         ? ( current.is_chromatic ? 4 : 7 )
+                                         : stretch_page_item + 1;
             const int select_chops_item = menu_shift ? 0 : -1;
-            const int cherry_item = multi_sampler ? -1 : stretch_page_item + 1;
+            const int cherry_item = multi_sampler ? -1 : normalize_item + 1;
             const int extract_chop_item =
               sampler && !main_sampler ? cherry_item + 1 : -1;
             const int duplicate_chop_item =
@@ -1458,7 +1483,7 @@ int Application::run() {
                 : -1;
             const int bounce_item =
               multi_sampler
-                ? ( current.is_chromatic ? 4 : 7 )
+                ? ( current.is_chromatic ? 5 : 8 )
                 : cherry_item + 1 + ( extract_chop_item >= 0 ) +
                     ( duplicate_chop_item >= 0 ) + ( delete_chop_item >= 0 ) +
                     ( delete_all_chops_item >= 0 );
@@ -1557,6 +1582,37 @@ int Application::run() {
                 navigation.show( Page::TimeStretch );
                 view.fit( edit_sound.start(), edit_sound.end() );
               }
+            } else if ( confirm && !menu_editing &&
+                        menu_item == normalize_item ) {
+              lock();
+              bool normalized = false;
+              if ( multi_sampler ) {
+                auto & pads = current.row_sampler().pads();
+                if ( current.is_multisampler && multisampler_page == 0 ) {
+                  for ( auto & pad : pads )
+                    normalized |= normalize_gain( pad.sound, pad.sound.start(),
+                                                  pad.sound.end() );
+                } else if ( auto * pad = current.row_sampler().pad(
+                              current.row_sampler().active_pad() ) ) {
+                  normalized = normalize_gain( pad->sound, pad->sound.start(),
+                                               pad->sound.end() );
+                }
+              } else if ( has_selected_chops( current ) ) {
+                each_selected_chop( current, [&]( size_t index ) {
+                  const auto region = sampler_sound.chops()[index];
+                  const int gain = normalized_gain( sampler_sound, region.first,
+                                                    region.second );
+                  if ( gain != -1000 ) {
+                    sampler_sound.set_chop_gain_db( index, gain );
+                    normalized = true;
+                  }
+                } );
+              } else {
+                normalized = normalize_gain( edit_sound, edit_sound.start(),
+                                             edit_sound.end() );
+              }
+              unlock();
+              message = normalized ? "Normalized" : "No audio to normalize";
             } else if ( confirm && !menu_editing &&
                         menu_item == select_chops_item ) {
               if ( chop_selection.size() != sampler_sound.chop_count() )
