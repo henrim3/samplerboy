@@ -446,15 +446,16 @@ int Application::run() {
         static_cast<long long>( low ), static_cast<long long>( high ) ) );
       cherry_cursor = starts[selected];
       cherry_seek_cursor = cherry_cursor;
+      const size_t end =
+        selected + 1 < starts.size() ? starts[selected + 1] : target.end();
+      const size_t preview_end = std::min(
+        end, cherry_cursor + std::max<size_t>( 1, target.sample_rate() / 10 ) );
+      lock();
+      target.preview( cherry_cursor, preview_end );
+      unlock();
+      boundary_preview_cursor = cherry_cursor;
+      boundary_preview_input = held_input;
     }
-    const size_t selected = chop_markers.selected();
-    const size_t end =
-      selected + 1 < starts.size() ? starts[selected + 1] : target.end();
-    const size_t preview_end = std::min(
-      end, cherry_cursor + std::max<size_t>( 1, target.sample_rate() / 10 ) );
-    lock();
-    target.preview( cherry_cursor, preview_end );
-    unlock();
   };
   auto begin_batch_stretch = [&]( SamplerSoundmaker & target ) {
     if ( chop_selection.size() != target.chop_count() )
@@ -3739,12 +3740,15 @@ int Application::run() {
       unlock();
       if ( cherry_pick || lazy_chop_edit ) {
         if ( cherry_seek_input || ( cherry_pick && cherry_menu ) ||
-             ( lazy_chop_edit && lazy_chop_menu && !sequence.sample_playing ) )
+             ( lazy_chop_edit && lazy_chop_menu &&
+               ( !sequence.sample_playing || boundary_preview_input ) ) )
           sequence.sample_position = cherry_cursor;
         else
           cherry_cursor = sequence.sample_position;
       }
-      if ( navigation.page() == Page::Soundmaker && boundary_preview_input ) {
+      if ( boundary_preview_input &&
+           ( navigation.page() == Page::Soundmaker ||
+             ( navigation.page() == Page::Chop && lazy_chop_edit ) ) ) {
         sequence.sample_position = boundary_preview_cursor;
         sequence.sample_playing = true;
       }
