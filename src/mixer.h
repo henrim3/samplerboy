@@ -2,6 +2,7 @@
 #include <array>
 #include <atomic>
 #include <cstddef>
+#include <cstdint>
 
 enum class Effect : int {
   None,
@@ -48,6 +49,8 @@ struct ClipperSettings {
 struct MixerLevels {
   float track_left = 0, track_right = 0, master_left = 0, master_right = 0;
 };
+
+using AudioSpectrum = std::array<float, 32>;
 
 struct EffectMeters {
   float input = 0, reduction_db = 0, output = 0;
@@ -120,6 +123,10 @@ public:
                 const float * const * sidechains = nullptr,
                 bool audible = true );
   MixerLevels take_levels();
+  void set_spectrum_slot( size_t slot ) {
+    _spectrum_slot.store( static_cast<int>( slot ), std::memory_order_relaxed );
+  }
+  AudioSpectrum spectrum() const;
 
 private:
   std::atomic<int> _track_db{ 0 }, _master_db{ 0 };
@@ -158,4 +165,7 @@ private:
   std::array<std::array<std::array<EqState, 3>, 4>, 2> _eq_state{};
   std::array<std::atomic<int>, 4> _effect_input{}, _effect_reduction{},
     _effect_output{};
+  std::array<std::atomic<int>, 2048> _spectrum_samples{};
+  std::atomic<std::uint64_t> _spectrum_write_index{ 0 };
+  std::atomic<int> _spectrum_slot{ 0 };
 };

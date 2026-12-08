@@ -1,6 +1,7 @@
 #include "mixer.h"
 #include <algorithm>
 #include <cmath>
+#include <complex>
 
 static void peak( std::atomic<int> & meter, float sample ) {
   const int value =
@@ -196,6 +197,9 @@ void Mixer::process( float * stereo, size_t frames,
   std::array<float, 4> drive{}, drive_mix{}, drive_post_gain{}, drive_amount{},
     drive_normalization{};
   std::array<float, 4> clipper_ceiling{}, clipper_post_gain{};
+  std::uint64_t spectrum_write =
+    _spectrum_write_index.load( std::memory_order_relaxed );
+  const int spectrum_slot = _spectrum_slot.load( std::memory_order_relaxed );
   for ( size_t slot = 0; slot < _effects.size(); ++slot ) {
     effect_enabled[slot] =
       _effect_enabled[slot].load( std::memory_order_relaxed );
@@ -246,9 +250,7 @@ void Mixer::process( float * stereo, size_t frames,
     l *= master;
     r *= master;
     for ( size_t slot = 0; slot < _effects.size(); ++slot ) {
-      if ( !effect_enabled[slot] )
-        continue;
-      if ( _effects[slot] == Effect::Equalizer ) {
+      if ( effect_enabled[slot] && _effects[slot] == Effect::Equalizer ) {
         float * channels[]{ &l, &r };
         for ( size_t channel = 0; channel < 2; ++channel )
           for ( size_t band = 0; band < 3; ++band ) {
@@ -264,7 +266,7 @@ void Mixer::process( float * stereo, size_t frames,
             state.y1 = output;
             *channels[channel] = output;
           }
-      } else if ( _effects[slot] == Effect::Limiter ) {
+      } else if ( effect_enabled[slot] && _effects[slot] == Effect::Limiter ) {
         l *= pre_gain[slot];
         r *= pre_gain[slot];
         const float input = std::max( std::abs( l ), std::abs( r ) );
@@ -276,8 +278,9 @@ void Mixer::process( float * stereo, size_t frames,
         r = std::clamp( r, -1.0f, 1.0f );
         output_peaks[slot] = std::max(
           output_peaks[slot], std::max( std::abs( l ), std::abs( r ) ) );
-      } else if ( _effects[slot] == Effect::Compressor ||
-                  _effects[slot] == Effect::Sidechain ) {
+      } else if ( effect_enabled[slot] &&
+                  ( _effects[slot] == Effect::Compressor ||
+                    _effects[slot] == Effect::Sidechain ) ) {
         l *= pre_gain[slot];
         r *= pre_gain[slot];
         input_peaks[slot] = std::max(
@@ -311,7 +314,7 @@ void Mixer::process( float * stereo, size_t frames,
         r *= gain * post_gain[slot];
         output_peaks[slot] = std::max(
           output_peaks[slot], std::max( std::abs( l ), std::abs( r ) ) );
-      } else if ( _effects[slot] == Effect::Drive ) {
+      } else if ( effect_enabled[slot] && _effects[slot] == Effect::Drive ) {
         const float wet = drive_mix[slot];
         if ( drive[slot] > 0 ) {
           l = ( ( 1.0f - wet ) * l + wet * std::tanh( l * drive_amount[slot] ) /
@@ -321,7 +324,7 @@ void Mixer::process( float * stereo, size_t frames,
         }
         l *= drive_post_gain[slot];
         r *= drive_post_gain[slot];
-      } else if ( _effects[slot] == Effect::Clipper ) {
+      } else if ( effect_enabled[slot] && _effects[slot] == Effect::Clipper ) {
         l *= pre_gain[slot];
         r *= pre_gain[slot];
         const float input = std::max( std::abs( l ), std::abs( r ) );
@@ -336,6 +339,13 @@ void Mixer::process( float * stereo, size_t frames,
         output_peaks[slot] = std::max(
           output_peaks[slot], std::max( std::abs( l ), std::abs( r ) ) );
       }
+      if ( static_cast<int>( slot ) == spectrum_slot ) {
+        _spectrum_samples[spectrum_write % _spectrum_samples.size()].store(
+          static_cast<int>( std::clamp( ( l + r ) * 0.5f, -2.0f, 2.0f ) *
+                            1000000 ),
+          std::memory_order_relaxed );
+        ++spectrum_write;
+      }
     }
     if ( muted() || !audible )
       l = r = 0;
@@ -348,6 +358,7 @@ void Mixer::process( float * stereo, size_t frames,
   peak( _track_right, tr );
   peak( _master_left, ml );
   peak( _master_right, mr );
+  _spectrum_write_index.store( spectrum_write, std::memory_order_release );
   for ( size_t slot = 0; slot < _effects.size(); ++slot )
     if ( _effects[slot] == Effect::Limiter ||
          _effects[slot] == Effect::Compressor ||
@@ -364,4 +375,73 @@ MixerLevels Mixer::take_levels() {
            _track_right.exchange( 0 ) / 1000000.0f,
            _master_left.exchange( 0 ) / 1000000.0f,
            _master_right.exchange( 0 ) / 1000000.0f };
+}
+
+AudioSpectrum Mixer::spectrum() const {
+  constexpr size_t sample_count = 2048;
+  constexpr double sample_rate = 48000.0;
+  constexpr double min_frequency = 45.0;
+  constexpr double max_frequency = sample_rate / 2.0;
+  AudioSpectrum result{};
+  const std::uint64_t end =
+    _spectrum_write_index.load( std::memory_order_acquire );
+  if ( end < sample_count )
+    return result;
+
+  std::array<std::complex<float>, sample_count> values{};
+  double window_sum = 0;
+  for ( size_t i = 0; i < sample_count; ++i ) {
+    const double window = 0.5 - 0.5 * std::cos( 2.0 * 3.141592653589793 * i /
+                                                ( sample_count - 1 ) );
+    const size_t index = ( end - sample_count + i ) % _spectrum_samples.size();
+    values[i] = static_cast<float>(
+      _spectrum_samples[index].load( std::memory_order_relaxed ) / 1000000.0 *
+      window );
+    window_sum += window;
+  }
+
+  for ( size_t i = 1, j = 0; i < sample_count; ++i ) {
+    size_t bit = sample_count >> 1;
+    for ( ; j & bit; bit >>= 1 )
+      j ^= bit;
+    j ^= bit;
+    if ( i < j )
+      std::swap( values[i], values[j] );
+  }
+  for ( size_t length = 2; length <= sample_count; length <<= 1 ) {
+    const std::complex<float> step = std::polar(
+      1.0f, static_cast<float>( -2.0 * 3.141592653589793 / length ) );
+    for ( size_t start = 0; start < sample_count; start += length ) {
+      std::complex<float> factor{ 1, 0 };
+      for ( size_t i = 0; i < length / 2; ++i ) {
+        const auto even = values[start + i];
+        const auto odd = values[start + i + length / 2] * factor;
+        values[start + i] = even + odd;
+        values[start + i + length / 2] = even - odd;
+        factor *= step;
+      }
+    }
+  }
+
+  for ( size_t band = 0; band < result.size(); ++band ) {
+    const double low =
+      min_frequency * std::pow( max_frequency / min_frequency,
+                                static_cast<double>( band ) / result.size() );
+    const double high =
+      min_frequency *
+      std::pow( max_frequency / min_frequency,
+                static_cast<double>( band + 1 ) / result.size() );
+    const size_t first =
+      std::max<size_t>( 1, low * sample_count / sample_rate );
+    const size_t last = std::min<size_t>(
+      sample_count / 2,
+      std::max<size_t>( first + 1, high * sample_count / sample_rate ) );
+    float magnitude = 0;
+    for ( size_t bin = first; bin < last; ++bin )
+      magnitude = std::max( magnitude, std::abs( values[bin] ) * 2.0f /
+                                         static_cast<float>( window_sum ) );
+    const float db = magnitude > 0 ? 20.0f * std::log10( magnitude ) : -72.0f;
+    result[band] = std::clamp( ( db + 72.0f ) / 72.0f, 0.0f, 1.0f );
+  }
+  return result;
 }

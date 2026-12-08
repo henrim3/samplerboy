@@ -198,7 +198,7 @@ void ScreenRenderer::draw(
                 chop_markers, chop_marker_selected, chop_cursor,
                 limiter_pre_gain, limiter_editing, limiter_meters,
                 compressor_settings, compressor_parameter, compressor_editing,
-                compressor_meters, equalizer_settings, equalizer_band,
+                compressor_meters, equalizer_settings, spectrum, equalizer_band,
                 equalizer_editing, sidechain_settings, sidechain_parameter,
                 sidechain_editing, drive_settings, drive_parameter,
                 drive_editing, attack_ms, release_ms, gain_db, chromatic,

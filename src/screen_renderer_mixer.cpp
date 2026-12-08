@@ -1,9 +1,35 @@
 #include "screen_renderer_pages.h"
 #include <algorithm>
 #include <cmath>
+#include <complex>
 
 static float meter_db( float level ) {
   return level > 0 ? std::max( -60.0f, 20.0f * std::log10( level ) ) : -60.0f;
+}
+
+static float equalizer_response_db( const EqualizerSettings & settings,
+                                    double frequency ) {
+  const int gains[]{ settings.low_db, settings.mid_db, settings.high_db };
+  const int centers[]{ settings.low_hz, settings.mid_hz, settings.high_hz };
+  double response = 0;
+  for ( int band = 0; band < 3; ++band ) {
+    const double a = std::pow( 10.0, gains[band] / 40.0 );
+    const double omega = 2.0 * 3.141592653589793 * centers[band] / 48000.0;
+    const double alpha = std::sin( omega ) / ( band == 1 ? 2.4 : 1.6 );
+    const double a0 = 1.0 + alpha / a;
+    const double b0 = ( 1.0 + alpha * a ) / a0;
+    const double b1 = -2.0 * std::cos( omega ) / a0;
+    const double b2 = ( 1.0 - alpha * a ) / a0;
+    const double a1 = b1;
+    const double a2 = ( 1.0 - alpha / a ) / a0;
+    const double phase = 2.0 * 3.141592653589793 * frequency / 48000.0;
+    const std::complex<double> z{ std::cos( phase ), -std::sin( phase ) };
+    const auto z2 = z * z;
+    const auto numerator = b0 + b1 * z + b2 * z2;
+    const auto denominator = 1.0 + a1 * z + a2 * z2;
+    response += 20.0 * std::log10( std::abs( numerator / denominator ) );
+  }
+  return static_cast<float>( response );
 }
 
 void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
@@ -233,6 +259,7 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
                    ? "L/R Fine  U/D Coarse  A: Done  B: Back"
                    : "U/D: Parameter  A: Edit  B: Effects" );
   } else if ( navigation.page() == Page::Equalizer ) {
+    static AudioSpectrum displayed_spectrum{};
     line( 4, "3-Band Equalizer" );
     const int values[]{ state.equalizer_settings.low_db,
                         state.equalizer_settings.mid_db,
@@ -241,8 +268,74 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
                              state.equalizer_settings.mid_hz,
                              state.equalizer_settings.high_hz };
     const char * labels[]{ "LOW", "MID", "HIGH" };
+    constexpr float graph_left = 30, graph_right = 306;
+    constexpr float graph_top = 26, graph_bottom = 80;
+    auto frequency_x = [=]( double frequency ) {
+      return graph_left + static_cast<float>( std::log( frequency / 20.0 ) /
+                                              std::log( 20000.0 / 20.0 ) ) *
+                            ( graph_right - graph_left );
+    };
+    SDL_FRect graph{ graph_left, graph_top, graph_right - graph_left,
+                     graph_bottom - graph_top };
+    SDL_SetRenderDrawColor( renderer, 190, 195, 205, 255 );
+    SDL_RenderDebugText( renderer, graph_left, graph_top - 9, "LIVE SPECTRUM" );
+    SDL_SetRenderDrawColor( renderer, 25, 30, 38, 255 );
+    SDL_RenderFillRect( renderer, &graph );
+    for ( int db : { -12, 0, 12 } ) {
+      const float y =
+        graph_bottom - ( db + 18 ) * ( graph_bottom - graph_top ) / 36.0f;
+      SDL_SetRenderDrawColor( renderer, db == 0 ? 100 : 55, db == 0 ? 110 : 60,
+                              db == 0 ? 125 : 68, 255 );
+      SDL_RenderLine( renderer, graph_left, y, graph_right, y );
+    }
+    SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+    SDL_RenderDebugText( renderer, 1, graph_top - 2, "+18" );
+    SDL_RenderDebugText( renderer, 1, graph_bottom - 7, "-18" );
+    for ( int frequency : { 20, 1000, 20000 } ) {
+      const float x = frequency_x( frequency );
+      SDL_SetRenderDrawColor( renderer, 75, 82, 94, 255 );
+      SDL_RenderLine( renderer, x, graph_top, x, graph_bottom );
+      SDL_SetRenderDrawColor( renderer, 190, 195, 205, 255 );
+      const std::string label = frequency >= 1000
+                                  ? std::to_string( frequency / 1000 ) + "k"
+                                  : std::to_string( frequency );
+      SDL_RenderDebugText( renderer, x - label.size() * 3, graph_bottom + 1,
+                           label.c_str() );
+    }
+    for ( size_t band = 0; band < state.spectrum.size(); ++band ) {
+      displayed_spectrum[band] =
+        std::max( state.spectrum[band], displayed_spectrum[band] * 0.88f );
+      const float width = ( graph_right - graph_left ) / state.spectrum.size();
+      const float height =
+        displayed_spectrum[band] * ( graph_bottom - graph_top - 2 );
+      SDL_FRect bar{ graph_left + band * width + 1, graph_bottom - height,
+                     std::max( 1.0f, width - 2 ), height };
+      SDL_SetRenderDrawColor( renderer, 45, 115, 145, 255 );
+      SDL_RenderFillRect( renderer, &bar );
+    }
+    SDL_SetRenderDrawColor( renderer, 100, 200, 255, 255 );
+    float previous_x = graph_left;
+    float previous_y =
+      graph_bottom -
+      ( std::clamp( equalizer_response_db( state.equalizer_settings, 20 ),
+                    -18.0f, 18.0f ) +
+        18 ) *
+        ( graph_bottom - graph_top ) / 36.0f;
+    for ( int point = 1; point <= 96; ++point ) {
+      const float x = graph_left + ( graph_right - graph_left ) * point / 96.0f;
+      const double frequency = 20.0 * std::pow( 1000.0, point / 96.0 );
+      const float y =
+        graph_bottom - ( std::clamp( equalizer_response_db(
+                                       state.equalizer_settings, frequency ),
+                                     -18.0f, 18.0f ) +
+                         18 ) *
+                         ( graph_bottom - graph_top ) / 36.0f;
+      SDL_RenderLine( renderer, previous_x, previous_y, x, y );
+      previous_x = x;
+      previous_y = y;
+    }
     for ( int band = 0; band < 3; ++band ) {
-      const float y = 48.0f + band * 58;
+      const float y = 94.0f + band * 39;
       SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
       SDL_RenderDebugText(
         renderer, 12, y,
@@ -267,14 +360,9 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
       const float width = std::abs( values[band] ) * ( 142.0f / 12.0f );
       SDL_FRect fill{ values[band] < 0 ? 160 - width : 160, y + 14, width, 8 };
       SDL_RenderFillRect( renderer, &fill );
-      SDL_SetRenderDrawColor( renderer, 80, 88, 100, 255 );
-      SDL_FRect frequency_axis{ 18, y + 31, 284, 3 };
-      SDL_RenderFillRect( renderer, &frequency_axis );
-      const float position =
-        std::log( frequencies[band] / 20.0f ) / std::log( 20000.0f / 20.0f );
-      const float x = 18 + position * 284;
+      const float x = frequency_x( frequencies[band] );
       SDL_SetRenderDrawColor( renderer, 100, 200, 255, 255 );
-      SDL_RenderLine( renderer, x, y + 27, x, y + 37 );
+      SDL_RenderLine( renderer, x, graph_bottom - 1, x, graph_bottom + 2 );
     }
     if ( state.show_controls )
       line( 220, state.equalizer_editing

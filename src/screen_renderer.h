@@ -96,6 +96,7 @@ struct ScreenState {
   bool compressor_editing = false;
   EffectMeters compressor_meters;
   EqualizerSettings equalizer_settings;
+  AudioSpectrum spectrum{};
   int equalizer_band = 0;
   bool equalizer_editing = false;
   SidechainSettings sidechain_settings;

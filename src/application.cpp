@@ -3981,6 +3981,8 @@ int Application::run() {
                       : tracks.master;
       screen_state.equalizer_settings =
         bus.equalizer_settings( static_cast<size_t>( effect_slot ) );
+      bus.set_spectrum_slot( static_cast<size_t>( effect_slot ) );
+      screen_state.spectrum = bus.spectrum();
       screen_state.equalizer_band = equalizer_band;
       screen_state.equalizer_editing = equalizer_editing;
     } else if ( navigation.page() == Page::Sidechain ) {
