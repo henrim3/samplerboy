@@ -19,6 +19,7 @@ struct SequenceView {
   int tempo, bars;
   size_t index, count, append_target;
   size_t rows, sample_position, play_step;
+  std::vector<size_t> sample_positions;
   std::array<std::vector<std::uint16_t>, max_sequence_rows> steps;
   std::vector<SequenceOnionEvent> onion_events;
   std::array<std::string, max_sequence_rows> row_names;
@@ -77,6 +78,8 @@ struct ScreenState {
   std::vector<bool> multisampler_playing;
   int multisampler_item = 0, multisampler_pitch = 0;
   bool multisampler_pitch_editing = false, multisampler_pitch_mixed = false;
+  bool multisampler_polyphonic = true;
+  bool sample_polyphonic = true;
   int load_option = 0;
   bool load_append_available = false;
   bool load_replace_available = false;

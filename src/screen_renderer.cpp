@@ -192,10 +192,11 @@ void ScreenRenderer::draw(
                 multisampler_main, multisampler_names, multisampler_pitches,
                 multisampler_playing, multisampler_item, multisampler_pitch,
                 multisampler_pitch_editing, multisampler_pitch_mixed,
-                load_option, load_append_available, load_replace_available,
-                lazy_chop_edit, lazy_chop_menu, lazy_chop_menu_editing,
-                lazy_chop_menu_item, chop_markers, chop_marker_selected,
-                chop_cursor, limiter_pre_gain, limiter_editing, limiter_meters,
+                multisampler_polyphonic, sample_polyphonic, load_option,
+                load_append_available, load_replace_available, lazy_chop_edit,
+                lazy_chop_menu, lazy_chop_menu_editing, lazy_chop_menu_item,
+                chop_markers, chop_marker_selected, chop_cursor,
+                limiter_pre_gain, limiter_editing, limiter_meters,
                 compressor_settings, compressor_parameter, compressor_editing,
                 compressor_meters, equalizer_settings, equalizer_band,
                 equalizer_editing, sidechain_settings, sidechain_parameter,
@@ -635,8 +636,16 @@ void ScreenRenderer::draw(
           line( 112,
                 std::string( menu_item == 1 ? ( menu_editing ? "* " : "> " )
                                             : "  " ) +
-                  std::string( "Voices: " ) +
-                  ( sound.polyphonic() ? "Poly" : "Mono" ) );
+                  ( state.multisampler_main ? "Across samples: "
+                    : state.multisampler && !state.chromatic ? "Within sample: "
+                                                             : "Voices: " ) +
+                  ( state.multisampler && !state.chromatic &&
+                        !state.multisampler_main
+                      ? state.sample_polyphonic ? "Poly" : "Mono"
+                    : state.multisampler_main
+                      ? state.multisampler_polyphonic ? "Poly" : "Mono"
+                    : sound.polyphonic() ? "Poly"
+                                         : "Mono" ) );
           if ( !state.chromatic )
             line( 128,
                   std::string( menu_item == 2 ? "> " : "  " ) + "Add sample" );

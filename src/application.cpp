@@ -1604,7 +1604,16 @@ int Application::run() {
             }
             if ( menu_editing && menu_item == poly_item && ( left || right ) ) {
               lock();
-              if ( has_selected_chops( current ) ) {
+              if ( current.is_multisampler && multisampler_page != 0 ) {
+                if ( auto * pad = current.multisampler.pad(
+                       current.multisampler.active_pad() ) )
+                  pad->sound.set_polyphonic( !pad->sound.polyphonic() );
+              } else if ( current.is_chromatic ) {
+                const bool polyphonic = !current.chromatic.polyphonic();
+                current.chromatic.set_polyphonic( polyphonic );
+                for ( auto & pad : current.chromatic.pads() )
+                  pad.sound.set_polyphonic( polyphonic );
+              } else if ( has_selected_chops( current ) ) {
                 const auto & params = sampler_sound.chop_parameters();
                 const auto first = std::find( chop_selection.begin(),
                                               chop_selection.end(), true );
@@ -3839,19 +3848,22 @@ int Application::run() {
       sequence.playing = sound.transport_playing();
       sequence.sample_playing = edit_sound.sample_playing();
       sequence.sample_position = edit_sound.play_position();
+      sequence.sample_positions = edit_sound.play_positions();
       unlock();
       if ( cherry_pick || lazy_chop_edit ) {
         if ( cherry_seek_input || ( cherry_pick && cherry_menu ) ||
              ( lazy_chop_edit && lazy_chop_menu &&
-               ( !sequence.sample_playing || boundary_preview_input ) ) )
+               ( !sequence.sample_playing || boundary_preview_input ) ) ) {
           sequence.sample_position = cherry_cursor;
-        else
+          sequence.sample_positions = { sequence.sample_position };
+        } else
           cherry_cursor = sequence.sample_position;
       }
       if ( boundary_preview_input &&
            ( navigation.page() == Page::Soundmaker ||
              ( navigation.page() == Page::Chop && lazy_chop_edit ) ) ) {
         sequence.sample_position = boundary_preview_cursor;
+        sequence.sample_positions = { sequence.sample_position };
         sequence.sample_playing = true;
       }
       if ( ( cherry_pick || lazy_chop_edit ) &&
@@ -4012,6 +4024,7 @@ int Application::run() {
     screen_state.multisampler_item = multisampler_item;
     screen_state.multisampler_pitch = multisampler_pitch;
     screen_state.multisampler_pitch_editing = multisampler_pitch_editing;
+    screen_state.multisampler_polyphonic = current.multisampler.polyphonic();
     if ( multi_sampler ) {
       const auto & multi = current.row_sampler();
       bool first_pitch = true;
@@ -4033,6 +4046,7 @@ int Application::run() {
              current.row_sampler().pad( current.row_sampler().active_pad() ) ) {
         screen_state.attack_ms = pad->sound.attack_ms();
         screen_state.release_ms = pad->sound.release_ms();
+        screen_state.sample_polyphonic = pad->sound.polyphonic();
         screen_state.gain_db = pad->sound.gain_db();
       }
     } else {

@@ -34,7 +34,7 @@ To play a sample chromatically, load an audio file and choose New chromatic. The
 
 Rename soundmakers from the Soundmaker menu or projects from Save project with the shared QWERTY keyboard. Use the D-pad to move, A to type, Shift to change letter case, Space / _ / - for those characters, and Del or B to erase. Press X to apply or save, and Y to cancel. Names can be up to 32 characters. Confirm soundmaker deletion with A or cancel with B.
 
-In the soundmaker menu, set Voices to Mono or Poly. Poly is the default and lets overlapping triggers play together, up to eight voices. Mono makes each Sampler or Multisampler share one voice across its chops or pads, so each new trigger stops the previous one. Individual chops can still use Mono while the main Sampler is set to Poly.
+In the soundmaker menu, set Voices to Mono or Poly. Poly is the default and lets overlapping triggers play together, up to eight voices. For a Multisampler, the overview page controls whether different samples can play together; each sample page separately controls whether repeated triggers of that sample overlap. For a Sampler, the main page controls voices across chops, and each chop can have its own voice setting.
 
 In the Sampler soundmaker menu, set Sample rate to Original, 24, 12, 8, 6, 4, or 2 kHz (choices above the source rate are hidden). Lower rates hold each sample value for longer, adding the stepped, lo-fi character of older samplers while keeping pitch and playback length unchanged. The setting is saved with the project.
 

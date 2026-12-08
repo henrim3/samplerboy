@@ -1,5 +1,5 @@
 - add ability to view logs from global menu
-- add undo (at least for sequencer) r2 + l1/l2
+- add undo (at least for sequencer)
 - save settings
 - zero crossings
 - fix soundmaker playheads during sequence playback
@@ -17,3 +17,4 @@
 - add high pass, low pass filters
 - add reverb
 - make release work like koala
+- add vertical zoom for sequencer r2 + l1, l2

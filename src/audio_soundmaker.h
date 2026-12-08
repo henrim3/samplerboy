@@ -106,6 +106,15 @@ public:
   virtual size_t play_position() const {
     return static_cast<size_t>( _position );
   }
+  std::vector<size_t> play_positions() const {
+    std::vector<size_t> positions;
+    if ( _playing )
+      positions.push_back( static_cast<size_t>( _position ) );
+    for ( const auto & voice : _voices )
+      if ( voice.playing )
+        positions.push_back( static_cast<size_t>( voice.position ) );
+    return positions;
+  }
   virtual void toggle_gate() {
     _gated = !_gated;
   }

@@ -349,17 +349,31 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
           line( 106, "A: Exit   B: Continue" );
       }
     }
-    if ( ( state.sequence.sample_playing || state.cherry_pick ||
-           state.lazy_chop_edit ) &&
-         state.sequence.sample_position >= display_view.begin() &&
-         state.sequence.sample_position <=
-           display_view.begin() + display_view.length() ) {
-      float x = 4.0f + 311.0f *
-                         static_cast<float>( state.sequence.sample_position -
-                                             display_view.begin() ) /
-                         static_cast<float>( display_view.length() );
-      SDL_SetRenderDrawColor( renderer, 100, 200, 255, 255 );
-      SDL_RenderLine( renderer, x, wave_top, x, wave_bottom );
+    if ( state.sequence.sample_playing || state.cherry_pick ||
+         state.lazy_chop_edit ) {
+      constexpr SDL_Color colors[] = {
+        { 100, 200, 255, 255 }, { 255, 170, 80, 255 },  { 220, 120, 255, 255 },
+        { 100, 240, 160, 255 }, { 255, 110, 130, 255 }, { 100, 230, 230, 255 },
+        { 255, 230, 100, 255 }, { 190, 190, 255, 255 } };
+      auto draw_playhead = [&]( size_t frame, size_t index ) {
+        if ( frame < display_view.begin() ||
+             frame > display_view.begin() + display_view.length() )
+          return;
+        const float x =
+          4.0f + 311.0f * static_cast<float>( frame - display_view.begin() ) /
+                   static_cast<float>( display_view.length() );
+        const auto & color = colors[index % std::size( colors )];
+        SDL_SetRenderDrawColor( renderer, color.r, color.g, color.b, color.a );
+        SDL_RenderLine( renderer, x, wave_top, x, wave_bottom );
+      };
+      if ( state.sequence.sample_playing && !state.cherry_pick &&
+           !state.lazy_chop_edit ) {
+        for ( size_t index = 0; index < state.sequence.sample_positions.size();
+              ++index )
+          draw_playhead( state.sequence.sample_positions[index], index );
+      } else {
+        draw_playhead( state.sequence.sample_position, 0 );
+      }
     }
     SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
     if ( !state.cherry_pick ) {
