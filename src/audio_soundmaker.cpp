@@ -358,6 +358,11 @@ void AudioSoundmaker::toggle_transport() {
     clear_voices();
   }
 }
+void AudioSoundmaker::stop_transport_preserving_voices() {
+  _transport = false;
+  _sequence_step = _phase = _event_ticks = 0;
+  _trigger_step = false;
+}
 void AudioSoundmaker::sync_transport( const AudioSoundmaker & other ) {
   _tempo = other._tempo;
   _sequence_bars = other._sequence_bars;

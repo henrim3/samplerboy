@@ -78,6 +78,10 @@ private:
   bool mixer_editing = false;
   int effect_slot = 0;
   int effect_option = 0;
+  int bounce_target = 0;
+  bool bounce_effects = true;
+  int bounce_row = 0;
+  bool bounce_sequence = false;
   bool limiter_editing = false;
   int compressor_parameter = 0;
   bool compressor_editing = false;

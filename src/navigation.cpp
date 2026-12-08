@@ -70,6 +70,8 @@ const char * page_title( Page page ) {
       return "Drive";
     case Page::FileExplorer:
       return "File Explorer";
+    case Page::Bounce:
+      return "Bounce";
   }
   return "";
 }

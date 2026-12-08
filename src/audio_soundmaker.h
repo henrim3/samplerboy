@@ -139,6 +139,7 @@ public:
   virtual void release();
   virtual void render( float * output, size_t frames, int output_rate = 0 );
   virtual void toggle_transport();
+  void stop_transport_preserving_voices();
   void sync_transport( const AudioSoundmaker & other );
   virtual void stop() {
     _playing = _transport = _trigger_step = false;

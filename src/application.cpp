@@ -6,6 +6,47 @@
 #include <cstddef>
 #include <vector>
 
+static void copy_effects( const Mixer & source, Mixer & target ) {
+  for ( size_t slot = 0; slot < 4; ++slot ) {
+    target.set_effect( slot, source.effect( slot ) );
+    target.set_pre_gain_db( slot, source.pre_gain_db( slot ) );
+    target.set_compressor_settings( slot, source.compressor_settings( slot ) );
+    target.set_equalizer_settings( slot, source.equalizer_settings( slot ) );
+    target.set_sidechain_settings( slot, source.sidechain_settings( slot ) );
+    target.set_drive_settings( slot, source.drive_settings( slot ) );
+  }
+}
+
+static bool render_bounce( AudioSoundmaker & source, Mixer & track,
+                           Mixer & master, bool with_effects,
+                           std::vector<float> & samples ) {
+  constexpr int output_rate = 48000;
+  constexpr size_t block_frames = 512;
+  constexpr size_t max_frames = ( size_t{ 1 } << 27 );
+  constexpr size_t effect_tail_frames = output_rate * 2;
+  float block[block_frames * 2];
+  size_t frames = 0, tail = 0;
+  source.stop();
+  source.set_gate( false );
+  source.press();
+  while ( source.sample_playing() ||
+          ( with_effects && tail < effect_tail_frames ) ) {
+    if ( frames >= max_frames )
+      return false;
+    const size_t count = std::min( block_frames, max_frames - frames );
+    source.render( block, count, output_rate );
+    if ( !source.sample_playing() && with_effects )
+      tail += count;
+    if ( with_effects ) {
+      track.process( block, count );
+      master.process( block, count );
+    }
+    samples.insert( samples.end(), block, block + count * 2 );
+    frames += count;
+  }
+  return !samples.empty();
+}
+
 int Application::run() {
   SDL_SetMainReady();
   if ( SDL_Init( SDL_INIT_VIDEO | SDL_INIT_GAMEPAD | SDL_INIT_AUDIO ) != 0 ) {
@@ -980,7 +1021,7 @@ int Application::run() {
           if ( menu_item >= 5 ) {
             if ( !menu_editing && ( up || repeat_up ) && menu_item > 0 )
               --menu_item;
-            if ( !menu_editing && ( down || repeat_down ) && menu_item < 11 )
+            if ( !menu_editing && ( down || repeat_down ) && menu_item < 12 )
               ++menu_item;
             if ( confirm && !menu_editing && menu_item == 5 &&
                  has_soundmaker ) {
@@ -992,12 +1033,19 @@ int Application::run() {
                 popup = true;
             } else if ( confirm && !menu_editing && menu_item == 6 &&
                         has_soundmaker ) {
+              bounce_sequence = true;
+              bounce_row = 0;
+              menu_editing = false;
+              menu = Menu::None;
+              navigation.show( Page::Bounce );
+            } else if ( confirm && !menu_editing && menu_item == 7 &&
+                        has_soundmaker ) {
               lock();
               timeline.create_sequence();
               unlock();
               sequence_row = sequence_column = 0;
               event_drag = false;
-            } else if ( confirm && !menu_editing && menu_item == 7 &&
+            } else if ( confirm && !menu_editing && menu_item == 8 &&
                         has_soundmaker ) {
               if ( timeline.sequence_count() > 1 ) {
                 delete_target = DeleteTarget::Sequence;
@@ -1008,7 +1056,7 @@ int Application::run() {
               } else
                 message = "At least one sequence is required";
             } else if ( confirm && !menu_editing && has_soundmaker &&
-                        menu_item == 11 ) {
+                        menu_item == 12 ) {
               if ( timeline.sequence_count() < 2 ) {
                 message = "Create another sequence first";
               } else {
@@ -1017,7 +1065,7 @@ int Application::run() {
                 menu_editing = true;
               }
             } else if ( confirm && menu_editing && has_soundmaker &&
-                        menu_item == 11 ) {
+                        menu_item == 12 ) {
               lock();
               const bool changed =
                 timeline.append_sequence_to( sequence_append_target );
@@ -1032,26 +1080,27 @@ int Application::run() {
                 event_drag = false;
               }
             } else if ( confirm && !menu_editing && has_soundmaker &&
-                        menu_item >= 8 && menu_item <= 10 ) {
+                        menu_item >= 9 && menu_item <= 11 ) {
               lock();
               const bool changed =
-                menu_item == 8   ? timeline.double_sequence_length()
-                : menu_item == 9 ? timeline.half_sequence_length()
-                                 : timeline.duplicate_sequence();
+                menu_item == 9    ? timeline.double_sequence_length()
+                : menu_item == 10 ? timeline.half_sequence_length()
+                                  : timeline.duplicate_sequence();
               unlock();
-              message = changed ? ( menu_item == 8   ? "Sequence doubled"
-                                    : menu_item == 9 ? "Sequence halved"
-                                                     : "Sequence duplicated" )
-                                : ( menu_item == 8   ? "Cannot double sequence"
-                                    : menu_item == 9 ? "Cannot halve sequence"
-                                                     : "Maximum 64 sequences" );
+              message = changed
+                          ? ( menu_item == 9    ? "Sequence doubled"
+                              : menu_item == 10 ? "Sequence halved"
+                                                : "Sequence duplicated" )
+                          : ( menu_item == 9    ? "Cannot double sequence"
+                              : menu_item == 10 ? "Cannot halve sequence"
+                                                : "Maximum 64 sequences" );
               if ( changed ) {
                 sequence_row = sequence_column = 0;
                 event_drag = false;
               }
             }
           } else
-            select_menu_item( menu_item, menu_editing, 6, up || repeat_up,
+            select_menu_item( menu_item, menu_editing, 7, up || repeat_up,
                               down || repeat_down, confirm );
           if ( menu_editing && ( left || right || up || down ) &&
                ( menu_item == 0 || menu_item == 2 ) ) {
@@ -1083,7 +1132,7 @@ int Application::run() {
             follow_playhead = !follow_playhead;
           } else if ( menu_editing &&
                       ( left || right || repeat_left || repeat_right ) &&
-                      menu_item == 11 && timeline.sequence_count() > 1 ) {
+                      menu_item == 12 && timeline.sequence_count() > 1 ) {
             const size_t count = timeline.sequence_count();
             size_t relative =
               ( sequence_append_target + count - timeline.sequence_index() ) %
@@ -1209,11 +1258,12 @@ int Application::run() {
                 ? cherry_item + 1 + ( extract_chop_item >= 0 ) +
                     ( delete_chop_item >= 0 )
                 : -1;
-            const int rename_item =
+            const int bounce_item =
               multi_sampler
                 ? ( current.is_chromatic ? 3 : 4 )
                 : cherry_item + 1 + ( extract_chop_item >= 0 ) +
                     ( delete_chop_item >= 0 ) + ( delete_all_chops_item >= 0 );
+            const int rename_item = bounce_item + 1;
             const int delete_item = rename_item + 1;
             const int last_item = delete_item;
             if ( !menu_editing && ( up || repeat_up ) && menu_item > 0 )
@@ -1353,6 +1403,11 @@ int Application::run() {
               delete_target = DeleteTarget::Chops;
               delete_prompt = "Delete all chops?";
               menu = Menu::ConfirmDelete;
+            } else if ( confirm && !menu_editing && menu_item == bounce_item ) {
+              bounce_sequence = false;
+              bounce_row = 0;
+              navigation.show( Page::Bounce );
+              menu = Menu::None;
             } else if ( confirm && !menu_editing && menu_item == rename_item ) {
               save_name = current.name;
               save_error.clear();
@@ -2270,8 +2325,6 @@ int Application::run() {
               chop_mode == ChopMode::Lazy && chop_markers.markers().empty() ? 1
                                                                             : 2;
             if ( back ) {
-              if ( menu_editing && chop_edit )
-                chop_count = previous_chop_count;
               if ( menu_editing ) {
                 menu_editing = chop_edit = false;
                 ramp.release();
@@ -2362,7 +2415,11 @@ int Application::run() {
         }
       } else if ( navigation.page() == Page::TimeStretch ) {
         event_drag = false;
-        if ( back ) {
+        if ( back && menu_editing ) {
+          menu_editing = false;
+          ramp.release();
+          held_input = 0;
+        } else if ( back ) {
           if ( batch_chop_stretch ) {
             lock();
             sampler_sound.apply_state( batch_original_state );
@@ -2882,6 +2939,105 @@ int Application::run() {
             unlock();
           }
         }
+      } else if ( navigation.page() == Page::Bounce && has_soundmaker ) {
+        if ( !menu_editing && ( up || repeat_up ) && bounce_row > 0 )
+          --bounce_row;
+        if ( !menu_editing && ( down || repeat_down ) && bounce_row < 2 )
+          ++bounce_row;
+        if ( confirm && bounce_row < 2 )
+          menu_editing = !menu_editing;
+        if ( menu_editing &&
+             ( left || right || repeat_left || repeat_right ) ) {
+          if ( bounce_row == 0 )
+            bounce_target =
+              ( bounce_target + ( right || repeat_right ? 1 : 2 ) ) % 3;
+          else
+            bounce_effects = !bounce_effects;
+        }
+        if ( back && menu_editing ) {
+          menu_editing = false;
+        } else if ( back ) {
+          menu_editing = false;
+          const Page previous_page =
+            bounce_sequence ? Page::Sequencer : Page::Soundmaker;
+          bounce_sequence = false;
+          navigation.show( previous_page );
+        } else if ( confirm && bounce_row == 2 ) {
+          size_t route = 0;
+          std::vector<float> samples;
+          bool rendered = false;
+          if ( bounce_sequence ) {
+            lock();
+            route = tracks.soundmakers[tracks.selected]->track;
+            unlock();
+            rendered =
+              render_sequence_bounce( tracks, bounce_effects, samples, stream );
+          } else {
+            auto & source_maker = *tracks.soundmakers[tracks.selected];
+            AudioSoundmaker source;
+            Mixer source_track, source_master;
+            lock();
+            route = source_maker.track;
+            const auto & source_sound = source_maker.edit_sound();
+            source.share_samples( source_sound );
+            source.set_sample_rate( source_sound.sample_rate() );
+            auto source_state = source_sound.AudioSoundmaker::state();
+            source_state.events = {};
+            source_state.sequences.clear();
+            source_state.active_sequence = 0;
+            source_state.chops.clear();
+            source_state.chop_parameters.clear();
+            source_state.cherry_regions.clear();
+            source.apply_state( source_state );
+            if ( bounce_effects ) {
+              copy_effects( *tracks.tracks[route], source_track );
+              copy_effects( tracks.master, source_master );
+            }
+            unlock();
+            rendered = render_bounce( source, source_track, source_master,
+                                      bounce_effects, samples );
+          }
+          if ( !rendered ) {
+            message = "Bounce exceeds the 1 GiB sample limit";
+          } else {
+            auto added = std::make_unique<Soundmaker>();
+            added->name = "Bounce";
+            added->track = route;
+            if ( bounce_target == 0 ) {
+              added->is_sampler = true;
+              added->sampler.set_samples( std::move( samples ) );
+              added->sampler.set_sample_rate( 48000 );
+            } else if ( bounce_target == 1 ) {
+              added->is_multisampler = true;
+              added->multisampler.add_pad( std::move( samples ), 48000,
+                                           "Bounce" );
+            } else {
+              added->is_chromatic = true;
+              added->chromatic.set_samples( std::move( samples ) );
+              added->chromatic.set_sample_rate( 48000 );
+              added->chromatic.make_chromatic();
+            }
+            lock();
+            tracks.add_soundmaker( std::move( added ) );
+            unlock();
+            sampler = bounce_target == 0;
+            multi_sampler = bounce_target != 0;
+            item = 0;
+            const auto & new_sound =
+              tracks.soundmakers[tracks.selected]->edit_sound();
+            view.reset( new_sound.frames() );
+            view.fit( 0, new_sound.end() );
+            message = std::string( bounce_sequence ? "Bounced sequence to "
+                                                   : "Bounced to " ) +
+                      ( bounce_target == 0   ? "Sampler"
+                        : bounce_target == 1 ? "Multisampler"
+                                             : "Chromatic" );
+            navigation.show_soundmaker();
+          }
+          menu_editing = false;
+          bounce_sequence = false;
+        }
+        continue;
       }
     }
     Soundmaker & current = tracks.soundmakers.empty()
@@ -3356,6 +3512,10 @@ int Application::run() {
     screen_state.batch_percent_mixed = batch_percent_mixed;
     screen_state.batch_beats_mixed = batch_beats_mixed;
     screen_state.lazy_chop_edit = lazy_chop_edit;
+    screen_state.bounce_target = bounce_target;
+    screen_state.bounce_effects = bounce_effects;
+    screen_state.bounce_item = bounce_row;
+    screen_state.bounce_sequence = bounce_sequence;
     screen_state.chop_markers = chop_markers.markers();
     screen_state.chop_marker_selected = chop_markers.selected();
     screen_state.chop_cursor = cherry_cursor;

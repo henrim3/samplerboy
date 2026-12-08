@@ -150,7 +150,8 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                 selected_chop_attack_ms, selected_chop_release_ms,
                 selected_chop_pitch_mixed, selected_chop_attack_mixed,
                 selected_chop_release_mixed, track_mutes, track_solos,
-                master_muted, mixer_control, mixer_editing] = state;
+                master_muted, mixer_control, mixer_editing, bounce_target,
+                bounce_item, bounce_effects, bounce_sequence] = state;
   if ( navigation.page() == Page::Chop && sampler &&
        chop_mode != ChopMode::Lazy && !lazy_chop_edit ) {
     if ( _preview_sampler != sampler ||
@@ -348,6 +349,19 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                              state, _peaks, _chop_preview );
   } else if ( navigation.page() == Page::Sequencer ) {
     draw_sequencer_screen( renderer, state, sampler );
+  } else if ( navigation.page() == Page::Bounce ) {
+    const char * targets[] = { "Sampler", "Multisampler", "Chromatic" };
+    line( 72, bounce_sequence ? "Bounce active sequence to a new soundmaker"
+                              : "Bounce current sample to a new soundmaker" );
+    settings_menu(
+      renderer,
+      { std::string( "Destination: " ) + targets[state.bounce_target],
+        std::string( "Effects: " ) + ( state.bounce_effects ? "On" : "Off" ),
+        "Bounce now" },
+      state.bounce_item, state.menu_editing, state.show_controls );
+    if ( state.show_controls )
+      line( 190, state.menu_editing ? "A/B: Done  Left/Right: Change"
+                                    : "A: Edit/Choose  B: Back" );
   } else if ( navigation.page() == Page::EffectsMixer ||
               navigation.page() == Page::TrackEffects ||
               navigation.page() == Page::EffectSelector ||
@@ -456,13 +470,14 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
               ( sequence.gated_audition ? "Gated" : "Play/Stop" ),
             std::string( "Follow playhead: " ) +
               ( sequence.follow_playhead ? "On" : "Off" ),
-            "Export sequence to WAV", "New sequence",
+            "Export sequence to WAV", "Bounce sequence to new soundmaker",
+            "New sequence",
             sequence.count > 1
               ? "Delete sequence " + std::to_string( sequence.index + 1 )
               : "Delete sequence (keep one)",
             "Double length (duplicate events)", "Half length",
             "Duplicate sequence",
-            menu_editing && menu_item == 11
+            menu_editing && menu_item == 12
               ? "Append to sequence " +
                   std::to_string( sequence.append_target + 1 )
               : "Append to sequence..." },
@@ -488,8 +503,9 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                   std::string( menu_item == 1 ? "> " : "  " ) + "Add sample" );
           const int replace_item = state.chromatic ? 1 : 2;
           const int stretch_item = state.chromatic ? 2 : 3;
-          const int rename_item = state.chromatic ? 3 : 4;
-          const int delete_item = state.chromatic ? 4 : 5;
+          const int bounce_item = state.chromatic ? 3 : 4;
+          const int rename_item = bounce_item + 1;
+          const int delete_item = rename_item + 1;
           line( state.chromatic ? 112 : 128,
                 std::string( menu_item == replace_item ? "> " : "  " ) +
                   "Replace sample" );
@@ -497,9 +513,12 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                 std::string( menu_item == stretch_item ? "> " : "  " ) +
                   "Time Stretch" );
           line( state.chromatic ? 144 : 160,
+                std::string( menu_item == bounce_item ? "> " : "  " ) +
+                  "Bounce to new soundmaker" );
+          line( state.chromatic ? 160 : 176,
                 std::string( menu_item == rename_item ? "> " : "  " ) +
                   "Rename: " + soundmaker_name );
-          line( state.chromatic ? 160 : 176,
+          line( state.chromatic ? 176 : 192,
                 std::string( menu_item == delete_item ? "> " : "  " ) +
                   "Delete soundmaker" );
         } else {
@@ -523,9 +542,10 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                                                   ( extract_chop_item >= 0 ) +
                                                   ( delete_chop_item >= 0 )
                                               : -1;
-          const int rename_item = cherry_item + 1 + ( extract_chop_item >= 0 ) +
+          const int bounce_item = cherry_item + 1 + ( extract_chop_item >= 0 ) +
                                   ( delete_chop_item >= 0 ) +
                                   ( delete_all_chops_item >= 0 );
+          const int rename_item = bounce_item + 1;
           const int delete_item = rename_item + 1;
           std::vector<std::pair<int, std::string>> items;
           if ( select_chops_item >= 0 )
@@ -580,6 +600,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
             items.emplace_back( delete_chop_item, "Delete chop" );
           if ( delete_all_chops_item >= 0 )
             items.emplace_back( delete_all_chops_item, "Delete all chops" );
+          items.emplace_back( bounce_item, "Bounce to new soundmaker" );
           items.emplace_back( rename_item, "Rename: " + soundmaker_name );
           items.emplace_back( delete_item, "Delete soundmaker" );
           const size_t visible_rows = 7;
@@ -661,11 +682,12 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                                               ( extract_chop_item >= 0 ) +
                                               ( delete_chop_item >= 0 )
                                           : -1;
-      const int rename_soundmaker_item =
+      const int bounce_soundmaker_item =
         state.multisampler
           ? ( state.chromatic ? 3 : 4 )
           : cherry_item + 1 + ( extract_chop_item >= 0 ) +
               ( delete_chop_item >= 0 ) + ( delete_all_chops_item >= 0 );
+      const int rename_soundmaker_item = bounce_soundmaker_item + 1;
       const int delete_soundmaker_item = rename_soundmaker_item + 1;
       line( soundmaker_menu        ? 220
             : menu == Menu::Global ? 176
@@ -693,6 +715,8 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
             : navigation.page() == Page::Soundmaker &&
                 menu_item == rename_soundmaker_item
               ? "A: Rename   B: Back"
+            : soundmaker_menu && menu_item == bounce_soundmaker_item
+              ? "A: Bounce   B: Back"
             : soundmaker_menu && sampler && sampler->chop_index() == 0 &&
                 menu_item == chop_item
               ? ( group_edit ? "Group edit: Chop disabled"

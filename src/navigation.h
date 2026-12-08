@@ -17,7 +17,8 @@ enum class Page {
   Equalizer,
   Sidechain,
   Drive,
-  FileExplorer
+  FileExplorer,
+  Bounce
 };
 
 const char * page_title( Page page );

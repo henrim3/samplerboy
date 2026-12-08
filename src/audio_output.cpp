@@ -5,6 +5,7 @@
 #include "sampler_soundmaker.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <fstream>
 #include <utility>
 
@@ -119,6 +120,132 @@ bool copy_sound( const AudioSoundmaker & source, AudioSoundmaker & target,
   if ( stream )
     SDL_UnlockAudioDevice( stream );
   message.clear();
+  return true;
+}
+
+static void copy_mixer( const Mixer & source, Mixer & target, bool effects ) {
+  target.set_track_db( source.track_db() );
+  target.set_master_db( source.master_db() );
+  target.set_muted( source.muted() );
+  target.set_solo( source.solo() );
+  for ( size_t slot = 0; slot < 4; ++slot ) {
+    if ( effects ) {
+      target.set_effect( slot, source.effect( slot ) );
+      target.set_pre_gain_db( slot, source.pre_gain_db( slot ) );
+      target.set_compressor_settings( slot,
+                                      source.compressor_settings( slot ) );
+      target.set_equalizer_settings( slot, source.equalizer_settings( slot ) );
+      target.set_sidechain_settings( slot, source.sidechain_settings( slot ) );
+      target.set_drive_settings( slot, source.drive_settings( slot ) );
+    } else
+      target.set_effect( slot, Effect::None );
+  }
+}
+
+static bool copy_soundmaker( const Soundmaker & source, Soundmaker & target ) {
+  target.is_sampler = source.is_sampler;
+  target.is_multisampler = source.is_multisampler;
+  target.is_chromatic = source.is_chromatic;
+  target.track = source.track;
+  target.group = source.group;
+  target.name = source.name;
+  target.filename = source.filename;
+  if ( source.is_sampler ) {
+    target.sampler.share_samples( source.sampler );
+    target.sampler.set_sample_rate( source.sampler.sample_rate() );
+    return target.sampler.apply_state( source.sampler.state() );
+  }
+  if ( source.is_chromatic ) {
+    target.chromatic.share_samples( source.chromatic );
+    target.chromatic.set_sample_rate( source.chromatic.sample_rate() );
+    target.chromatic.make_chromatic();
+    for ( size_t i = 0; i < source.chromatic.pads().size(); ++i ) {
+      auto * pad = target.chromatic.pad( i );
+      const auto & from = source.chromatic.pads()[i].sound;
+      pad->sound.share_samples( from );
+      pad->sound.set_sample_rate( from.sample_rate() );
+      if ( !pad->sound.apply_state( from.state() ) )
+        return false;
+    }
+    return target.chromatic.apply_state( source.chromatic.state() );
+  }
+  if ( source.is_multisampler ) {
+    for ( const auto & from : source.multisampler.pads() ) {
+      if ( !target.multisampler.add_pad( { 0.0f, 0.0f },
+                                         from.sound.sample_rate(), from.name ) )
+        return false;
+      auto * pad =
+        target.multisampler.pad( target.multisampler.pads().size() - 1 );
+      pad->sound.share_samples( from.sound );
+      pad->sound.set_sample_rate( from.sound.sample_rate() );
+      if ( !pad->sound.apply_state( from.sound.state() ) )
+        return false;
+    }
+    return target.multisampler.apply_state( source.multisampler.state() );
+  }
+  target.audio.share_samples( source.audio );
+  target.audio.set_sample_rate( source.audio.sample_rate() );
+  return target.audio.apply_state( source.audio.state() );
+}
+
+static bool copy_tracks( const Tracks & source, Tracks & target,
+                         bool effects ) {
+  if ( source.tracks.empty() )
+    return false;
+  target.tracks.clear();
+  for ( size_t i = 0; i < source.tracks.size(); ++i )
+    target.add_track();
+  for ( size_t i = 0; i < source.tracks.size(); ++i )
+    copy_mixer( *source.tracks[i], *target.tracks[i], effects );
+  copy_mixer( source.master, target.master, effects );
+  for ( const auto & from : source.soundmakers ) {
+    auto maker = std::make_unique<Soundmaker>();
+    if ( !copy_soundmaker( *from, *maker ) )
+      return false;
+    target.add_soundmaker( std::move( maker ) );
+  }
+  return !target.soundmakers.empty();
+}
+
+bool render_sequence_bounce( const Tracks & tracks, bool effects,
+                             std::vector<float> & samples,
+                             SDL_AudioDeviceID stream ) {
+  constexpr int rate = 48000;
+  constexpr size_t block_frames = 512;
+  constexpr size_t max_frames = size_t{ 1 } << 27;
+  constexpr size_t tail_frames = rate * 2;
+  samples.clear();
+  Tracks rendered;
+  if ( stream )
+    SDL_LockAudioDevice( stream );
+  const bool copied = copy_tracks( tracks, rendered, effects );
+  if ( stream )
+    SDL_UnlockAudioDevice( stream );
+  if ( !copied )
+    return false;
+  const auto state = rendered.soundmakers.front()->sound().state();
+  const std::uint64_t frames = static_cast<std::uint64_t>( rate ) * 60 * 4 *
+                               state.sequence_bars / state.tempo;
+  if ( !frames || frames + tail_frames > max_frames )
+    return false;
+  for ( auto & maker : rendered.soundmakers )
+    maker->sound().toggle_transport();
+  float block[block_frames * 2];
+  for ( std::uint64_t remaining = frames; remaining; ) {
+    const size_t count =
+      static_cast<size_t>( std::min<std::uint64_t>( remaining, block_frames ) );
+    rendered.render( block, count, rate );
+    samples.insert( samples.end(), block, block + count * 2 );
+    remaining -= count;
+  }
+  for ( auto & maker : rendered.soundmakers )
+    maker->sound().stop_transport_preserving_voices();
+  for ( size_t remaining = tail_frames; remaining; ) {
+    const size_t count = std::min( remaining, block_frames );
+    rendered.render( block, count, rate );
+    samples.insert( samples.end(), block, block + count * 2 );
+    remaining -= count;
+  }
   return true;
 }
 

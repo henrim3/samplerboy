@@ -22,3 +22,6 @@ bool copy_sound( const AudioSoundmaker & source, AudioSoundmaker & target,
 bool export_sequence_wav( Tracks & tracks, const std::string & project_name,
                           const std::filesystem::path & directory,
                           SDL_AudioDeviceID stream, std::string & message );
+bool render_sequence_bounce( const Tracks & tracks, bool effects,
+                             std::vector<float> & samples,
+                             SDL_AudioDeviceID stream = 0 );

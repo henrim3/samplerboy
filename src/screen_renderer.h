@@ -105,6 +105,9 @@ struct ScreenState {
   bool master_muted = false;
   int mixer_control = 0;
   bool mixer_editing = false;
+  int bounce_target = 0, bounce_item = 0;
+  bool bounce_effects = true;
+  bool bounce_sequence = false;
 };
 
 class ScreenRenderer {

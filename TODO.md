@@ -19,6 +19,8 @@
 - add threshold to limiter
 - make saving existing project not prompt for name
 - fix menu graphical issues
-- option to replace samples in multisampler/chromatic soundmaker
 - split up application.cpp for different pages etc
 - add bounce features
+- add sound pool
+- add gain param
+- add OLA timestretch algorithm
