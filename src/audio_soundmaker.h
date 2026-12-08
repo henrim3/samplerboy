@@ -165,6 +165,8 @@ public:
     _playing = _transport = _trigger_step = false;
     _event_ticks = 0;
     _release_active = false;
+    _event_release_active = false;
+    _event_release_elapsed = 0;
     clear_voices();
   }
   bool place_event( size_t row, size_t step );
@@ -258,6 +260,8 @@ protected:
     StretchMode stretch_mode = StretchMode::Off;
     int attack_ms = 0, release_ms = 0;
     double gain = 1;
+    double release_elapsed = 0;
+    bool release_active = false;
     bool playing = false;
   };
   void preserve_voice();
@@ -303,6 +307,8 @@ protected:
   bool _gated = false, _playing = false, _polyphonic = true;
   bool _release_active = false;
   double _release_elapsed = 0;
+  bool _event_release_active = false;
+  double _event_release_elapsed = 0;
   std::array<Voice, 7> _voices{};
   size_t _play_end = 0;
   size_t _audition_start = 0, _audition_end = 0;
