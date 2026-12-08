@@ -1,4 +1,5 @@
 #pragma once
+#include "time_stretch.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -229,6 +230,7 @@ protected:
   struct Voice {
     double position = 0, pitch_rate = 1, playback_rate = 1;
     double elapsed = 0;
+    TimeStretch::State stretch_state{};
     size_t start = 0;
     size_t end = 0, gate_ticks = 0;
     StretchAlgorithm stretch_algorithm = StretchAlgorithm::Varispeed;
@@ -262,6 +264,7 @@ protected:
   int _stretch_beats = 1;
   int _attack_ms = 0, _release_ms = 0;
   double _elapsed = 0;
+  TimeStretch::State _stretch_state{};
   size_t _play_start = 0;
   StretchAlgorithm _play_stretch_algorithm = StretchAlgorithm::Varispeed;
   StretchMode _play_stretch_mode = StretchMode::Off;

@@ -212,6 +212,8 @@ void AudioSoundmaker::press( bool preview_end ) {
   _playback_rate = stretch_rate( _start, _end );
   _play_start = _start;
   _elapsed = 0;
+  _stretch_state = {};
+  _stretch_state.current_start = _start;
   _release_active = false;
   _release_elapsed = 0;
   _play_stretch_algorithm = stretch_algorithm();
@@ -266,6 +268,8 @@ void AudioSoundmaker::audition( size_t row, bool gated ) {
   _playback_rate = stretch_rate_for_row( row, range.first, range.second );
   _play_start = range.first;
   _elapsed = 0;
+  _stretch_state = {};
+  _stretch_state.current_start = range.first;
   _release_active = false;
   _release_elapsed = 0;
   _play_stretch_algorithm = stretch_algorithm_for_row( row );
@@ -318,12 +322,19 @@ void AudioSoundmaker::preserve_voice() {
                   []( const Voice & item ) { return !item.playing; } );
   if ( voice == _voices.end() )
     voice = _voices.begin();
-  *voice = { _position,          _pitch_rate,
-             _playback_rate,     _elapsed,
-             _play_start,        _play_end,
-             _event_ticks,       _play_stretch_algorithm,
-             _play_stretch_mode, _play_attack_ms,
-             _play_release_ms,   true };
+  *voice = { _position,
+             _pitch_rate,
+             _playback_rate,
+             _elapsed,
+             _stretch_state,
+             _play_start,
+             _play_end,
+             _event_ticks,
+             _play_stretch_algorithm,
+             _play_stretch_mode,
+             _play_attack_ms,
+             _play_release_ms,
+             true };
 }
 
 void AudioSoundmaker::clear_voices() {
@@ -579,6 +590,8 @@ void AudioSoundmaker::render( float * output, size_t count, int output_rate ) {
             stretch_rate_for_row( row, range.first, range.second );
           _play_start = range.first;
           _elapsed = 0;
+          _stretch_state = {};
+          _stretch_state.current_start = range.first;
           _play_stretch_algorithm = stretch_algorithm_for_row( row );
           _play_stretch_mode = stretch_mode_for_row( row );
           _play_attack_ms = attack_ms_for_row( row );
@@ -592,24 +605,25 @@ void AudioSoundmaker::render( float * output, size_t count, int output_rate ) {
                              size_t end, double pitch_rate,
                              double playback_rate, StretchMode stretch_mode,
                              StretchAlgorithm stretch_algorithm, int attack_ms,
-                             int release_ms ) {
+                             int release_ms,
+                             TimeStretch::State & stretch_state ) {
       if ( position >= end || position >= frames() )
         return false;
       if ( stretch_mode != StretchMode::Off &&
            stretch_algorithm == StretchAlgorithm::Granular ) {
         const double factor = 1.0 / ( playback_rate * pitch_rate );
-        const double duration =
-          ( end - start ) * factor * output_rate / _sample_rate;
+        const double duration = ( end - start ) * factor * output_rate /
+                                ( _sample_rate * pitch_rate );
         if ( elapsed >= duration )
           return false;
-        const auto granular = TimeStretch::granular_frame(
+        const auto granular = TimeStretch::wsola_frame(
           *_samples, start, end,
           _sample_rate_reduction > 0 && _sample_rate_reduction < output_rate
             ? std::floor( elapsed / ( static_cast<double>( output_rate ) /
                                       _sample_rate_reduction ) ) *
                 ( static_cast<double>( output_rate ) / _sample_rate_reduction )
             : elapsed,
-          factor, pitch_rate, _sample_rate, output_rate );
+          factor, pitch_rate, _sample_rate, output_rate, stretch_state );
         const double gain =
           std::min( 1.0, ( elapsed + 1 ) /
                            std::max( 1.0, attack_ms * 0.001 * output_rate ) ) *
@@ -618,9 +632,9 @@ void AudioSoundmaker::render( float * output, size_t count, int output_rate ) {
         output[2 * i] += static_cast<float>( granular[0] * gain );
         output[2 * i + 1] += static_cast<float>( granular[1] * gain );
         elapsed += 1;
-        position =
-          start + std::min<double>( end - start, elapsed * _sample_rate /
-                                                   output_rate / factor );
+        position = start + std::min<double>(
+                             end - start, elapsed * _sample_rate / output_rate *
+                                            pitch_rate / factor );
         return elapsed < duration;
       }
       const double reduced_position =
@@ -648,14 +662,15 @@ void AudioSoundmaker::render( float * output, size_t count, int output_rate ) {
       _playing = render_voice( _position, _elapsed, _play_start, _play_end,
                                _pitch_rate, _playback_rate, _play_stretch_mode,
                                _play_stretch_algorithm, _play_attack_ms,
-                               _play_release_ms );
+                               _play_release_ms, _stretch_state );
     }
     for ( auto & voice : _voices )
       if ( voice.playing )
-        voice.playing = render_voice(
-          voice.position, voice.elapsed, voice.start, voice.end,
-          voice.pitch_rate, voice.playback_rate, voice.stretch_mode,
-          voice.stretch_algorithm, voice.attack_ms, voice.release_ms );
+        voice.playing = render_voice( voice.position, voice.elapsed,
+                                      voice.start, voice.end, voice.pitch_rate,
+                                      voice.playback_rate, voice.stretch_mode,
+                                      voice.stretch_algorithm, voice.attack_ms,
+                                      voice.release_ms, voice.stretch_state );
     if ( _release_active ) {
       const double duration = _play_release_ms * 0.001 * output_rate;
       const double gain = std::max( 0.0, 1.0 - _release_elapsed / duration );
