@@ -172,6 +172,8 @@ bool save_project( const std::filesystem::path & path, const Project & project,
            project.track_equalizer.size() != project.track_gains.size() ) ||
          ( !project.track_sidechain.empty() &&
            project.track_sidechain.size() != project.track_gains.size() ) ||
+         ( !project.track_drive.empty() &&
+           project.track_drive.size() != project.track_gains.size() ) ||
          project.soundmakers.size() > 256 ||
          ( !project.soundmakers.empty() &&
            project.selected >= project.soundmakers.size() ) ||
@@ -186,12 +188,12 @@ bool save_project( const std::filesystem::path & path, const Project & project,
       }
     for ( const auto & slots : project.track_effects )
       for ( int effect : slots )
-        if ( effect < 0 || effect > 4 ) {
+        if ( effect < 0 || effect > 5 ) {
           error = "Invalid track effect";
           return false;
         }
     for ( int effect : project.master_effects )
-      if ( effect < 0 || effect > 4 ) {
+      if ( effect < 0 || effect > 5 ) {
         error = "Invalid master effect";
         return false;
       }
@@ -248,6 +250,22 @@ bool save_project( const std::filesystem::path & path, const Project & project,
     for ( const auto & settings : project.master_sidechain )
       if ( !valid_sidechain( settings ) ) {
         error = "Invalid master sidechain settings";
+        return false;
+      }
+    auto valid_drive = []( const DriveSettings & settings ) {
+      return settings.drive >= 0 && settings.drive <= 100 &&
+             settings.mix >= 0 && settings.mix <= 100 &&
+             settings.post_gain_db >= -24 && settings.post_gain_db <= 24;
+    };
+    for ( const auto & slots : project.track_drive )
+      for ( const auto & settings : slots )
+        if ( !valid_drive( settings ) ) {
+          error = "Invalid drive settings";
+          return false;
+        }
+    for ( const auto & settings : project.master_drive )
+      if ( !valid_drive( settings ) ) {
+        error = "Invalid master drive settings";
         return false;
       }
     for ( const auto & slots : project.track_pre_gain )
@@ -316,7 +334,7 @@ bool save_project( const std::filesystem::path & path, const Project & project,
     return false;
   }
   if ( project.multi ) {
-    out << "SAMPLERBOY 31\n"
+    out << "SAMPLERBOY 32\n"
         << project.soundmakers.size() << ' ' << project.track_gains.size()
         << ' ' << project.selected << ' ' << project.master_db << '\n';
     for ( int gain : project.track_gains )
@@ -395,6 +413,20 @@ bool save_project( const std::filesystem::path & path, const Project & project,
     for ( const auto & settings : project.master_sidechain )
       write_sidechain( settings );
     out << '\n';
+    auto write_drive = [&]( const DriveSettings & settings ) {
+      out << settings.drive << ' ' << settings.mix << ' '
+          << settings.post_gain_db << ' ';
+    };
+    for ( size_t track = 0; track < project.track_gains.size(); ++track ) {
+      for ( size_t slot = 0; slot < 4; ++slot )
+        write_drive( project.track_drive.empty()
+                       ? DriveSettings{}
+                       : project.track_drive[track][slot] );
+      out << '\n';
+    }
+    for ( const auto & settings : project.master_drive )
+      write_drive( settings );
+    out << '\n';
     for ( const auto & maker : project.soundmakers ) {
       std::ostringstream payload( std::ios::binary | std::ios::out );
       write_single( payload, maker );
@@ -448,7 +480,7 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
   if ( version == 5 || version == 6 || version == 7 || version == 8 ||
        version == 13 || version == 20 || version == 21 || version == 22 ||
        version == 23 || version == 24 || version == 25 || version == 29 ||
-       version == 30 || version == 31 ) {
+       version == 30 || version == 31 || version == 32 ) {
     size_t makers, buses;
     candidate.multi = true;
     if ( !( in >> makers >> buses >> candidate.selected >>
@@ -484,13 +516,15 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
       for ( auto & slots : candidate.track_effects )
         for ( auto & effect : slots )
           if ( !( in >> effect ) || effect < 0 ||
-               effect > ( version >= 29   ? 4
+               effect > ( version >= 32   ? 5
+                          : version >= 29 ? 4
                           : version >= 23 ? 3
                                           : 2 ) )
             return fail();
       for ( auto & effect : candidate.master_effects )
         if ( !( in >> effect ) || effect < 0 ||
-             effect > ( version >= 29   ? 4
+             effect > ( version >= 32   ? 5
+                        : version >= 29 ? 4
                         : version >= 23 ? 3
                                         : 2 ) )
           return fail();
@@ -568,6 +602,23 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
               return fail();
         for ( auto & settings : candidate.master_sidechain )
           if ( !read_sidechain( settings ) )
+            return fail();
+      }
+      if ( version >= 32 ) {
+        candidate.track_drive.resize( buses );
+        auto read_drive = [&]( DriveSettings & settings ) {
+          return in >> settings.drive >> settings.mix >>
+                   settings.post_gain_db &&
+                 settings.drive >= 0 && settings.drive <= 100 &&
+                 settings.mix >= 0 && settings.mix <= 100 &&
+                 settings.post_gain_db >= -24 && settings.post_gain_db <= 24;
+        };
+        for ( auto & slots : candidate.track_drive )
+          for ( auto & settings : slots )
+            if ( !read_drive( settings ) )
+              return fail();
+        for ( auto & settings : candidate.master_drive )
+          if ( !read_drive( settings ) )
             return fail();
       }
     }

@@ -16,6 +16,7 @@ enum class Page {
   Compressor,
   Equalizer,
   Sidechain,
+  Drive,
   FileExplorer
 };
 

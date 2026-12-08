@@ -138,7 +138,8 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                 compressor_settings, compressor_parameter, compressor_editing,
                 compressor_meters, equalizer_settings, equalizer_band,
                 equalizer_editing, sidechain_settings, sidechain_parameter,
-                sidechain_editing, attack_ms, release_ms, chromatic,
+                sidechain_editing, drive_settings, drive_parameter,
+                drive_editing, attack_ms, release_ms, chromatic,
                 selected_chop_settings, selected_chop_gated,
                 selected_chop_gate_mixed, selected_chop_polyphonic,
                 selected_chop_poly_mixed, selected_chop_pitch,
@@ -309,7 +310,8 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
               navigation.page() == Page::Limiter ||
               navigation.page() == Page::Compressor ||
               navigation.page() == Page::Equalizer ||
-              navigation.page() == Page::Sidechain ) {
+              navigation.page() == Page::Sidechain ||
+              navigation.page() == Page::Drive ) {
     draw_mixer_screens( renderer, navigation, state, _meter, _effect_meter );
   } else
     line( 110, navigation.title() );

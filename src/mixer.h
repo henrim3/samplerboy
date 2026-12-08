@@ -3,7 +3,14 @@
 #include <atomic>
 #include <cstddef>
 
-enum class Effect : int { None, Limiter, Compressor, Equalizer, Sidechain };
+enum class Effect : int {
+  None,
+  Limiter,
+  Compressor,
+  Equalizer,
+  Sidechain,
+  Drive
+};
 
 struct CompressorSettings {
   int threshold_db = -18;
@@ -24,6 +31,12 @@ struct SidechainSettings {
   int ratio_tenths = 40;
   int attack_ms = 10;
   int release_ms = 100;
+};
+
+struct DriveSettings {
+  int drive = 50;
+  int mix = 100;
+  int post_gain_db = 0;
 };
 
 struct MixerLevels {
@@ -82,6 +95,8 @@ public:
   SidechainSettings sidechain_settings( size_t slot ) const;
   void set_sidechain_settings( size_t slot,
                                const SidechainSettings & settings );
+  DriveSettings drive_settings( size_t slot ) const;
+  void set_drive_settings( size_t slot, const DriveSettings & settings );
   EffectMeters take_effect_meters( size_t slot );
   void process( float * stereo, size_t frames,
                 const float * const * sidechains = nullptr,
@@ -108,6 +123,8 @@ private:
     _sidechain_attack_ms{}, _sidechain_release_ms{},
     _sidechain_attack_coefficient{}, _sidechain_release_coefficient{};
   std::array<float, 4> _sidechain_envelope{};
+  std::array<std::atomic<int>, 4> _drive{}, _drive_mix{}, _drive_post_gain_db{},
+    _drive_post_gain{ 1000000, 1000000, 1000000, 1000000 };
   struct EqCoefficients {
     std::array<std::atomic<int>, 5> value{ 1000000, 0, 0, 0, 0 };
   };

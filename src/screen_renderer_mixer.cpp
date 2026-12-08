@@ -109,6 +109,7 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
                           : effects[slot] == Effect::Compressor ? "Compressor"
                           : effects[slot] == Effect::Equalizer  ? "3-Band EQ"
                           : effects[slot] == Effect::Sidechain  ? "Sidechain"
+                          : effects[slot] == Effect::Drive      ? "Drive"
                                                                 : "Empty";
       line( 68.0f + slot * 28,
             std::string(
@@ -128,6 +129,8 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
           std::string( state.effect_option == 3 ? "> " : "  " ) + "3-Band EQ" );
     line( 168,
           std::string( state.effect_option == 4 ? "> " : "  " ) + "Sidechain" );
+    line( 188,
+          std::string( state.effect_option == 5 ? "> " : "  " ) + "Drive" );
     if ( state.show_controls )
       line( 220, "Up/Down: Choose  A: Add  B: Back" );
   } else if ( navigation.page() == Page::Limiter ) {
@@ -322,6 +325,23 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
     if ( state.show_controls )
       line( 220, state.sidechain_editing
                    ? "L/R Fine  U/D Coarse  A: Done  B: Back"
+                   : "U/D: Parameter  A: Edit  B: Effects" );
+  } else if ( navigation.page() == Page::Drive ) {
+    line( 4, "Drive" );
+    const std::array<std::string, 3> parameters{
+      "Drive: " + std::to_string( state.drive_settings.drive ) + "%",
+      "Mix: " + std::to_string( state.drive_settings.mix ) + "%",
+      "Post gain: " + std::to_string( state.drive_settings.post_gain_db ) +
+        " dB" };
+    for ( size_t i = 0; i < parameters.size(); ++i )
+      line( 38.0f + i * 24,
+            std::string( state.drive_parameter == static_cast<int>( i )
+                           ? ( state.drive_editing ? "* " : "> " )
+                           : "  " ) +
+              parameters[i] );
+    if ( state.show_controls )
+      line( 220, state.drive_editing
+                   ? "L/R: Fine  U/D: Coarse  A: Done  B: Back"
                    : "U/D: Parameter  A: Edit  B: Effects" );
   }
 }

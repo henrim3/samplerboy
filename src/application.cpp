@@ -46,6 +46,7 @@ int Application::run() {
     for ( size_t slot = 0; slot < 4; ++slot ) {
       tracks.master.set_pre_gain_db( slot, 0 );
       tracks.master.set_compressor_settings( slot, {} );
+      tracks.master.set_drive_settings( slot, {} );
     }
     unlock();
     has_soundmaker = sampler = multi_sampler = false;
@@ -692,6 +693,10 @@ int Application::run() {
                 for ( size_t slot = 0; slot < sidechain.size(); ++slot )
                   sidechain[slot] = bus->sidechain_settings( slot );
                 project.track_sidechain.push_back( sidechain );
+                std::array<DriveSettings, 4> drive{};
+                for ( size_t slot = 0; slot < drive.size(); ++slot )
+                  drive[slot] = bus->drive_settings( slot );
+                project.track_drive.push_back( drive );
               }
               for ( size_t slot = 0; slot < project.master_effects.size();
                     ++slot )
@@ -713,6 +718,10 @@ int Application::run() {
                     ++slot )
                 project.master_sidechain[slot] =
                   tracks.master.sidechain_settings( slot );
+              for ( size_t slot = 0; slot < project.master_drive.size();
+                    ++slot )
+                project.master_drive[slot] =
+                  tracks.master.drive_settings( slot );
               lock();
               for ( const auto & maker : tracks.soundmakers ) {
                 Project saved;
@@ -1471,6 +1480,10 @@ int Application::run() {
             sidechain_parameter = 0;
             sidechain_editing = false;
             navigation.show( Page::Sidechain );
+          } else if ( effect == Effect::Drive ) {
+            drive_parameter = 0;
+            drive_editing = false;
+            navigation.show( Page::Drive );
           }
         } else if ( confirm ) {
           lock();
@@ -1489,7 +1502,7 @@ int Application::run() {
         if ( back )
           navigation.show( Page::TrackEffects );
         else if ( up || down || repeat_up || repeat_down )
-          effect_option = ( effect_option + ( up || repeat_up ? 4 : 1 ) ) % 5;
+          effect_option = ( effect_option + ( up || repeat_up ? 5 : 1 ) ) % 6;
         else if ( confirm ) {
           lock();
           Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
@@ -1507,6 +1520,8 @@ int Application::run() {
                       ? "Equalizer added"
                     : effect_option == static_cast<int>( Effect::Sidechain )
                       ? "Sidechain added"
+                    : effect_option == static_cast<int>( Effect::Drive )
+                      ? "Drive added"
                       : "Effect removed";
         }
       } else if ( navigation.page() == Page::Limiter ) {
@@ -1627,6 +1642,41 @@ int Application::run() {
             settings.release_ms += fine + coarse * 10;
           bus.set_sidechain_settings( static_cast<size_t>( effect_slot ),
                                       settings );
+          unlock();
+        }
+      } else if ( navigation.page() == Page::Drive ) {
+        if ( back ) {
+          if ( drive_editing )
+            drive_editing = false;
+          else
+            navigation.show( Page::TrackEffects );
+        } else if ( !drive_editing &&
+                    ( up || down || repeat_up || repeat_down ) ) {
+          drive_parameter =
+            ( drive_parameter + ( up || repeat_up ? 2 : 1 ) ) % 3;
+        } else if ( confirm ) {
+          drive_editing = !drive_editing;
+        } else if ( drive_editing &&
+                    ( left || right || up || down || repeat_left ||
+                      repeat_right || repeat_up || repeat_down ) ) {
+          const int fine = right || repeat_right ? 1
+                           : left || repeat_left ? -1
+                                                 : 0;
+          const int coarse = up || repeat_up ? 1 : down || repeat_down ? -1 : 0;
+          lock();
+          Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
+                          ? *tracks.tracks[mixer_item]
+                          : tracks.master;
+          auto settings =
+            bus.drive_settings( static_cast<size_t>( effect_slot ) );
+          if ( drive_parameter == 0 )
+            settings.drive += fine + coarse * 10;
+          else if ( drive_parameter == 1 )
+            settings.mix += fine + coarse * 10;
+          else
+            settings.post_gain_db += fine + coarse * 5;
+          bus.set_drive_settings( static_cast<size_t>( effect_slot ),
+                                  settings );
           unlock();
         }
       } else if ( navigation.page() == Page::Equalizer ) {
@@ -1957,6 +2007,7 @@ int Application::run() {
                     tracks.master.set_compressor_settings( slot, {} );
                     tracks.master.set_equalizer_settings( slot, {} );
                     tracks.master.set_sidechain_settings( slot, {} );
+                    tracks.master.set_drive_settings( slot, {} );
                   }
                   mixer_item =
                     std::min( mixer_item, static_cast<int>( track_count ) );
@@ -2006,6 +2057,7 @@ int Application::run() {
                       bus->set_compressor_settings( slot, {} );
                       bus->set_equalizer_settings( slot, {} );
                       bus->set_sidechain_settings( slot, {} );
+                      bus->set_drive_settings( slot, {} );
                     }
                   }
                   if ( project.multi ) {
@@ -2032,6 +2084,10 @@ int Application::run() {
                         for ( size_t slot = 0; slot < 4; ++slot )
                           tracks.tracks[i]->set_sidechain_settings(
                             slot, project.track_sidechain[i][slot] );
+                      if ( i < project.track_drive.size() )
+                        for ( size_t slot = 0; slot < 4; ++slot )
+                          tracks.tracks[i]->set_drive_settings(
+                            slot, project.track_drive[i][slot] );
                     }
                     std::array<Effect, 4> effects{};
                     for ( size_t slot = 0; slot < effects.size(); ++slot )
@@ -2050,6 +2106,9 @@ int Application::run() {
                     for ( size_t slot = 0; slot < 4; ++slot )
                       tracks.master.set_sidechain_settings(
                         slot, project.master_sidechain[slot] );
+                    for ( size_t slot = 0; slot < 4; ++slot )
+                      tracks.master.set_drive_settings(
+                        slot, project.master_drive[slot] );
                   }
                   tracks.master.set_master_db( project.master_db );
                   tracks.master.set_muted( project.master_muted );
@@ -3039,6 +3098,14 @@ int Application::run() {
       screen_state.sidechain_editing = sidechain_editing;
       screen_state.compressor_meters =
         bus.take_effect_meters( static_cast<size_t>( effect_slot ) );
+    } else if ( navigation.page() == Page::Drive ) {
+      Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
+                      ? *tracks.tracks[mixer_item]
+                      : tracks.master;
+      screen_state.drive_settings =
+        bus.drive_settings( static_cast<size_t>( effect_slot ) );
+      screen_state.drive_parameter = drive_parameter;
+      screen_state.drive_editing = drive_editing;
     }
     screen_state.selected_soundmaker = tracks.selected;
     screen_state.soundmaker_count = tracks.soundmakers.size();

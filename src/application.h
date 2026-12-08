@@ -82,6 +82,8 @@ private:
   bool equalizer_editing = false;
   int sidechain_parameter = 0;
   bool sidechain_editing = false;
+  int drive_parameter = 0;
+  bool drive_editing = false;
   size_t sequence_row = 0, sequence_column = 0;
   size_t sequence_append_target = 0;
   size_t zoom_steps = AudioSoundmaker::ticks_per_bar;

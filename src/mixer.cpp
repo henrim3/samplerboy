@@ -108,6 +108,18 @@ SidechainSettings Mixer::sidechain_settings( size_t slot ) const {
            _sidechain_attack_ms.at( slot ).load(),
            _sidechain_release_ms.at( slot ).load() };
 }
+DriveSettings Mixer::drive_settings( size_t slot ) const {
+  return { _drive.at( slot ).load(), _drive_mix.at( slot ).load(),
+           _drive_post_gain_db.at( slot ).load() };
+}
+void Mixer::set_drive_settings( size_t slot, const DriveSettings & settings ) {
+  const int post_gain = std::clamp( settings.post_gain_db, -24, 24 );
+  _drive.at( slot ).store( std::clamp( settings.drive, 0, 100 ) );
+  _drive_mix.at( slot ).store( std::clamp( settings.mix, 0, 100 ) );
+  _drive_post_gain_db.at( slot ).store( post_gain );
+  _drive_post_gain.at( slot ).store(
+    static_cast<int>( std::pow( 10.0, post_gain / 20.0 ) * 1000000 ) );
+}
 void Mixer::set_sidechain_settings( size_t slot,
                                     const SidechainSettings & settings ) {
   const int attack = std::clamp( settings.attack_ms, 1, 100 );
@@ -135,6 +147,8 @@ void Mixer::process( float * stereo, size_t frames,
   std::array<float, 4> input_peaks{}, reduction_peaks{}, output_peaks{};
   std::array<float, 4> sidechain_attack{}, sidechain_release{};
   std::array<int, 4> sidechain_threshold{}, sidechain_ratio{};
+  std::array<float, 4> drive{}, drive_mix{}, drive_post_gain{}, drive_amount{},
+    drive_normalization{};
   for ( size_t slot = 0; slot < _effects.size(); ++slot ) {
     pre_gain[slot] =
       _pre_gain[slot].load( std::memory_order_relaxed ) / 1000000.0f;
@@ -156,6 +170,13 @@ void Mixer::process( float * stereo, size_t frames,
     sidechain_release[slot] =
       _sidechain_release_coefficient[slot].load( std::memory_order_relaxed ) /
       1000000.0f;
+    drive[slot] = _drive[slot].load( std::memory_order_relaxed ) / 100.0f;
+    drive_mix[slot] =
+      _drive_mix[slot].load( std::memory_order_relaxed ) / 100.0f;
+    drive_post_gain[slot] =
+      _drive_post_gain[slot].load( std::memory_order_relaxed ) / 1000000.0f;
+    drive_amount[slot] = 1.0f + drive[slot] * 19.0f;
+    drive_normalization[slot] = std::tanh( drive_amount[slot] );
   }
   std::array<std::array<std::array<float, 5>, 3>, 4> eq_coefficients{};
   for ( size_t slot = 0; slot < _effects.size(); ++slot )
@@ -235,6 +256,16 @@ void Mixer::process( float * stereo, size_t frames,
         r *= gain * post_gain[slot];
         output_peaks[slot] = std::max(
           output_peaks[slot], std::max( std::abs( l ), std::abs( r ) ) );
+      } else if ( _effects[slot] == Effect::Drive ) {
+        const float wet = drive_mix[slot];
+        if ( drive[slot] > 0 ) {
+          l = ( ( 1.0f - wet ) * l + wet * std::tanh( l * drive_amount[slot] ) /
+                                       drive_normalization[slot] );
+          r = ( ( 1.0f - wet ) * r + wet * std::tanh( r * drive_amount[slot] ) /
+                                       drive_normalization[slot] );
+        }
+        l *= drive_post_gain[slot];
+        r *= drive_post_gain[slot];
       }
     }
     if ( muted() || !audible )

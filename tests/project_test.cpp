@@ -68,7 +68,7 @@ int main() {
   Project effects;
   effects.multi = true;
   effects.track_gains = { 0, -6 };
-  effects.track_effects = { { 1, 2, 0, 0 }, { 0, 1, 0, 0 } };
+  effects.track_effects = { { 1, 2, 5, 0 }, { 0, 1, 0, 0 } };
   effects.track_pre_gain = { { 12, 0, 0, 0 }, { 0, -3, 0, 0 } };
   effects.track_compressor = { { CompressorSettings{},
                                  { -24, 80, 5, 250, 3 },
@@ -77,13 +77,20 @@ int main() {
                                { CompressorSettings{}, CompressorSettings{},
                                  CompressorSettings{}, CompressorSettings{} } };
   effects.master_effects = { 1, 0, 0, 0 };
+  effects.master_effects[0] = static_cast<int>( Effect::Drive );
   effects.master_pre_gain = { 6, 0, 0, 0 };
   effects.master_compressor[0] = { -30, 60, 2, 400, -2 };
+  effects.track_drive.resize( 2 );
+  effects.track_drive[0][2] = { 72, 38, -4 };
+  effects.master_drive[0] = { 91, 67, 8 };
   auto effects_path = dir / "effects.samplerboy";
   assert( save_project( effects_path, effects, error ) );
   Project restored_effects;
   assert( read_project( effects_path, restored_effects, error ) );
   assert( restored_effects.track_effects == effects.track_effects );
+  assert( restored_effects.track_drive[0][2].drive == 72 &&
+          restored_effects.track_drive[0][2].mix == 38 &&
+          restored_effects.track_drive[0][2].post_gain_db == -4 );
   assert( restored_effects.track_pre_gain == effects.track_pre_gain );
   assert( restored_effects.track_compressor[0][1].threshold_db == -24 &&
           restored_effects.track_compressor[0][1].ratio_tenths == 80 &&
@@ -91,6 +98,9 @@ int main() {
           restored_effects.track_compressor[0][1].release_ms == 250 &&
           restored_effects.track_compressor[0][1].post_gain_db == 3 );
   assert( restored_effects.master_effects == effects.master_effects );
+  assert( restored_effects.master_drive[0].drive == 91 &&
+          restored_effects.master_drive[0].mix == 67 &&
+          restored_effects.master_drive[0].post_gain_db == 8 );
   assert( restored_effects.master_pre_gain == effects.master_pre_gain );
   assert( restored_effects.master_compressor[0].threshold_db == -30 &&
           restored_effects.master_compressor[0].ratio_tenths == 60 &&
@@ -154,7 +164,7 @@ int main() {
   assert( restored.chop_link() && old_valid.sound.chop_link );
   assert( restored.cherry_regions().size() == 2 );
   assert( restored.cherry_regions()[1].first == 3 );
-  assert( restored.stretch_mode() == StretchMode::Percent );
+  assert( restored.stretch_mode() == StretchMode::Off );
   assert( restored.stretch_algorithm() == StretchAlgorithm::Granular );
   assert( restored.stretch_percent() == 125 );
   assert( restored.event_length( 1, 12 ) == 8 );

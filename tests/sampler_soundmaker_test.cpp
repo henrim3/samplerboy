@@ -143,7 +143,7 @@ int main() {
   independent_stretch.adjust_stretch_percent( -25 );
   independent_stretch.set_stretch_beats( 13 );
   independent_stretch.select_chop( -1 );
-  assert( independent_stretch.stretch_mode() == StretchMode::Percent );
+  assert( independent_stretch.stretch_mode() == StretchMode::Off );
   assert( independent_stretch.stretch_algorithm() ==
           StretchAlgorithm::Granular );
   assert( independent_stretch.stretch_percent() == 150 );

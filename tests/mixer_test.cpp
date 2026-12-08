@@ -166,4 +166,16 @@ int main() {
   assert( compressor_meters.output > 1.9f );
   compressor.set_pre_gain_db( 0, 100 );
   assert( compressor.pre_gain_db( 0 ) == 24 );
+
+  Mixer drive;
+  drive.set_effect( 0, Effect::Drive );
+  drive.set_drive_settings( 0, { 100, 50, 6 } );
+  float driven[]{ 0.5f, -0.5f };
+  drive.process( driven, 1 );
+  assert( driven[0] > 1.4f && driven[0] < 1.6f );
+  assert( std::abs( driven[0] + driven[1] ) < 0.001f );
+  drive.set_drive_settings( 0, { -1, 101, 30 } );
+  const auto drive_settings = drive.drive_settings( 0 );
+  assert( drive_settings.drive == 0 && drive_settings.mix == 100 &&
+          drive_settings.post_gain_db == 24 );
 }

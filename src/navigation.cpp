@@ -66,6 +66,8 @@ const char * page_title( Page page ) {
       return "Equalizer";
     case Page::Sidechain:
       return "Sidechain";
+    case Page::Drive:
+      return "Drive";
     case Page::FileExplorer:
       return "File Explorer";
   }
