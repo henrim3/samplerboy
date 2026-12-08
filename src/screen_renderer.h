@@ -72,6 +72,7 @@ struct ScreenState {
   bool multisampler_pitch_editing = false, multisampler_pitch_mixed = false;
   int load_option = 0;
   bool load_append_available = false;
+  bool load_replace_available = false;
   bool lazy_chop_edit = false;
   std::vector<size_t> chop_markers;
   size_t chop_marker_selected = 0, chop_cursor = 0;

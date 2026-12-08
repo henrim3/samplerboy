@@ -136,8 +136,8 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                 multisampler_main, multisampler_names, multisampler_pitches,
                 multisampler_playing, multisampler_item, multisampler_pitch,
                 multisampler_pitch_editing, multisampler_pitch_mixed,
-                load_option, load_append_available, lazy_chop_edit,
-                chop_markers, chop_marker_selected, chop_cursor,
+                load_option, load_append_available, load_replace_available,
+                lazy_chop_edit, chop_markers, chop_marker_selected, chop_cursor,
                 limiter_pre_gain, limiter_editing, limiter_meters,
                 compressor_settings, compressor_parameter, compressor_editing,
                 compressor_meters, equalizer_settings, equalizer_band,
@@ -281,20 +281,26 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
       line( 30, "(empty)" );
     if ( popup ) {
       menu_box( renderer, 72, 92 );
-      line( 80, "Load sample to:" );
+      line( 80, load_replace_available ? "Replace sample with:"
+                                       : "Load sample to:" );
       const char * options_with_current[] = { "Current multisampler",
                                               "New multisampler",
                                               "New chromatic", "New sampler" };
       const char * options_without_current[] = {
         "New multisampler", "New chromatic", "New sampler" };
-      const int count = load_append_available ? 4 : 3;
+      const int count = load_replace_available  ? 1
+                        : load_append_available ? 4
+                                                : 3;
       for ( int option = 0; option < count; ++option )
         line( 96.0f + option * 16,
               std::string( load_option == option ? "> " : "  " ) +
-                ( load_append_available ? options_with_current[option]
-                                        : options_without_current[option] ) );
+                ( load_replace_available  ? "Replace"
+                  : load_append_available ? options_with_current[option]
+                                          : options_without_current[option] ) );
       if ( show_controls )
-        line( 152, "Up/Down: Choose  A: Load  B: Cancel" );
+        line( 152, load_replace_available
+                     ? "A: Replace  B: Cancel"
+                     : "Up/Down: Choose  A: Load  B: Cancel" );
     }
     line( show_controls ? 202 : 220,
           message.empty() ? explorer.message() : message );
@@ -480,16 +486,20 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
           if ( !state.chromatic )
             line( 112,
                   std::string( menu_item == 1 ? "> " : "  " ) + "Add sample" );
-          const int stretch_item = state.chromatic ? 1 : 2;
-          const int rename_item = state.chromatic ? 2 : 3;
-          const int delete_item = state.chromatic ? 3 : 4;
+          const int replace_item = state.chromatic ? 1 : 2;
+          const int stretch_item = state.chromatic ? 2 : 3;
+          const int rename_item = state.chromatic ? 3 : 4;
+          const int delete_item = state.chromatic ? 4 : 5;
           line( state.chromatic ? 112 : 128,
+                std::string( menu_item == replace_item ? "> " : "  " ) +
+                  "Replace sample" );
+          line( state.chromatic ? 128 : 144,
                 std::string( menu_item == stretch_item ? "> " : "  " ) +
                   "Time Stretch" );
-          line( state.chromatic ? 128 : 144,
+          line( state.chromatic ? 144 : 160,
                 std::string( menu_item == rename_item ? "> " : "  " ) +
                   "Rename: " + soundmaker_name );
-          line( state.chromatic ? 144 : 160,
+          line( state.chromatic ? 160 : 176,
                 std::string( menu_item == delete_item ? "> " : "  " ) +
                   "Delete soundmaker" );
         } else {
@@ -632,7 +642,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
       const int poly_item = sampler ? link_item + 1 : 1;
       const int sample_rate_item = sampler ? poly_item + 1 : -1;
       const int stretch_page_item = state.multisampler
-                                      ? ( state.chromatic ? 1 : 2 )
+                                      ? ( state.chromatic ? 2 : 3 )
                                       : poly_item + 1 + ( sampler ? 1 : 0 );
       const int select_chops_item = menu_shift ? 0 : -1;
       const int cherry_item = state.multisampler ? -1 : stretch_page_item + 1;
@@ -653,7 +663,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                                           : -1;
       const int rename_soundmaker_item =
         state.multisampler
-          ? ( state.chromatic ? 2 : 3 )
+          ? ( state.chromatic ? 3 : 4 )
           : cherry_item + 1 + ( extract_chop_item >= 0 ) +
               ( delete_chop_item >= 0 ) + ( delete_all_chops_item >= 0 );
       const int delete_soundmaker_item = rename_soundmaker_item + 1;

@@ -22,5 +22,3 @@
 - option to replace samples in multisampler/chromatic soundmaker
 - split up application.cpp for different pages etc
 - add bounce features
-- add follow sequencer playhead option
-- sort open projects by descending updated at by default
