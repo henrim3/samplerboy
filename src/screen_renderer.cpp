@@ -185,7 +185,8 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                 selected_chop_attack_mixed, selected_chop_release_mixed,
                 selected_chop_gain_mixed, track_mutes, track_solos,
                 master_muted, mixer_control, mixer_editing, bounce_target,
-                bounce_item, bounce_effects, bounce_sequence] = state;
+                bounce_item, bounce_effects, bounce_sequence, clipper_settings,
+                clipper_parameter, clipper_editing, clipper_meters] = state;
   if ( navigation.page() == Page::Chop && sampler &&
        chop_mode != ChopMode::Lazy && !lazy_chop_edit ) {
     if ( _preview_sampler != sampler ||
@@ -220,6 +221,8 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
   const auto effect_meters = navigation.page() == Page::Compressor ||
                                  navigation.page() == Page::Sidechain
                                ? compressor_meters
+                             : navigation.page() == Page::Clipper
+                               ? clipper_meters
                                : limiter_meters;
   _effect_meter.input = decay( _effect_meter.input, effect_meters.input );
   _effect_meter.reduction_db =
@@ -403,7 +406,8 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
               navigation.page() == Page::Compressor ||
               navigation.page() == Page::Equalizer ||
               navigation.page() == Page::Sidechain ||
-              navigation.page() == Page::Drive ) {
+              navigation.page() == Page::Drive ||
+              navigation.page() == Page::Clipper ) {
     draw_mixer_screens( renderer, navigation, state, _meter, _effect_meter );
   } else
     line( 110, navigation.title() );

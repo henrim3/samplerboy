@@ -17,6 +17,7 @@ enum class Page {
   Equalizer,
   Sidechain,
   Drive,
+  Clipper,
   FileExplorer,
   Bounce
 };

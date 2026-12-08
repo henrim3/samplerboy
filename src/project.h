@@ -28,6 +28,7 @@ struct Project {
   std::vector<std::array<EqualizerSettings, 4>> track_equalizer;
   std::vector<std::array<SidechainSettings, 4>> track_sidechain;
   std::vector<std::array<DriveSettings, 4>> track_drive;
+  std::vector<std::array<ClipperSettings, 4>> track_clipper;
   std::array<int, 4> master_effects{};
   std::array<bool, 4> master_effect_enabled{ true, true, true, true };
   std::array<int, 4> master_pre_gain{};
@@ -35,6 +36,7 @@ struct Project {
   std::array<EqualizerSettings, 4> master_equalizer{};
   std::array<SidechainSettings, 4> master_sidechain{};
   std::array<DriveSettings, 4> master_drive{};
+  std::array<ClipperSettings, 4> master_clipper{};
   std::vector<Project> soundmakers;
   std::vector<Project> pads;
   std::string name;

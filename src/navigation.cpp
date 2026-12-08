@@ -68,6 +68,8 @@ const char * page_title( Page page ) {
       return "Sidechain";
     case Page::Drive:
       return "Drive";
+    case Page::Clipper:
+      return "Clipper";
     case Page::FileExplorer:
       return "File Explorer";
     case Page::Bounce:

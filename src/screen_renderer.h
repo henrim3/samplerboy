@@ -113,6 +113,10 @@ struct ScreenState {
   int bounce_target = 0, bounce_item = 0;
   bool bounce_effects = true;
   bool bounce_sequence = false;
+  ClipperSettings clipper_settings;
+  int clipper_parameter = 0;
+  bool clipper_editing = false;
+  EffectMeters clipper_meters;
 };
 
 class ScreenRenderer {

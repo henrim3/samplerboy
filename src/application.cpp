@@ -17,6 +17,7 @@ static void copy_effects( const Mixer & source, Mixer & target ) {
     target.set_equalizer_settings( slot, source.equalizer_settings( slot ) );
     target.set_sidechain_settings( slot, source.sidechain_settings( slot ) );
     target.set_drive_settings( slot, source.drive_settings( slot ) );
+    target.set_clipper_settings( slot, source.clipper_settings( slot ) );
   }
 }
 
@@ -92,6 +93,7 @@ int Application::run() {
       tracks.master.set_pre_gain_db( slot, 0 );
       tracks.master.set_compressor_settings( slot, {} );
       tracks.master.set_drive_settings( slot, {} );
+      tracks.master.set_clipper_settings( slot, {} );
     }
     unlock();
     has_soundmaker = sampler = multi_sampler = false;
@@ -786,6 +788,10 @@ int Application::run() {
                 for ( size_t slot = 0; slot < drive.size(); ++slot )
                   drive[slot] = bus->drive_settings( slot );
                 project.track_drive.push_back( drive );
+                std::array<ClipperSettings, 4> clipper{};
+                for ( size_t slot = 0; slot < clipper.size(); ++slot )
+                  clipper[slot] = bus->clipper_settings( slot );
+                project.track_clipper.push_back( clipper );
               }
               for ( size_t slot = 0; slot < project.master_effects.size();
                     ++slot )
@@ -815,6 +821,10 @@ int Application::run() {
                     ++slot )
                 project.master_drive[slot] =
                   tracks.master.drive_settings( slot );
+              for ( size_t slot = 0; slot < project.master_clipper.size();
+                    ++slot )
+                project.master_clipper[slot] =
+                  tracks.master.clipper_settings( slot );
               lock();
               for ( const auto & maker : tracks.soundmakers ) {
                 Project saved;
@@ -1778,6 +1788,10 @@ int Application::run() {
             drive_parameter = 0;
             drive_editing = false;
             navigation.show( Page::Drive );
+          } else if ( effect == Effect::Clipper ) {
+            clipper_parameter = 0;
+            clipper_editing = false;
+            navigation.show( Page::Clipper );
           }
         } else if ( confirm ) {
           lock();
@@ -1796,7 +1810,7 @@ int Application::run() {
         if ( back )
           navigation.show( Page::TrackEffects );
         else if ( up || down || repeat_up || repeat_down )
-          effect_option = ( effect_option + ( up || repeat_up ? 5 : 1 ) ) % 6;
+          effect_option = ( effect_option + ( up || repeat_up ? 6 : 1 ) ) % 7;
         else if ( confirm ) {
           lock();
           Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
@@ -1816,6 +1830,8 @@ int Application::run() {
                       ? "Sidechain added"
                     : effect_option == static_cast<int>( Effect::Drive )
                       ? "Drive added"
+                    : effect_option == static_cast<int>( Effect::Clipper )
+                      ? "Clipper added"
                       : "Effect removed";
         }
       } else if ( navigation.page() == Page::Limiter ) {
@@ -1971,6 +1987,46 @@ int Application::run() {
             settings.post_gain_db += fine + coarse * 5;
           bus.set_drive_settings( static_cast<size_t>( effect_slot ),
                                   settings );
+          unlock();
+        }
+      } else if ( navigation.page() == Page::Clipper ) {
+        if ( back ) {
+          if ( clipper_editing )
+            clipper_editing = false;
+          else
+            navigation.show( Page::TrackEffects );
+        } else if ( !clipper_editing &&
+                    ( up || down || repeat_up || repeat_down ) ) {
+          clipper_parameter =
+            ( clipper_parameter + ( up || repeat_up ? 2 : 1 ) ) % 3;
+        } else if ( confirm ) {
+          clipper_editing = !clipper_editing;
+        } else if ( clipper_editing &&
+                    ( left || right || up || down || repeat_left ||
+                      repeat_right || repeat_up || repeat_down ) ) {
+          const int fine = right || repeat_right ? 1
+                           : left || repeat_left ? -1
+                                                 : 0;
+          const int coarse = up || repeat_up ? 1 : down || repeat_down ? -1 : 0;
+          lock();
+          Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
+                          ? *tracks.tracks[mixer_item]
+                          : tracks.master;
+          if ( clipper_parameter == 0 )
+            bus.set_pre_gain_db(
+              static_cast<size_t>( effect_slot ),
+              bus.pre_gain_db( static_cast<size_t>( effect_slot ) ) + fine +
+                coarse * 5 );
+          else {
+            auto settings =
+              bus.clipper_settings( static_cast<size_t>( effect_slot ) );
+            if ( clipper_parameter == 1 )
+              settings.ceiling_db += fine + coarse * 5;
+            else
+              settings.post_gain_db += fine + coarse * 5;
+            bus.set_clipper_settings( static_cast<size_t>( effect_slot ),
+                                      settings );
+          }
           unlock();
         }
       } else if ( navigation.page() == Page::Equalizer ) {
@@ -2405,6 +2461,7 @@ int Application::run() {
                       bus->set_equalizer_settings( slot, {} );
                       bus->set_sidechain_settings( slot, {} );
                       bus->set_drive_settings( slot, {} );
+                      bus->set_clipper_settings( slot, {} );
                     }
                   }
                   if ( project.multi ) {
@@ -2439,6 +2496,10 @@ int Application::run() {
                         for ( size_t slot = 0; slot < 4; ++slot )
                           tracks.tracks[i]->set_drive_settings(
                             slot, project.track_drive[i][slot] );
+                      if ( i < project.track_clipper.size() )
+                        for ( size_t slot = 0; slot < 4; ++slot )
+                          tracks.tracks[i]->set_clipper_settings(
+                            slot, project.track_clipper[i][slot] );
                     }
                     std::array<Effect, 4> effects{};
                     for ( size_t slot = 0; slot < effects.size(); ++slot )
@@ -2463,6 +2524,9 @@ int Application::run() {
                     for ( size_t slot = 0; slot < 4; ++slot )
                       tracks.master.set_drive_settings(
                         slot, project.master_drive[slot] );
+                    for ( size_t slot = 0; slot < 4; ++slot )
+                      tracks.master.set_clipper_settings(
+                        slot, project.master_clipper[slot] );
                   }
                   tracks.master.set_master_db( project.master_db );
                   tracks.master.set_muted( project.master_muted );
@@ -3708,6 +3772,18 @@ int Application::run() {
         bus.drive_settings( static_cast<size_t>( effect_slot ) );
       screen_state.drive_parameter = drive_parameter;
       screen_state.drive_editing = drive_editing;
+    } else if ( navigation.page() == Page::Clipper ) {
+      Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
+                      ? *tracks.tracks[mixer_item]
+                      : tracks.master;
+      screen_state.limiter_pre_gain =
+        bus.pre_gain_db( static_cast<size_t>( effect_slot ) );
+      screen_state.clipper_settings =
+        bus.clipper_settings( static_cast<size_t>( effect_slot ) );
+      screen_state.clipper_parameter = clipper_parameter;
+      screen_state.clipper_editing = clipper_editing;
+      screen_state.clipper_meters =
+        bus.take_effect_meters( static_cast<size_t>( effect_slot ) );
     }
     screen_state.selected_soundmaker = tracks.selected;
     screen_state.soundmaker_count = tracks.soundmakers.size();

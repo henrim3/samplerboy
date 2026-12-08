@@ -9,7 +9,8 @@ enum class Effect : int {
   Compressor,
   Equalizer,
   Sidechain,
-  Drive
+  Drive,
+  Clipper
 };
 
 struct CompressorSettings {
@@ -36,6 +37,11 @@ struct SidechainSettings {
 struct DriveSettings {
   int drive = 50;
   int mix = 100;
+  int post_gain_db = 0;
+};
+
+struct ClipperSettings {
+  int ceiling_db = -1;
   int post_gain_db = 0;
 };
 
@@ -107,6 +113,8 @@ public:
                                const SidechainSettings & settings );
   DriveSettings drive_settings( size_t slot ) const;
   void set_drive_settings( size_t slot, const DriveSettings & settings );
+  ClipperSettings clipper_settings( size_t slot ) const;
+  void set_clipper_settings( size_t slot, const ClipperSettings & settings );
   EffectMeters take_effect_meters( size_t slot );
   void process( float * stereo, size_t frames,
                 const float * const * sidechains = nullptr,
@@ -136,6 +144,9 @@ private:
   std::array<float, 4> _sidechain_envelope{};
   std::array<std::atomic<int>, 4> _drive{}, _drive_mix{}, _drive_post_gain_db{},
     _drive_post_gain{ 1000000, 1000000, 1000000, 1000000 };
+  std::array<std::atomic<int>, 4> _clipper_ceiling_db{ -1, -1, -1, -1 },
+    _clipper_ceiling{ 891251, 891251, 891251, 891251 }, _clipper_post_gain_db{},
+    _clipper_post_gain{ 1000000, 1000000, 1000000, 1000000 };
   struct EqCoefficients {
     std::array<std::atomic<int>, 5> value{ 1000000, 0, 0, 0, 0 };
   };

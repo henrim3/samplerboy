@@ -115,6 +115,7 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
                           : effects[slot] == Effect::Equalizer  ? "3-Band EQ"
                           : effects[slot] == Effect::Sidechain  ? "Sidechain"
                           : effects[slot] == Effect::Drive      ? "Drive"
+                          : effects[slot] == Effect::Clipper    ? "Clipper"
                                                                 : "Empty";
       line(
         68.0f + slot * 28,
@@ -138,6 +139,8 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
           std::string( state.effect_option == 4 ? "> " : "  " ) + "Sidechain" );
     line( 188,
           std::string( state.effect_option == 5 ? "> " : "  " ) + "Drive" );
+    line( 208,
+          std::string( state.effect_option == 6 ? "> " : "  " ) + "Clipper" );
     if ( state.show_controls )
       line( 220, "Up/Down: Choose  A: Add  B: Back" );
   } else if ( navigation.page() == Page::Limiter ) {
@@ -349,6 +352,48 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
     if ( state.show_controls )
       line( 220, state.drive_editing
                    ? "L/R: Fine  U/D: Coarse  A: Done  B: Back"
+                   : "U/D: Parameter  A: Edit  B: Effects" );
+  } else if ( navigation.page() == Page::Clipper ) {
+    line( 4, "Clipper" );
+    const std::array<std::string, 3> parameters{
+      "Input gain: " + std::to_string( state.limiter_pre_gain ) + " dB",
+      "Ceiling: " + std::to_string( state.clipper_settings.ceiling_db ) +
+        " dBFS",
+      "Output gain: " + std::to_string( state.clipper_settings.post_gain_db ) +
+        " dB" };
+    for ( size_t i = 0; i < parameters.size(); ++i )
+      line( 28.0f + i * 17,
+            std::string( state.clipper_parameter == static_cast<int>( i )
+                           ? ( state.clipper_editing ? "* " : "> " )
+                           : "  " ) +
+              parameters[i] );
+    const float input_db = meter_db( effect_meter.input );
+    const float output_db = meter_db( effect_meter.output );
+    const std::array<std::string, 3> labels{ "INPUT", "CLIP", "OUTPUT" };
+    const std::array<float, 3> values{
+      std::clamp( ( input_db + 60 ) / 66, 0.0f, 1.0f ),
+      std::clamp( effect_meter.reduction_db / 24.0f, 0.0f, 1.0f ),
+      std::clamp( ( output_db + 60 ) / 66, 0.0f, 1.0f ) };
+    const std::array<int, 3> readings{
+      static_cast<int>( input_db ),
+      static_cast<int>( effect_meter.reduction_db ),
+      static_cast<int>( output_db ) };
+    for ( size_t i = 0; i < labels.size(); ++i ) {
+      const float y = 100.0f + i * 27;
+      SDL_SetRenderDrawColor( renderer, 45, 50, 58, 255 );
+      SDL_FRect background{ 86, y, 150, 10 };
+      SDL_RenderFillRect( renderer, &background );
+      SDL_SetRenderDrawColor( renderer, 80, 220, 125, 255 );
+      SDL_FRect fill{ 86, y, 150 * values[i], 10 };
+      SDL_RenderFillRect( renderer, &fill );
+      SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+      SDL_RenderDebugText( renderer, 4, y, labels[i].c_str() );
+      SDL_RenderDebugText( renderer, 246, y,
+                           ( std::to_string( readings[i] ) + " dB" ).c_str() );
+    }
+    if ( state.show_controls )
+      line( 220, state.clipper_editing
+                   ? "L/R Fine  U/D Coarse  A: Done  B: Back"
                    : "U/D: Parameter  A: Edit  B: Effects" );
   }
 }

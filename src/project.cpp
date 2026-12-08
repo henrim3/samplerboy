@@ -75,7 +75,7 @@ bool valid_project_name( const std::string & name ) {
 
 static void write_single( std::ostream & out, const Project & project ) {
   const auto & s = project.sound;
-  out << "SAMPLERBOY 34\n"
+  out << "SAMPLERBOY 35\n"
       << std::quoted( project.name ) << '\n'
       << project.sampler << ' ' << project.multisampler << ' '
       << project.chromatic << ' ' << s.start << ' ' << s.end << ' ' << s.pitch
@@ -178,6 +178,8 @@ bool save_project( const std::filesystem::path & path, const Project & project,
            project.track_sidechain.size() != project.track_gains.size() ) ||
          ( !project.track_drive.empty() &&
            project.track_drive.size() != project.track_gains.size() ) ||
+         ( !project.track_clipper.empty() &&
+           project.track_clipper.size() != project.track_gains.size() ) ||
          project.soundmakers.size() > 256 ||
          ( !project.soundmakers.empty() &&
            project.selected >= project.soundmakers.size() ) ||
@@ -192,12 +194,12 @@ bool save_project( const std::filesystem::path & path, const Project & project,
       }
     for ( const auto & slots : project.track_effects )
       for ( int effect : slots )
-        if ( effect < 0 || effect > 5 ) {
+        if ( effect < 0 || effect > 6 ) {
           error = "Invalid track effect";
           return false;
         }
     for ( int effect : project.master_effects )
-      if ( effect < 0 || effect > 5 ) {
+      if ( effect < 0 || effect > 6 ) {
         error = "Invalid master effect";
         return false;
       }
@@ -272,6 +274,21 @@ bool save_project( const std::filesystem::path & path, const Project & project,
         error = "Invalid master drive settings";
         return false;
       }
+    auto valid_clipper = []( const ClipperSettings & settings ) {
+      return settings.ceiling_db >= -24 && settings.ceiling_db <= 0 &&
+             settings.post_gain_db >= -24 && settings.post_gain_db <= 24;
+    };
+    for ( const auto & slots : project.track_clipper )
+      for ( const auto & settings : slots )
+        if ( !valid_clipper( settings ) ) {
+          error = "Invalid clipper settings";
+          return false;
+        }
+    for ( const auto & settings : project.master_clipper )
+      if ( !valid_clipper( settings ) ) {
+        error = "Invalid master clipper settings";
+        return false;
+      }
     for ( const auto & slots : project.track_pre_gain )
       for ( int db : slots )
         if ( db < -24 || db > 24 ) {
@@ -338,7 +355,7 @@ bool save_project( const std::filesystem::path & path, const Project & project,
     return false;
   }
   if ( project.multi ) {
-    out << "SAMPLERBOY 34\n"
+    out << "SAMPLERBOY 35\n"
         << project.soundmakers.size() << ' ' << project.track_gains.size()
         << ' ' << project.selected << ' ' << project.master_db << '\n';
     for ( int gain : project.track_gains )
@@ -441,6 +458,19 @@ bool save_project( const std::filesystem::path & path, const Project & project,
     for ( const auto & settings : project.master_drive )
       write_drive( settings );
     out << '\n';
+    auto write_clipper = [&]( const ClipperSettings & settings ) {
+      out << settings.ceiling_db << ' ' << settings.post_gain_db << ' ';
+    };
+    for ( size_t track = 0; track < project.track_gains.size(); ++track ) {
+      for ( size_t slot = 0; slot < 4; ++slot )
+        write_clipper( project.track_clipper.empty()
+                         ? ClipperSettings{}
+                         : project.track_clipper[track][slot] );
+      out << '\n';
+    }
+    for ( const auto & settings : project.master_clipper )
+      write_clipper( settings );
+    out << '\n';
     for ( const auto & maker : project.soundmakers ) {
       std::ostringstream payload( std::ios::binary | std::ios::out );
       write_single( payload, maker );
@@ -492,7 +522,7 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
   if ( !( in >> magic >> version ) || magic != "SAMPLERBOY" )
     return fail();
   in >> std::ws;
-  const bool multi_v34 = version == 34 && in.peek() >= '0' && in.peek() <= '9';
+  const bool multi_v34 = version >= 34 && in.peek() >= '0' && in.peek() <= '9';
   if ( version == 5 || version == 6 || version == 7 || version == 8 ||
        version == 13 || version == 20 || version == 21 || version == 22 ||
        version == 23 || version == 24 || version == 25 || version == 29 ||
@@ -533,14 +563,16 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
       for ( auto & slots : candidate.track_effects )
         for ( auto & effect : slots )
           if ( !( in >> effect ) || effect < 0 ||
-               effect > ( version >= 32   ? 5
+               effect > ( version >= 35   ? 6
+                          : version >= 32 ? 5
                           : version >= 29 ? 4
                           : version >= 23 ? 3
                                           : 2 ) )
             return fail();
       for ( auto & effect : candidate.master_effects )
         if ( !( in >> effect ) || effect < 0 ||
-             effect > ( version >= 32   ? 5
+             effect > ( version >= 35   ? 6
+                        : version >= 32 ? 5
                         : version >= 29 ? 4
                         : version >= 23 ? 3
                                         : 2 ) )
@@ -653,6 +685,21 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
           if ( !read_drive( settings ) )
             return fail();
       }
+      if ( version >= 35 ) {
+        candidate.track_clipper.resize( buses );
+        auto read_clipper = [&]( ClipperSettings & settings ) {
+          return in >> settings.ceiling_db >> settings.post_gain_db &&
+                 settings.ceiling_db >= -24 && settings.ceiling_db <= 0 &&
+                 settings.post_gain_db >= -24 && settings.post_gain_db <= 24;
+        };
+        for ( auto & slots : candidate.track_clipper )
+          for ( auto & settings : slots )
+            if ( !read_clipper( settings ) )
+              return fail();
+        for ( auto & settings : candidate.master_clipper )
+          if ( !read_clipper( settings ) )
+            return fail();
+      }
     }
     for ( size_t i = 0; i < makers; ++i ) {
       size_t route, length, group = 0;
@@ -702,7 +749,7 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
          version != 8 && version != 9 && version != 10 && version != 11 &&
          version != 12 && version != 14 && version != 15 && version != 16 &&
          version != 17 && version != 18 && version != 19 && version != 26 &&
-         version != 27 && version != 28 && version != 34 ) ||
+         version != 27 && version != 28 && version != 34 && version != 35 ) ||
        !( in >> std::quoted( sample ) ) || sample.size() > 32768 ||
        !( in >> sampler ) ||
        ( version >= 12 && !( in >> candidate.multisampler ) ) ||
