@@ -103,6 +103,8 @@ int Application::run() {
     save_error.clear();
     popup = editing = cherry_pick = cherry_pending = cherry_exit = false;
     lazy_chop_edit = false;
+    lazy_chop_menu = lazy_chop_menu_editing = false;
+    lazy_chop_menu_item = 0;
     chop_markers.clear();
     cherry_menu = cherry_menu_editing = false;
     chop_edit = group_edit = gated_audition = audition_held = false;
@@ -347,10 +349,18 @@ int Application::run() {
       return;
     }
     lazy_chop_edit = true;
-    chop_markers.select_end();
-    cherry_cursor = chop_markers.markers().empty()
-                      ? target.start()
-                      : chop_markers.markers().back();
+    lazy_chop_menu = lazy_chop_menu_editing = false;
+    lazy_chop_menu_item = 0;
+    if ( chop_markers.markers().empty() ) {
+      std::vector<size_t> starts;
+      for ( const auto & chop : target.chops() )
+        starts.push_back( chop.first );
+      if ( starts.empty() )
+        starts.push_back( target.start() );
+      chop_markers.set_markers( std::move( starts ) );
+    }
+    chop_markers.select_start();
+    cherry_cursor = chop_markers.markers()[chop_markers.selected()];
     cherry_seek_cursor = cherry_cursor;
     cherry_seek_input = 0;
     cherry_seek_ramp.release();
@@ -358,7 +368,7 @@ int Application::run() {
     target.stop();
     target.seek( cherry_cursor );
     unlock();
-    message = "Mark chop boundaries";
+    message = "Edit chop starts";
   };
   auto finish_lazy_chop = [&]( SamplerSoundmaker & target ) {
     lazy_chop_edit = false;
@@ -372,7 +382,11 @@ int Application::run() {
       message = "No markers to apply";
       return;
     }
-    auto regions = target.chop_markers( chop_markers.markers() );
+    std::vector<SampleRegion> regions;
+    const auto & starts = chop_markers.markers();
+    for ( size_t i = 0; i < starts.size(); ++i )
+      regions.emplace_back( starts[i], i + 1 < starts.size() ? starts[i + 1]
+                                                             : target.end() );
     if ( regions.empty() ) {
       message = "Invalid chop markers";
       return;
@@ -384,7 +398,11 @@ int Application::run() {
     message = std::to_string( regions.size() ) + " chops ready to apply";
   };
   auto apply_lazy_chop = [&]( SamplerSoundmaker & target ) {
-    auto regions = target.chop_markers( chop_markers.markers() );
+    std::vector<SampleRegion> regions;
+    const auto & starts = chop_markers.markers();
+    for ( size_t i = 0; i < starts.size(); ++i )
+      regions.emplace_back( starts[i], i + 1 < starts.size() ? starts[i + 1]
+                                                             : target.end() );
     if ( regions.empty() ) {
       message = "Mark at least one boundary first";
       return;
@@ -400,7 +418,43 @@ int Application::run() {
     message = "Applied " + std::to_string( chop_count ) + " Lazy chops";
   };
   auto mark_lazy_chop = [&]( SamplerSoundmaker & target ) {
-    chop_markers.mark( target.start(), target.end(), cherry_cursor );
+    chop_markers.select_end();
+    if ( chop_markers.mark( target.start(), target.end(), cherry_cursor ) )
+      message = "Added chop marker";
+    else
+      message = "Cannot add chop marker here";
+  };
+  auto adjust_lazy_chop_menu = [&]( SamplerSoundmaker & target, int delta ) {
+    auto & starts = chop_markers.markers();
+    if ( starts.empty() )
+      return;
+    if ( lazy_chop_menu_item == 0 ) {
+      const size_t selected = static_cast<size_t>( std::clamp<long long>(
+        static_cast<long long>( chop_markers.selected() ) + delta, 0,
+        static_cast<long long>( starts.size() - 1 ) ) );
+      chop_markers.select( selected );
+      cherry_cursor = starts[selected];
+      cherry_seek_cursor = cherry_cursor;
+    } else {
+      const size_t selected = chop_markers.selected();
+      const size_t low = selected ? starts[selected - 1] + 1 : target.start();
+      const size_t high = selected + 1 < starts.size()
+                            ? starts[selected + 1] - 1
+                            : target.end() - 1;
+      starts[selected] = static_cast<size_t>( std::clamp<long long>(
+        static_cast<long long>( starts[selected] ) + view.scale( delta ),
+        static_cast<long long>( low ), static_cast<long long>( high ) ) );
+      cherry_cursor = starts[selected];
+      cherry_seek_cursor = cherry_cursor;
+    }
+    const size_t selected = chop_markers.selected();
+    const size_t end =
+      selected + 1 < starts.size() ? starts[selected + 1] : target.end();
+    const size_t preview_end = std::min(
+      end, cherry_cursor + std::max<size_t>( 1, target.sample_rate() / 10 ) );
+    lock();
+    target.preview( cherry_cursor, preview_end );
+    unlock();
   };
   auto begin_batch_stretch = [&]( SamplerSoundmaker & target ) {
     if ( chop_selection.size() != target.chop_count() )
@@ -568,6 +622,21 @@ int Application::run() {
         cherry_menu = true;
         cherry_menu_editing = false;
         cherry_menu_item = 0;
+      } else if ( select_up && lazy_chop_edit ) {
+        lazy_chop_menu = !lazy_chop_menu;
+        lazy_chop_menu_editing = false;
+        lazy_chop_menu_item = 0;
+        ramp.release();
+        held_input = 0;
+        if ( lazy_chop_menu &&
+             chop_markers.selected() >= chop_markers.markers().size() )
+          chop_markers.select( chop_markers.markers().size() - 1 );
+        if ( lazy_chop_menu ) {
+          cherry_cursor = chop_markers.markers()[chop_markers.selected()];
+          cherry_seek_cursor = cherry_cursor;
+          cherry_seek_ramp.release();
+          cherry_seek_input = 0;
+        }
       }
       if ( sdl_window_focus_lost( event ) ||
            event.type == SDL_EVENT_GAMEPAD_REMOVED )
@@ -2583,9 +2652,42 @@ int Application::run() {
         event_drag = false;
         if ( has_soundmaker && sampler ) {
           if ( lazy_chop_edit ) {
-            if ( back ) {
+            if ( lazy_chop_menu ) {
+              if ( trigger && sound.frames() ) {
+                lock();
+                if ( sound.sample_playing() )
+                  sound.toggle_preview();
+                else {
+                  cherry_play_start = cherry_cursor;
+                  sound.preview( cherry_cursor, sound.end() );
+                }
+                unlock();
+              } else if ( back ) {
+                if ( lazy_chop_menu_editing )
+                  lazy_chop_menu_editing = false;
+                else
+                  lazy_chop_menu = false;
+                ramp.release();
+              } else if ( lazy_chop_menu_editing &&
+                          ( left || right || up || down ) ) {
+                ramp.press( ( right || up ) ? 1 : -1, up || down,
+                            SDL_GetTicks() );
+                held_input = input;
+                adjust_lazy_chop_menu( sampler_sound, ramp.initial() );
+              } else if ( confirm ) {
+                lazy_chop_menu_editing = !lazy_chop_menu_editing;
+                ramp.release();
+              } else if ( !lazy_chop_menu_editing && ( up || repeat_up ) ) {
+                lazy_chop_menu_item =
+                  lazy_chop_menu_item ? lazy_chop_menu_item - 1 : 0;
+              } else if ( !lazy_chop_menu_editing && ( down || repeat_down ) ) {
+                lazy_chop_menu_item =
+                  std::min<size_t>( 1, lazy_chop_menu_item + 1 );
+              }
+            } else if ( back ) {
               finish_lazy_chop( sampler_sound );
-            } else if ( r2 && trigger && chop_markers.erase_selected() ) {
+            } else if ( r2 && trigger && chop_markers.markers().size() > 1 &&
+                        chop_markers.erase_selected() ) {
               message = "Removed chop boundary";
             } else if ( trigger && sound.frames() ) {
               lock();
@@ -2597,18 +2699,6 @@ int Application::run() {
                 cherry_play_start = cherry_cursor;
                 sound.preview( cherry_cursor, sound.end() );
               }
-              unlock();
-            } else if ( r2 &&
-                        ( left || right || repeat_left || repeat_right ) &&
-                        chop_markers.move_selection( right || repeat_right,
-                                                     cherry_cursor ) ) {
-              cherry_seek_cursor = cherry_cursor;
-              const size_t end =
-                chop_markers.selected() + 1 < chop_markers.markers().size()
-                  ? chop_markers.markers()[chop_markers.selected() + 1]
-                  : sound.end();
-              lock();
-              sound.preview( cherry_cursor, end );
               unlock();
             } else if ( confirm ) {
               lock();
@@ -3397,7 +3487,8 @@ int Application::run() {
         cherry_seek_cursor = cherry_cursor;
       }
     }
-    if ( !cherry_pick && navigation.page() != Page::TimeStretch &&
+    if ( !cherry_pick && !lazy_chop_edit &&
+         navigation.page() != Page::TimeStretch &&
          navigation.page() != Page::Startup &&
          select_control.update( SDL_GetTicks(), menu ) ) {
       if ( chop_edit )
@@ -3599,6 +3690,11 @@ int Application::run() {
         unlock();
       }
     }
+    if ( lazy_chop_edit && lazy_chop_menu && lazy_chop_menu_editing ) {
+      const int delta = ramp.poll( SDL_GetTicks() );
+      if ( delta )
+        adjust_lazy_chop_menu( sampler_sound, delta );
+    }
     if ( cherry_pick && cherry_menu && cherry_menu_editing &&
          cherry_menu_item < 3 && cherry_regions.size() ) {
       int delta = ramp.poll( SDL_GetTicks() );
@@ -3642,7 +3738,8 @@ int Application::run() {
       sequence.sample_position = edit_sound.play_position();
       unlock();
       if ( cherry_pick || lazy_chop_edit ) {
-        if ( cherry_seek_input || ( cherry_pick && cherry_menu ) )
+        if ( cherry_seek_input || ( cherry_pick && cherry_menu ) ||
+             ( lazy_chop_edit && lazy_chop_menu && !sequence.sample_playing ) )
           sequence.sample_position = cherry_cursor;
         else
           cherry_cursor = sequence.sample_position;
@@ -3914,6 +4011,9 @@ int Application::run() {
     screen_state.batch_percent_mixed = batch_percent_mixed;
     screen_state.batch_beats_mixed = batch_beats_mixed;
     screen_state.lazy_chop_edit = lazy_chop_edit;
+    screen_state.lazy_chop_menu = lazy_chop_menu;
+    screen_state.lazy_chop_menu_editing = lazy_chop_menu_editing;
+    screen_state.lazy_chop_menu_item = lazy_chop_menu_item;
     screen_state.bounce_target = bounce_target;
     screen_state.bounce_effects = bounce_effects;
     screen_state.bounce_item = bounce_row;

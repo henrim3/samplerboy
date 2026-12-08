@@ -170,8 +170,9 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                 multisampler_playing, multisampler_item, multisampler_pitch,
                 multisampler_pitch_editing, multisampler_pitch_mixed,
                 load_option, load_append_available, load_replace_available,
-                lazy_chop_edit, chop_markers, chop_marker_selected, chop_cursor,
-                limiter_pre_gain, limiter_editing, limiter_meters,
+                lazy_chop_edit, lazy_chop_menu, lazy_chop_menu_editing,
+                lazy_chop_menu_item, chop_markers, chop_marker_selected,
+                chop_cursor, limiter_pre_gain, limiter_editing, limiter_meters,
                 compressor_settings, compressor_parameter, compressor_editing,
                 compressor_meters, equalizer_settings, equalizer_band,
                 equalizer_editing, sidechain_settings, sidechain_parameter,
@@ -692,8 +693,9 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
         std::vector<std::string> items{ std::string( "Method: " ) +
                                         modes[static_cast<int>( chop_mode )] };
         if ( chop_mode == ChopMode::Lazy ) {
-          items.push_back( chop_markers.empty() ? "Start Lazy chop"
-                                                : "Edit Lazy chops" );
+          items.push_back( chop_markers.empty() && sampler->chop_count() <= 1
+                             ? "Start Lazy chop"
+                             : "Edit Lazy chops" );
           if ( !chop_markers.empty() )
             items.push_back( "Apply chops" );
         } else {

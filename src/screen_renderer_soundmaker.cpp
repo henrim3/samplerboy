@@ -459,16 +459,36 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
           if ( state.lazy_chop_edit ) {
             const bool selected =
               state.chop_marker_selected < state.chop_markers.size();
-            line( 146, "Lazy markers: " +
-                         std::to_string( state.chop_markers.size() ) );
-            line( 162, selected
-                         ? "Selected: " +
-                             std::to_string( state.chop_marker_selected + 1 ) +
-                             " Frame " + std::to_string( state.chop_cursor )
-                         : "New marker Frame " +
-                             std::to_string( state.chop_cursor ) );
-            if ( state.show_controls )
-              line( 178, "A: Mark  R2+L/R: Select marker" );
+            if ( state.lazy_chop_menu ) {
+              menu_box( 96, 62 );
+              line( 102, "Lazy Chop" );
+              line(
+                118,
+                std::string( state.lazy_chop_menu_item == 0
+                               ? ( state.lazy_chop_menu_editing ? "* " : "> " )
+                               : "  " ) +
+                  "Chop: " + std::to_string( state.chop_marker_selected + 1 ) +
+                  "/" + std::to_string( state.chop_markers.size() ) );
+              line( 134, std::string(
+                           state.lazy_chop_menu_item == 1
+                             ? ( state.lazy_chop_menu_editing ? "* " : "> " )
+                             : "  " ) +
+                           "Start: " + std::to_string( state.chop_cursor ) );
+              if ( state.show_controls )
+                line( 150, state.lazy_chop_menu_editing
+                             ? "L/R: Fine  U/D: Coarse  A/B: Done"
+                             : "Up/Down: Select  A: Edit  B: Back" );
+            } else {
+              line( 146, "Lazy chops: " +
+                           std::to_string( state.chop_markers.size() ) );
+              line( 162, selected
+                           ? "Selected chop " +
+                               std::to_string( state.chop_marker_selected + 1 )
+                           : "New chop " + std::to_string(
+                                             state.chop_markers.size() + 1 ) );
+              if ( state.show_controls )
+                line( 178, "A: Add  Select: Choose Chop/Start" );
+            }
           } else {
             const char * cursor = state.menu_editing ? "* " : "> ";
             line( 146,
@@ -476,8 +496,10 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
                     "Method: " + modes[static_cast<int>( state.chop_mode )] );
             if ( state.chop_mode == ChopMode::Lazy ) {
               line( 162, std::string( state.menu_item == 1 ? "> " : "  " ) +
-                           ( state.chop_markers.empty() ? "Start Lazy chop"
-                                                        : "Edit Lazy chops" ) );
+                           ( state.chop_markers.empty() &&
+                                 !( sampler && sampler->chop_count() > 1 )
+                               ? "Start Lazy chop"
+                               : "Edit Lazy chops" ) );
               if ( state.chop_markers.empty() ) {
                 if ( state.show_controls )
                   line( 178, "A: Mark boundaries as you listen" );
@@ -510,8 +532,13 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
           line( 146, "Chop requires a Sampler" );
         if ( state.show_controls ) {
           if ( state.lazy_chop_edit ) {
-            line( 204, "X: Play  L/R: Seek  L1/L2: Zoom" );
-            line( 220, "Up/Dn Fast  A Mark  R2+X Del  B Done" );
+            if ( state.lazy_chop_menu ) {
+              if ( state.show_controls )
+                line( 220, "Select: Close" );
+            } else if ( state.show_controls ) {
+              line( 204, "X: Play  L/R: Seek  L1/L2: Zoom" );
+              line( 220, "Up/Dn Fast  R2+X Del  B Done" );
+            }
           } else {
             line( 204, "Select: Options  X: Preview" );
             line( 220, state.menu_editing ? "A/B: Done  Left/Right: Change"

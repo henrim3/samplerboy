@@ -9,21 +9,8 @@ bool ChopMarkerEditor::erase_selected() {
   return true;
 }
 
-bool ChopMarkerEditor::move_selection( bool right, size_t & cursor ) {
-  if ( _markers.empty() )
-    return false;
-  if ( _selected >= _markers.size() )
-    _selected = right ? 0 : _markers.size() - 1;
-  else if ( right )
-    _selected = ( _selected + 1 ) % _markers.size();
-  else
-    _selected = ( _selected + _markers.size() - 1 ) % _markers.size();
-  cursor = _markers[_selected];
-  return true;
-}
-
 bool ChopMarkerEditor::mark( size_t start, size_t end, size_t & cursor ) {
-  const size_t low = start + 1;
+  const size_t low = start;
   const size_t high = end - 1;
   if ( low > high )
     return false;
@@ -40,9 +27,16 @@ bool ChopMarkerEditor::mark( size_t start, size_t end, size_t & cursor ) {
       std::lower_bound( _markers.begin(), _markers.end(), position );
     _markers.insert( at, position );
     select_end();
-  } else if ( _markers.size() < 63 &&
-              !std::binary_search( _markers.begin(), _markers.end(),
-                                   position ) ) {
+  } else if ( _markers.size() < 64 ) {
+    const size_t first_new_start =
+      _markers.empty() ? low : std::max( low + 1, _markers.front() + 1 );
+    if ( first_new_start > high )
+      return false;
+    position = std::clamp( cursor, first_new_start, high );
+    if ( std::binary_search( _markers.begin(), _markers.end(), position ) ) {
+      cursor = position;
+      return false;
+    }
     const auto at =
       std::lower_bound( _markers.begin(), _markers.end(), position );
     _markers.insert( at, position );

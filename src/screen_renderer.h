@@ -79,6 +79,8 @@ struct ScreenState {
   bool load_append_available = false;
   bool load_replace_available = false;
   bool lazy_chop_edit = false;
+  bool lazy_chop_menu = false, lazy_chop_menu_editing = false;
+  size_t lazy_chop_menu_item = 0;
   std::vector<size_t> chop_markers;
   size_t chop_marker_selected = 0, chop_cursor = 0;
   int limiter_pre_gain = 0;

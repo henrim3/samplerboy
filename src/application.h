@@ -66,6 +66,8 @@ private:
   bool has_soundmaker = false;
   bool cherry_pick = false, cherry_pending = false, cherry_exit = false;
   bool lazy_chop_edit = false;
+  bool lazy_chop_menu = false, lazy_chop_menu_editing = false;
+  size_t lazy_chop_menu_item = 0;
   bool cherry_menu = false, cherry_menu_editing = false;
   bool cherry_create_chops = false;
   size_t cherry_menu_item = 0;
