@@ -98,6 +98,6 @@ private:
   int _main_stretch_percent = 100;
   int _main_stretch_beats = 1;
   int _main_attack_ms = 0, _main_release_ms = 0;
-  bool _main_gated = false, _main_polyphonic = false;
+  bool _main_gated = false, _main_polyphonic = true;
   bool _chop_link = true;
 };

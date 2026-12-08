@@ -130,7 +130,7 @@ void AudioSoundmaker::set_samples( std::vector<float> samples ) {
   _stretch_algorithm = StretchAlgorithm::Varispeed;
   _stretch_percent = 100;
   _stretch_beats = 1;
-  _polyphonic = false;
+  _polyphonic = true;
   clear_voices();
   _pitch_rate = 1;
   _playback_rate = 1;
@@ -158,7 +158,7 @@ void AudioSoundmaker::share_samples( const AudioSoundmaker & other ) {
   _stretch_algorithm = StretchAlgorithm::Varispeed;
   _stretch_percent = 100;
   _stretch_beats = 1;
-  _polyphonic = false;
+  _polyphonic = true;
   clear_voices();
   _pitch_rate = 1;
   _playback_rate = 1;

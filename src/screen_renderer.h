@@ -6,6 +6,7 @@
 #include "navigation.h"
 #include "sampler_soundmaker.h"
 #include "sdl2_compat.h"
+#include "sequence_onion.h"
 #include "waveform_view.h"
 #include <string>
 #include <vector>
@@ -19,6 +20,7 @@ struct SequenceView {
   size_t index, count, append_target;
   size_t rows, sample_position, play_step;
   std::array<std::vector<std::uint16_t>, max_sequence_rows> steps;
+  std::vector<SequenceOnionEvent> onion_events;
   std::array<std::string, max_sequence_rows> row_names;
   std::vector<std::pair<size_t, size_t>> selected_events;
   bool marquee = false;

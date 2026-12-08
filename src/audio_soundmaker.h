@@ -18,7 +18,7 @@ struct SoundState {
   size_t start = 0, end = 0;
   int pitch = 0, tempo = 88, sequence_bars = 4;
   int gain_db = 0;
-  bool gated = false, chop_link = false, polyphonic = false;
+  bool gated = false, chop_link = false, polyphonic = true;
   StretchMode stretch_mode = StretchMode::Off;
   StretchAlgorithm stretch_algorithm = StretchAlgorithm::Varispeed;
   int stretch_percent = 100;
@@ -32,7 +32,7 @@ struct SoundState {
   struct ChopParameters {
     int pitch = 0;
     bool gated = false;
-    bool polyphonic = false;
+    bool polyphonic = true;
     StretchMode stretch_mode = StretchMode::Off;
     StretchAlgorithm stretch_algorithm = StretchAlgorithm::Varispeed;
     int stretch_percent = 100;
@@ -291,7 +291,7 @@ protected:
   StretchMode _play_stretch_mode = StretchMode::Off;
   int _play_attack_ms = 0, _play_release_ms = 0;
   double _play_gain = 1;
-  bool _gated = false, _playing = false, _polyphonic = false;
+  bool _gated = false, _playing = false, _polyphonic = true;
   bool _release_active = false;
   double _release_elapsed = 0;
   std::array<Voice, 7> _voices{};

@@ -10,6 +10,7 @@ public:
   };
 
   bool add_pad( std::vector<float> samples, int sample_rate, std::string name );
+  void set_polyphonic( bool polyphonic ) override;
   size_t sequence_rows() const override {
     return _pads.size();
   }

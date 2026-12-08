@@ -104,6 +104,22 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
     const float y = 30.0f + static_cast<float>( row_line ) * 14;
     SDL_RenderLine( renderer, 36, y, 316, y );
   }
+  for ( const auto & onion : state.sequence.onion_events ) {
+    const size_t row = onion.row, start = onion.start, length = onion.length;
+    if ( row < first || row >= first + visible ||
+         start >= first_col + state.sequence_zoom ||
+         start + length <= first_col )
+      continue;
+    const size_t begin = std::max( start, first_col );
+    const size_t end =
+      std::min( start + length, first_col + state.sequence_zoom );
+    SDL_FRect event{
+      36.0f + static_cast<float>( begin - first_col ) * cell,
+      35.0f + static_cast<float>( row - first ) * 14,
+      std::max( 1.0f, static_cast<float>( end - begin ) * cell - 1 ), 9 };
+    SDL_SetRenderDrawColor( renderer, 75, 80, 88, 255 );
+    SDL_RenderFillRect( renderer, &event );
+  }
   SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
   for ( size_t row = first; row < state.sequence.rows && row < first + visible;
         ++row ) {

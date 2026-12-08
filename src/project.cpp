@@ -512,7 +512,7 @@ bool save_project( const std::filesystem::path & path, const Project & project,
 static bool read_stream( std::istream & in, std::uintmax_t bytes,
                          Project & project, std::string & error ) {
   std::string magic, sample;
-  int version, sampler, gated, chop_link = 0, polyphonic = 0;
+  int version, sampler, gated, chop_link = 0, polyphonic = 1;
   size_t count;
   Project candidate;
   auto fail = [&] {
@@ -862,7 +862,7 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
       return fail();
     candidate.sound.chop_parameters.resize( count );
     for ( auto & params : candidate.sound.chop_parameters ) {
-      int gated, polyphonic = 0, stretch_mode = 0, stretch_algorithm = 0;
+      int gated, polyphonic = 1, stretch_mode = 0, stretch_algorithm = 0;
       if ( !( in >> params.pitch >> gated ) || params.pitch < -24 ||
            params.pitch > 24 || ( gated != 0 && gated != 1 ) ||
            ( version >= 16 && ( !( in >> polyphonic ) ||

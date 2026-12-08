@@ -1401,15 +1401,15 @@ int Application::run() {
             const int group_item = 1 + menu_shift;
             const int chop_item = 2 + menu_shift;
             const int link_item = ( main_sampler ? 3 : 2 ) + menu_shift;
-            const int poly_item = multi_sampler ? -1
+            const int poly_item = multi_sampler ? 1
                                   : sampler     ? link_item + 1
                                                 : 1;
             const int sample_rate_item = sampler ? poly_item + 1 : -1;
-            const int add_sample_item = 1;
+            const int add_sample_item = multi_sampler ? 2 : 1;
             const int replace_sample_item =
-              multi_sampler ? ( current.is_chromatic ? 1 : 2 ) : -1;
+              multi_sampler ? ( current.is_chromatic ? 2 : 3 ) : -1;
             const int stretch_page_item =
-              multi_sampler ? ( current.is_chromatic ? 2 : 3 )
+              multi_sampler ? ( current.is_chromatic ? 3 : 4 )
                             : poly_item + 1 + ( sampler ? 1 : 0 );
             const int select_chops_item = menu_shift ? 0 : -1;
             const int cherry_item = multi_sampler ? -1 : stretch_page_item + 1;
@@ -1424,7 +1424,7 @@ int Application::run() {
                 : -1;
             const int bounce_item =
               multi_sampler
-                ? ( current.is_chromatic ? 3 : 4 )
+                ? ( current.is_chromatic ? 4 : 5 )
                 : cherry_item + 1 + ( extract_chop_item >= 0 ) +
                     ( delete_chop_item >= 0 ) + ( delete_all_chops_item >= 0 );
             const int rename_item = bounce_item + 1;
@@ -3772,6 +3772,9 @@ int Application::run() {
       sequence.marquee = sequence_marquee;
       sequence.marquee_row = marquee_row;
       sequence.marquee_column = marquee_column;
+      if ( has_soundmaker )
+        sequence.onion_events =
+          sequence_onion_events( tracks, tracks.selected );
       if ( sequence.rows )
         sequence_row = std::min( sequence_row, sequence.rows - 1 );
       for ( size_t row = 0; row < sequence.rows; ++row )

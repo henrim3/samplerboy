@@ -552,27 +552,32 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
           line( 96, std::string( menu_item == 0 ? ( menu_editing ? "* " : "> " )
                                                 : "  " ) +
                       "Track: " + std::to_string( routed_track + 1 ) );
+          line( 112,
+                std::string( menu_item == 1 ? ( menu_editing ? "* " : "> " )
+                                            : "  " ) +
+                  std::string( "Voices: " ) +
+                  ( sound.polyphonic() ? "Poly" : "Mono" ) );
           if ( !state.chromatic )
-            line( 112,
-                  std::string( menu_item == 1 ? "> " : "  " ) + "Add sample" );
-          const int replace_item = state.chromatic ? 1 : 2;
-          const int stretch_item = state.chromatic ? 2 : 3;
-          const int bounce_item = state.chromatic ? 3 : 4;
+            line( 128,
+                  std::string( menu_item == 2 ? "> " : "  " ) + "Add sample" );
+          const int replace_item = state.chromatic ? 2 : 3;
+          const int stretch_item = state.chromatic ? 3 : 4;
+          const int bounce_item = state.chromatic ? 4 : 5;
           const int rename_item = bounce_item + 1;
           const int delete_item = rename_item + 1;
-          line( state.chromatic ? 112 : 128,
+          line( state.chromatic ? 128 : 144,
                 std::string( menu_item == replace_item ? "> " : "  " ) +
                   "Replace sample" );
-          line( state.chromatic ? 128 : 144,
+          line( state.chromatic ? 144 : 160,
                 std::string( menu_item == stretch_item ? "> " : "  " ) +
                   "Time Stretch" );
-          line( state.chromatic ? 144 : 160,
+          line( state.chromatic ? 160 : 176,
                 std::string( menu_item == bounce_item ? "> " : "  " ) +
                   "Bounce to new soundmaker" );
-          line( state.chromatic ? 160 : 176,
+          line( state.chromatic ? 176 : 192,
                 std::string( menu_item == rename_item ? "> " : "  " ) +
                   "Rename: " + soundmaker_name );
-          line( state.chromatic ? 176 : 192,
+          line( state.chromatic ? 192 : 208,
                 std::string( menu_item == delete_item ? "> " : "  " ) +
                   "Delete soundmaker" );
         } else {
@@ -715,10 +720,12 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
       const int group_item = 1 + menu_shift;
       const int chop_item = 2 + menu_shift;
       const int link_item = ( main_sampler ? 3 : 2 ) + menu_shift;
-      const int poly_item = sampler ? link_item + 1 : 1;
+      const int poly_item = state.multisampler ? 1
+                            : sampler          ? link_item + 1
+                                               : 1;
       const int sample_rate_item = sampler ? poly_item + 1 : -1;
       const int stretch_page_item = state.multisampler
-                                      ? ( state.chromatic ? 2 : 3 )
+                                      ? ( state.chromatic ? 3 : 4 )
                                       : poly_item + 1 + ( sampler ? 1 : 0 );
       const int select_chops_item = menu_shift ? 0 : -1;
       const int cherry_item = state.multisampler ? -1 : stretch_page_item + 1;
@@ -727,7 +734,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
         ( menu_item == track_item || ( sampler && menu_item == group_item ) ||
           ( sampler && !group_edit && menu_item == link_item ) ||
           ( sampler && menu_item == sample_rate_item ) ||
-          ( !state.multisampler && menu_item == poly_item ) );
+          menu_item == poly_item );
       const int extract_chop_item =
         sampler && !main_sampler ? cherry_item + 1 : -1;
       const int delete_chop_item =
@@ -739,7 +746,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                                           : -1;
       const int bounce_soundmaker_item =
         state.multisampler
-          ? ( state.chromatic ? 3 : 4 )
+          ? ( state.chromatic ? 4 : 5 )
           : cherry_item + 1 + ( extract_chop_item >= 0 ) +
               ( delete_chop_item >= 0 ) + ( delete_all_chops_item >= 0 );
       const int rename_soundmaker_item = bounce_soundmaker_item + 1;

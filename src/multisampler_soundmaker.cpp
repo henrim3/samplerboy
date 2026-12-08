@@ -16,6 +16,12 @@ bool MultiSamplerSoundmaker::add_pad( std::vector<float> samples,
   return true;
 }
 
+void MultiSamplerSoundmaker::set_polyphonic( bool polyphonic ) {
+  AudioSoundmaker::set_polyphonic( polyphonic );
+  for ( auto & entry : _pads )
+    entry.sound.set_polyphonic( polyphonic );
+}
+
 std::pair<size_t, size_t>
 MultiSamplerSoundmaker::sequence_range( size_t row ) const {
   const auto * entry = pad( row );
@@ -27,6 +33,9 @@ void MultiSamplerSoundmaker::audition( size_t row, bool gated ) {
   auto * entry = pad( row );
   if ( !entry )
     return;
+  if ( !polyphonic() )
+    stop_audition();
+  entry->sound.set_polyphonic( polyphonic() );
   if ( !gated && entry->sound.sample_playing() )
     entry->sound.stop_audition();
   else {
@@ -62,6 +71,10 @@ void MultiSamplerSoundmaker::render( float * output, size_t count,
           _pads[row].sound.release();
         if ( event_length( row, _sequence_step ) ) {
           const size_t length = event_length( row, _sequence_step );
+          if ( !polyphonic() )
+            for ( auto & other : _pads )
+              other.sound.stop_audition();
+          _pads[row].sound.set_polyphonic( polyphonic() );
           _pads[row].sound.set_gate( _gated );
           _pads[row].sound.press();
           _gate_ticks[row] = _gated ? length : 0;

@@ -1,10 +1,38 @@
 #include "adjustment_ramp.h"
 #include "controls.h"
 #include "sampler_soundmaker.h"
+#include "sequence_onion.h"
 #include "sequencer_controls.h"
 #include <cassert>
 
 int main() {
+  Tracks onion_tracks;
+  auto selected_chromatic = std::make_unique<Soundmaker>();
+  selected_chromatic->is_chromatic = true;
+  selected_chromatic->chromatic.make_chromatic();
+  selected_chromatic->sound().place_event( 12, 20 );
+  onion_tracks.soundmakers.push_back( std::move( selected_chromatic ) );
+
+  auto matching_chromatic = std::make_unique<Soundmaker>();
+  matching_chromatic->is_chromatic = true;
+  matching_chromatic->chromatic.make_chromatic();
+  matching_chromatic->sound().place_event( 12, 16 );
+  matching_chromatic->sound().resize_event( 12, 16, 24 );
+  matching_chromatic->sound().place_event( 13, 64 );
+  onion_tracks.soundmakers.push_back( std::move( matching_chromatic ) );
+
+  auto other_multisampler = std::make_unique<Soundmaker>();
+  other_multisampler->is_multisampler = true;
+  other_multisampler->multisampler.add_pad( { 0.5f }, 1, "pad" );
+  other_multisampler->sound().place_event( 0, 16 );
+  onion_tracks.soundmakers.push_back( std::move( other_multisampler ) );
+
+  const auto onion_events = sequence_onion_events( onion_tracks, 0 );
+  assert( onion_events.size() == 2 );
+  assert( onion_events[0].row == 12 && onion_events[0].start == 16 &&
+          onion_events[0].length == 24 );
+  assert( onion_events[1].row == 13 && onion_events[1].start == 64 );
+
   int menu_item = 0;
   bool menu_editing = false;
   select_menu_item( menu_item, menu_editing, 2, false, true, false );

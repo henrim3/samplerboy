@@ -252,9 +252,9 @@ void SamplerSoundmaker::set_stretch_beats( int beats ) {
 }
 
 bool SamplerSoundmaker::polyphonic_for_row( size_t row ) const {
-  return _chops.empty()
-           ? _main_polyphonic
-           : row < _chop_parameters.size() && _chop_parameters[row].polyphonic;
+  return _chops.empty() ? _main_polyphonic
+                        : _main_polyphonic && row < _chop_parameters.size() &&
+                            _chop_parameters[row].polyphonic;
 }
 
 double SamplerSoundmaker::stretch_rate_for_row( size_t row, size_t start,
