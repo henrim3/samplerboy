@@ -20,5 +20,4 @@
 - prevent click when sample cuts itself off
 - make it so mono for whole sampler means between chops
 - lazy chop b stops and goes back to previous chop
-- add clipper
 - add high pass, low pass filters

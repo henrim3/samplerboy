@@ -3055,6 +3055,16 @@ int Application::run() {
             else if ( !cherry_menu_editing && ( down || repeat_down ) &&
                       cherry_menu_item < exit_item )
               ++cherry_menu_item;
+            if ( ( zoom_in || zoom_out ) && sound.frames() ) {
+              const size_t anchor =
+                cherry_regions.empty()
+                  ? cherry_cursor
+                  : cherry_regions[cherry_selected].first +
+                      ( cherry_regions[cherry_selected].second -
+                        cherry_regions[cherry_selected].first ) /
+                        2;
+              view.zoom( zoom_in, anchor );
+            }
             continue;
           }
           if ( back ) {
@@ -3632,7 +3642,7 @@ int Application::run() {
       sequence.sample_position = edit_sound.play_position();
       unlock();
       if ( cherry_pick || lazy_chop_edit ) {
-        if ( cherry_seek_input )
+        if ( cherry_seek_input || ( cherry_pick && cherry_menu ) )
           sequence.sample_position = cherry_cursor;
         else
           cherry_cursor = sequence.sample_position;
@@ -3641,7 +3651,8 @@ int Application::run() {
         sequence.sample_position = boundary_preview_cursor;
         sequence.sample_playing = true;
       }
-      if ( cherry_pick || lazy_chop_edit )
+      if ( ( cherry_pick || lazy_chop_edit ) &&
+           !( cherry_pick && cherry_menu ) )
         view.anchor( sequence.sample_position, 25 );
     }
     if ( navigation.page() == Page::Sequencer ) {

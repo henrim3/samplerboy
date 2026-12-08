@@ -235,9 +235,14 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                            navigation.page() == Page::Chop ||
                            navigation.page() == Page::ChopSelection ||
                            navigation.page() == Page::TimeStretch ) ) {
-    if ( state.cherry_pick )
+    if ( state.cherry_pick ) {
       display_view = view;
-    else if ( state.sequence.sample_playing ) {
+      if ( state.cherry_menu && !state.cherry_regions.empty() ) {
+        const auto & region = state.cherry_regions[state.cherry_selected];
+        display_view.anchor(
+          region.first + ( region.second - region.first ) / 2, 50 );
+      }
+    } else if ( state.sequence.sample_playing ) {
       if ( sound.end() - sound.start() <= view.length() )
         view.center( sound.start(), sound.end() );
       else
