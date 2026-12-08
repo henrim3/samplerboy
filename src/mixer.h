@@ -45,6 +45,18 @@ public:
   }
   void set_track_db( int db );
   void set_master_db( int db );
+  bool muted() const {
+    return _muted.load();
+  }
+  void set_muted( bool muted ) {
+    _muted.store( muted );
+  }
+  bool solo() const {
+    return _solo.load();
+  }
+  void set_solo( bool solo ) {
+    _solo.store( solo );
+  }
   Effect effect( size_t slot ) const {
     return _effects.at( slot );
   }
@@ -72,11 +84,13 @@ public:
                                const SidechainSettings & settings );
   EffectMeters take_effect_meters( size_t slot );
   void process( float * stereo, size_t frames,
-                const float * const * sidechains = nullptr );
+                const float * const * sidechains = nullptr,
+                bool audible = true );
   MixerLevels take_levels();
 
 private:
   std::atomic<int> _track_db{ 0 }, _master_db{ 0 };
+  std::atomic<bool> _muted{ false }, _solo{ false };
   std::atomic<int> _track_gain{ 1000000 }, _master_gain{ 1000000 };
   std::atomic<int> _track_left{ 0 }, _track_right{ 0 }, _master_left{ 0 },
     _master_right{ 0 };

@@ -71,6 +71,8 @@ private:
   ChopMode chop_mode = ChopMode::Lazy;
   int item = 0;
   int mixer_item = 0;
+  int mixer_control = 0;
+  bool mixer_editing = false;
   int effect_slot = 0;
   int effect_option = 0;
   bool limiter_editing = false;

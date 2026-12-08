@@ -89,6 +89,10 @@ struct ScreenState {
       selected_chop_release_ms = 0;
   bool selected_chop_pitch_mixed = false, selected_chop_attack_mixed = false,
        selected_chop_release_mixed = false;
+  std::vector<bool> track_mutes, track_solos;
+  bool master_muted = false;
+  int mixer_control = 0;
+  bool mixer_editing = false;
 };
 
 class ScreenRenderer {

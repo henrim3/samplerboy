@@ -62,9 +62,6 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
       }
       draw_meter( x, state.track_levels[i].track_left );
       draw_meter( x + 19, state.track_levels[i].track_right );
-      SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
-      SDL_RenderDebugText( renderer, x, 194,
-                           std::to_string( state.track_gains[i] ).c_str() );
     }
     float master_x = 4.0f + static_cast<float>( last_track - first_track ) * 61;
     SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
@@ -74,11 +71,30 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
                                                                        : " M" );
     draw_meter( master_x, meter_levels.master_left );
     draw_meter( master_x + 19, meter_levels.master_right );
-    SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
-    SDL_RenderDebugText( renderer, master_x, 194,
-                         std::to_string( state.master_db ).c_str() );
+    const bool master =
+      state.mixer_item >= static_cast<int>( state.track_gains.size() );
+    const int gain =
+      master ? state.master_db
+             : state.track_gains[static_cast<size_t>( state.mixer_item )];
+    const bool muted =
+      master ? state.master_muted
+             : state.track_mutes[static_cast<size_t>( state.mixer_item )];
+    const bool solo =
+      !master && state.track_solos[static_cast<size_t>( state.mixer_item )];
+    const std::string marker = state.mixer_control == 0 ? "> " : "  ";
+    line( 184, marker + "Gain: " + std::to_string( gain ) + " dB" +
+                 ( state.mixer_editing ? " *" : "" ) );
+    line( 198, std::string( state.mixer_control == 1 ? "> " : "  " ) +
+                 "Mute: " + ( muted ? "On" : "Off" ) );
+    line( 212, std::string( state.mixer_control == 2 ? "> " : "  " ) +
+                 "Solo: " +
+                 ( master ? "N/A"
+                   : solo ? "On"
+                          : "Off" ) );
     if ( state.show_controls )
-      line( 220, "Left/Right: Bus  A: Effects" );
+      line( 228, state.mixer_editing
+                   ? "L/R: 1 dB  U/D: 10 dB  A/B: Done"
+                   : "U/D: Control  L/R: Bus  A: Edit  X: Effects" );
   } else if ( navigation.page() == Page::TrackEffects ) {
     const bool master =
       state.mixer_item >= static_cast<int>( state.track_gains.size() );

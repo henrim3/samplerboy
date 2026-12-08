@@ -158,6 +158,10 @@ bool save_project( const std::filesystem::path & path, const Project & project,
   if ( project.multi ) {
     size_t total = 0;
     if ( project.track_gains.empty() || project.track_gains.size() > 64 ||
+         ( !project.track_mutes.empty() &&
+           project.track_mutes.size() != project.track_gains.size() ) ||
+         ( !project.track_solos.empty() &&
+           project.track_solos.size() != project.track_gains.size() ) ||
          ( !project.track_effects.empty() &&
            project.track_effects.size() != project.track_gains.size() ) ||
          ( !project.track_pre_gain.empty() &&
@@ -312,12 +316,20 @@ bool save_project( const std::filesystem::path & path, const Project & project,
     return false;
   }
   if ( project.multi ) {
-    out << "SAMPLERBOY 30\n"
+    out << "SAMPLERBOY 31\n"
         << project.soundmakers.size() << ' ' << project.track_gains.size()
         << ' ' << project.selected << ' ' << project.master_db << '\n';
     for ( int gain : project.track_gains )
       out << gain << ' ';
     out << '\n';
+    for ( size_t track = 0; track < project.track_gains.size(); ++track )
+      out << ( !project.track_mutes.empty() && project.track_mutes[track] )
+          << ' ';
+    out << '\n';
+    for ( size_t track = 0; track < project.track_gains.size(); ++track )
+      out << ( !project.track_solos.empty() && project.track_solos[track] )
+          << ' ';
+    out << '\n' << project.master_muted << '\n';
     for ( size_t track = 0; track < project.track_gains.size(); ++track ) {
       for ( int effect : project.track_effects.empty()
                            ? std::array<int, 4>{}
@@ -436,7 +448,7 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
   if ( version == 5 || version == 6 || version == 7 || version == 8 ||
        version == 13 || version == 20 || version == 21 || version == 22 ||
        version == 23 || version == 24 || version == 25 || version == 29 ||
-       version == 30 ) {
+       version == 30 || version == 31 ) {
     size_t makers, buses;
     candidate.multi = true;
     if ( !( in >> makers >> buses >> candidate.selected >>
@@ -449,6 +461,24 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
     for ( auto & gain : candidate.track_gains )
       if ( !( in >> gain ) || gain < -60 || gain > 12 )
         return fail();
+    if ( version >= 31 ) {
+      candidate.track_mutes.resize( buses );
+      candidate.track_solos.resize( buses );
+      int value;
+      for ( auto && muted : candidate.track_mutes ) {
+        if ( !( in >> value ) || ( value != 0 && value != 1 ) )
+          return fail();
+        muted = value != 0;
+      }
+      for ( auto && solo : candidate.track_solos ) {
+        if ( !( in >> value ) || ( value != 0 && value != 1 ) )
+          return fail();
+        solo = value != 0;
+      }
+      if ( !( in >> value ) || ( value != 0 && value != 1 ) )
+        return fail();
+      candidate.master_muted = value != 0;
+    }
     candidate.track_effects.resize( buses );
     if ( version >= 20 ) {
       for ( auto & slots : candidate.track_effects )

@@ -130,6 +130,9 @@ void Tracks::adjust_sequence_bars( int delta ) {
 
 void Tracks::render( float * output, size_t frames, int rate ) {
   std::fill_n( output, frames * 2, 0.0f );
+  const bool any_solo =
+    std::any_of( tracks.begin(), tracks.end(),
+                 []( const auto & bus ) { return bus->solo(); } );
   float source[1024];
   std::array<std::array<float, 1024>, 64> buses{};
   for ( size_t offset = 0; offset < frames; offset += 512 ) {
@@ -158,7 +161,8 @@ void Tracks::render( float * output, size_t frames, int rate ) {
                       tracks.size() - 1 );
           sidechains[slot] = _sidechain_buses[source_track].data();
         }
-      tracks[index]->process( bus.data(), count, sidechains.data() );
+      tracks[index]->process( bus.data(), count, sidechains.data(),
+                              !any_solo || tracks[index]->solo() );
       for ( size_t i = 0; i < count * 2; ++i )
         output[offset * 2 + i] += bus[i];
     }

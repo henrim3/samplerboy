@@ -144,7 +144,8 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
                 selected_chop_poly_mixed, selected_chop_pitch,
                 selected_chop_attack_ms, selected_chop_release_ms,
                 selected_chop_pitch_mixed, selected_chop_attack_mixed,
-                selected_chop_release_mixed] = state;
+                selected_chop_release_mixed, track_mutes, track_solos,
+                master_muted, mixer_control, mixer_editing] = state;
   if ( navigation.page() == Page::Chop && sampler &&
        chop_mode != ChopMode::Lazy && !lazy_chop_edit ) {
     if ( _preview_sampler != sampler ||

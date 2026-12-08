@@ -40,6 +40,8 @@ int Application::run() {
     tracks.add_track();
     tracks.selected = 0;
     tracks.master.set_master_db( 0 );
+    tracks.master.set_muted( false );
+    tracks.master.set_solo( false );
     tracks.master.set_effects( {} );
     for ( size_t slot = 0; slot < 4; ++slot ) {
       tracks.master.set_pre_gain_db( slot, 0 );
@@ -67,6 +69,8 @@ int Application::run() {
     chop_selection.clear();
     batch_chop_stretch = false;
     menu_item = item = mixer_item = chop_count = previous_chop_count = 0;
+    mixer_control = 0;
+    mixer_editing = false;
     sequence_row = sequence_column = 0;
     zoom_steps = AudioSoundmaker::ticks_per_bar;
     snap_index = 2;
@@ -663,8 +667,11 @@ int Application::run() {
               project.multi = true;
               project.selected = tracks.selected;
               project.master_db = tracks.master.master_db();
+              project.master_muted = tracks.master.muted();
               for ( const auto & bus : tracks.tracks ) {
                 project.track_gains.push_back( bus->track_db() );
+                project.track_mutes.push_back( bus->muted() );
+                project.track_solos.push_back( bus->solo() );
                 std::array<int, 4> effects{};
                 for ( size_t slot = 0; slot < effects.size(); ++slot )
                   effects[slot] = static_cast<int>( bus->effect( slot ) );
@@ -1659,22 +1666,51 @@ int Application::run() {
           unlock();
         }
       } else if ( navigation.page() == Page::EffectsMixer ) {
-        if ( left || repeat_left )
-          mixer_item = std::max( 0, mixer_item - 1 );
-        if ( right || repeat_right )
-          mixer_item = std::min( static_cast<int>( tracks.tracks.size() ),
-                                 mixer_item + 1 );
-        if ( confirm ) {
+        if ( mixer_editing ) {
+          if ( back || confirm )
+            mixer_editing = false;
+          else if ( left || right || repeat_left || repeat_right || up ||
+                    down || repeat_up || repeat_down ) {
+            const int delta = ( right || repeat_right ? 1
+                                : left || repeat_left ? -1
+                                : up || repeat_up     ? 10
+                                : down || repeat_down ? -10
+                                                      : 0 );
+            lock();
+            if ( mixer_item < static_cast<int>( tracks.tracks.size() ) ) {
+              auto & bus = *tracks.tracks[mixer_item];
+              bus.set_track_db( bus.track_db() + delta );
+            } else
+              tracks.master.set_master_db( tracks.master.master_db() + delta );
+            unlock();
+          }
+        } else {
+          if ( left || repeat_left )
+            mixer_item = std::max( 0, mixer_item - 1 );
+          if ( right || repeat_right )
+            mixer_item = std::min( static_cast<int>( tracks.tracks.size() ),
+                                   mixer_item + 1 );
+          if ( up || repeat_up )
+            mixer_control = std::max( 0, mixer_control - 1 );
+          else if ( down || repeat_down )
+            mixer_control = std::min( 2, mixer_control + 1 );
+          if ( confirm ) {
+            lock();
+            Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
+                            ? *tracks.tracks[mixer_item]
+                            : tracks.master;
+            if ( mixer_control == 0 )
+              mixer_editing = true;
+            else if ( mixer_control == 1 )
+              bus.set_muted( !bus.muted() );
+            else if ( mixer_item < static_cast<int>( tracks.tracks.size() ) )
+              bus.set_solo( !bus.solo() );
+            unlock();
+          }
+        }
+        if ( trigger && !mixer_editing ) {
           effect_slot = 0;
           navigation.show( Page::TrackEffects );
-        }
-        if ( up || down || repeat_up || repeat_down ) {
-          int delta = up || repeat_up ? 1 : -1;
-          if ( mixer_item < static_cast<int>( tracks.tracks.size() ) ) {
-            auto & bus = *tracks.tracks[mixer_item];
-            bus.set_track_db( bus.track_db() + delta );
-          } else
-            tracks.master.set_master_db( tracks.master.master_db() + delta );
         }
       } else if ( navigation.page() == Page::Startup ) {
         if ( up || repeat_up )
@@ -1953,6 +1989,14 @@ int Application::run() {
                       project.multi && i < project.track_gains.size()
                         ? project.track_gains[i]
                         : ( i == 0 ? project.track_db : 0 ) );
+                  for ( size_t i = 0; i < tracks.tracks.size(); ++i ) {
+                    tracks.tracks[i]->set_muted( i <
+                                                   project.track_mutes.size() &&
+                                                 project.track_mutes[i] );
+                    tracks.tracks[i]->set_solo( i <
+                                                  project.track_solos.size() &&
+                                                project.track_solos[i] );
+                  }
                   for ( auto & bus : tracks.tracks ) {
                     bus->set_effects( {} );
                     for ( size_t slot = 0; slot < 4; ++slot ) {
@@ -2006,6 +2050,8 @@ int Application::run() {
                         slot, project.master_sidechain[slot] );
                   }
                   tracks.master.set_master_db( project.master_db );
+                  tracks.master.set_muted( project.master_muted );
+                  tracks.master.set_solo( false );
                   unlock();
                   has_soundmaker = !tracks.soundmakers.empty();
                   sampler = has_soundmaker &&
@@ -2939,12 +2985,17 @@ int Application::run() {
                               effect_option,
                               mixer_levels };
     screen_state.delete_prompt = delete_prompt;
+    screen_state.mixer_control = mixer_control;
+    screen_state.mixer_editing = mixer_editing;
     for ( auto & bus : tracks.tracks ) {
       screen_state.track_gains.push_back( bus->track_db() );
+      screen_state.track_mutes.push_back( bus->muted() );
+      screen_state.track_solos.push_back( bus->solo() );
       screen_state.track_effects.push_back( bus->effects() );
       screen_state.track_levels.push_back(
         bus.get() == &mixer ? mixer_levels : bus->take_levels() );
     }
+    screen_state.master_muted = tracks.master.muted();
     screen_state.master_effects = tracks.master.effects();
     screen_state.limiter_editing = limiter_editing;
     if ( navigation.page() == Page::Limiter ) {

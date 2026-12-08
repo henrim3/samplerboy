@@ -126,7 +126,7 @@ void Mixer::set_sidechain_settings( size_t slot,
   _sidechain_release_ms.at( slot ).store( release );
 }
 void Mixer::process( float * stereo, size_t frames,
-                     const float * const * sidechains ) {
+                     const float * const * sidechains, bool audible ) {
   float track = _track_gain.load( std::memory_order_relaxed ) / 1000000.0f;
   float master = _master_gain.load( std::memory_order_relaxed ) / 1000000.0f;
   float tl = 0, tr = 0, ml = 0, mr = 0;
@@ -237,6 +237,8 @@ void Mixer::process( float * stereo, size_t frames,
           output_peaks[slot], std::max( std::abs( l ), std::abs( r ) ) );
       }
     }
+    if ( muted() || !audible )
+      l = r = 0;
     stereo[2 * i] = l;
     stereo[2 * i + 1] = r;
     ml = std::max( ml, std::abs( l ) );
