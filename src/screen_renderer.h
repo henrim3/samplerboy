@@ -129,6 +129,8 @@ public:
     _peak_length = 0;
     _preview_sampler = nullptr;
     _file_first = 0;
+    _menu_scroll_context.clear();
+    _menu_scroll_first = _menu_scroll_selected = _menu_scroll_count = 0;
   }
   void draw( SDL_Renderer * renderer, Navigation & navigation,
              FileExplorer & explorer, AudioSoundmaker & sound,
@@ -137,9 +139,14 @@ public:
   void draw_loading( SDL_Renderer * renderer, const std::string & filename );
 
 private:
+  size_t first_menu_row( const std::string & context, size_t selected,
+                         size_t item_count, size_t visible_rows );
   std::vector<float> _peaks;
   size_t _peak_begin = 0, _peak_length = 0;
   size_t _file_first = 0;
+  std::string _menu_scroll_context;
+  size_t _menu_scroll_first = 0, _menu_scroll_selected = 0,
+         _menu_scroll_count = 0;
   MixerLevels _meter;
   EffectMeters _effect_meter;
   const SamplerSoundmaker * _preview_sampler = nullptr;

@@ -87,9 +87,8 @@ static void menu_box( SDL_Renderer * renderer, float y, float height ) {
 
 static void settings_menu( SDL_Renderer * renderer,
                            const std::vector<std::string> & items, int selected,
-                           bool editing, bool show_controls,
+                           int first, bool editing, bool show_controls,
                            bool coarse_edit = false ) {
-  const int first = std::max( 0, selected - 3 );
   int index = 0;
   for ( const auto & item : items ) {
     if ( index >= first && index < first + 4 ) {
@@ -107,6 +106,28 @@ static void settings_menu( SDL_Renderer * renderer,
                            ? ( coarse_edit ? "A/B: Done  L/R: Fine  U/D: +/-10"
                                            : "A/B: Done  Left/Right: Change" )
                            : "A: Edit  Up/Down: Select" );
+}
+
+size_t ScreenRenderer::first_menu_row( const std::string & context,
+                                       size_t selected, size_t item_count,
+                                       size_t visible_rows ) {
+  if ( !visible_rows || !item_count )
+    return 0;
+  selected = std::min( selected, item_count - 1 );
+  if ( context != _menu_scroll_context || item_count != _menu_scroll_count ) {
+    _menu_scroll_context = context;
+    _menu_scroll_count = item_count;
+    _menu_scroll_first = 0;
+  } else if ( selected > _menu_scroll_selected &&
+              selected >= _menu_scroll_first + visible_rows ) {
+    _menu_scroll_first = selected - visible_rows + 1;
+  } else if ( selected < _menu_scroll_selected &&
+              selected < _menu_scroll_first ) {
+    _menu_scroll_first = selected;
+  }
+  _menu_scroll_selected = selected;
+  return std::min( _menu_scroll_first,
+                   item_count > visible_rows ? item_count - visible_rows : 0 );
 }
 
 void ScreenRenderer::draw_loading( SDL_Renderer * renderer,
@@ -401,7 +422,9 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
       { std::string( "Destination: " ) + targets[state.bounce_target],
         std::string( "Effects: " ) + ( state.bounce_effects ? "On" : "Off" ),
         "Bounce now" },
-      state.bounce_item, state.menu_editing, state.show_controls );
+      state.bounce_item,
+      static_cast<int>( first_menu_row( "bounce", state.bounce_item, 3, 4 ) ),
+      state.menu_editing, state.show_controls );
     if ( state.show_controls )
       line( 190, state.menu_editing ? "A/B: Done  Left/Right: Change"
                                     : "A: Edit/Choose  B: Back" );
@@ -454,7 +477,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
       settings_menu(
         renderer,
         { std::string( "Show controls: " ) + ( show_controls ? "On" : "Off" ) },
-        menu_item, menu_editing, show_controls );
+        menu_item, 0, menu_editing, show_controls );
     } else if ( name_keyboard_menu ) {
       line( 56,
             menu == Menu::SaveProject ? "Save project" : "Rename soundmaker" );
@@ -490,7 +513,7 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
       line( 70, std::string( navigation.title() ) + " menu" );
       if ( navigation.page() == Page::ChopSelection ) {
         settings_menu( renderer, { "Select all", "Clear selection", "Done" },
-                       menu_item, menu_editing, show_controls );
+                       menu_item, 0, menu_editing, show_controls );
       } else if ( navigation.page() == Page::FileExplorer ) {
         const char * names[] = { "Alphabetical", "Created", "Updated",
                                  "Random" };
@@ -511,8 +534,10 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
           options.push_back( "Move favorite earlier" );
         if ( explorer.can_move_favorite( 1 ) )
           options.push_back( "Move favorite later" );
-        settings_menu( renderer, options, menu_item, menu_editing,
-                       show_controls );
+        settings_menu( renderer, options, menu_item,
+                       static_cast<int>( first_menu_row(
+                         "file-explorer-menu", menu_item, options.size(), 4 ) ),
+                       menu_editing, show_controls );
       } else if ( navigation.page() == Page::Sequencer ) {
         settings_menu(
           renderer,
@@ -535,7 +560,10 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
               ? "Append to sequence " +
                   std::to_string( sequence.append_target + 1 )
               : "Append to sequence..." },
-          menu_item, menu_editing, show_controls, true );
+          menu_item,
+          static_cast<int>(
+            first_menu_row( "sequencer-menu", menu_item, 13, 4 ) ),
+          menu_editing, show_controls, true );
       } else if ( navigation.page() == Page::EffectsMixer ) {
         line( 96, std::string( menu_item == 0 ? "> " : "  " ) +
                     ( track_gains.size() < 64
@@ -667,10 +695,8 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
           while ( selected_row < items.size() &&
                   items[selected_row].first != menu_item )
             ++selected_row;
-          const size_t first_row = std::min(
-            selected_row > visible_rows - 1 ? selected_row - visible_rows + 1
-                                            : 0,
-            items.size() > visible_rows ? items.size() - visible_rows : 0 );
+          const size_t first_row = first_menu_row(
+            "soundmaker-menu", selected_row, items.size(), visible_rows );
           for ( size_t row = first_row;
                 row < std::min( first_row + visible_rows, items.size() );
                 ++row ) {
@@ -707,8 +733,10 @@ void ScreenRenderer::draw( SDL_Renderer * renderer, Navigation & navigation,
           items.push_back( "Regions: " + std::to_string( chop_count ) );
           items.push_back( "Apply chops" );
         }
-        settings_menu( renderer, items, menu_item, menu_editing,
-                       show_controls );
+        settings_menu( renderer, items, menu_item,
+                       static_cast<int>( first_menu_row( "chop-page", menu_item,
+                                                         items.size(), 4 ) ),
+                       menu_editing, show_controls );
       } else
         line( 96, "No options" );
     }

@@ -18,3 +18,4 @@
 - prevent click when sample cuts itself off
 - make it so mono for whole sampler means between chops
 - add high pass, low pass filters
+- add reverb
