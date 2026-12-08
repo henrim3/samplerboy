@@ -5,7 +5,6 @@
 - fix soundmaker playheads during sequence playback
 - scroll long file names
 - add looping samples/chops/chromatic
-- change order of multisampler samples
 - project saving not working on brick
 - add threshold to limiter
 - make saving existing project not prompt for name

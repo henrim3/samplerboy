@@ -24,6 +24,7 @@ public:
   bool sample_playing() const override;
   size_t play_position() const override;
   bool select_pad( int delta );
+  bool swap_pads( size_t first, size_t second );
   size_t active_pad() const {
     return _active_pad;
   }

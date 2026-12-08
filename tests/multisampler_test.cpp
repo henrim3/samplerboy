@@ -28,6 +28,23 @@ int main() {
   assert( kit.select_pad( 1 ) && kit.active_pad() == 1 );
   assert( kit.select_pad( 1 ) && kit.active_pad() == 0 );
 
+  MultiSamplerSoundmaker reordered;
+  assert( reordered.add_pad( { 1, 1 }, 48000, "first" ) );
+  assert( reordered.add_pad( { 2, 2 }, 48000, "second" ) );
+  assert( reordered.place_event( 0, 8 ) && reordered.place_event( 1, 24 ) );
+  assert( reordered.create_sequence() );
+  assert( reordered.place_event( 0, 40 ) && reordered.place_event( 1, 56 ) );
+  assert( reordered.select_pad( 1 ) && reordered.active_pad() == 1 );
+  assert( reordered.swap_pads( 0, 1 ) );
+  assert( reordered.pad( 0 )->name == "second" &&
+          reordered.pad( 1 )->name == "first" && reordered.active_pad() == 0 );
+  assert( reordered.event_length( 0, 56 ) == 1 &&
+          reordered.event_length( 1, 40 ) == 1 );
+  assert( reordered.change_sequence( -1 ) );
+  assert( reordered.event_length( 0, 24 ) == 1 &&
+          reordered.event_length( 1, 8 ) == 1 );
+  assert( !reordered.swap_pads( 0, 2 ) && !reordered.swap_pads( 0, 0 ) );
+
   assert( kit.place_event( 0, 0 ) && kit.place_event( 1, 0 ) );
   kit.toggle_transport();
   float output[2];

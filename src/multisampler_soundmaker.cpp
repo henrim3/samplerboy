@@ -142,6 +142,20 @@ bool MultiSamplerSoundmaker::select_pad( int delta ) {
   return previous != _active_pad;
 }
 
+bool MultiSamplerSoundmaker::swap_pads( size_t first, size_t second ) {
+  if ( first >= _pads.size() || second >= _pads.size() || first == second )
+    return false;
+  std::swap( _pads[first], _pads[second] );
+  for ( auto & sequence : _sequences )
+    std::swap( sequence[first], sequence[second] );
+  std::swap( _gate_ticks[first], _gate_ticks[second] );
+  if ( _active_pad == first )
+    _active_pad = second;
+  else if ( _active_pad == second )
+    _active_pad = first;
+  return true;
+}
+
 MultiSamplerSoundmaker::Pad * MultiSamplerSoundmaker::pad( size_t row ) {
   return row < _pads.size() ? &_pads[row] : nullptr;
 }

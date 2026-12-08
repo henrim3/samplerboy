@@ -3060,6 +3060,18 @@ int Application::run() {
         } else if ( back ) {
           multisampler_page = static_cast<int>( multi.active_pad() ) + 1;
           multisampler_item = 0;
+        } else if ( y_held && ( up || down || repeat_up || repeat_down ) &&
+                    multisampler_item > 0 ) {
+          const int direction = up || repeat_up ? -1 : 1;
+          const int pad = multisampler_item - 1;
+          const int other = pad + direction;
+          if ( other >= 0 && other < static_cast<int>( multi.pads().size() ) ) {
+            lock();
+            multi.swap_pads( static_cast<size_t>( pad ),
+                             static_cast<size_t>( other ) );
+            unlock();
+            multisampler_item += direction;
+          }
         } else if ( up || repeat_up ) {
           multisampler_item = std::max( 0, multisampler_item - 1 );
         } else if ( down || repeat_down ) {

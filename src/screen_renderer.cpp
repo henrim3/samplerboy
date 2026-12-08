@@ -454,7 +454,7 @@ void ScreenRenderer::draw(
         line( 190, "L/R: Pitch  U/D: +/-10  A/B: Done" );
       else {
         line( 190, "R2+L/R: Pages  U/D: Select" );
-        line( 206, "A: Edit/Pad  X: Play" );
+        line( 206, "A: Edit/Pad  X: Play  Y+U/D: Move" );
       }
     }
   } else if ( navigation.page() == Page::Soundmaker ||
