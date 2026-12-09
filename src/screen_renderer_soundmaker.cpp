@@ -595,13 +595,21 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
                    ? state.selected_chop_gated ? "Gated" : "One shot"
                  : sound.gated() ? "Gated"
                                  : "One shot" ) );
-        row( 3, "Pitch: " + ( state.selected_chop_settings &&
-                                  state.selected_chop_pitch_mixed
-                                ? std::string( "Mixed" )
-                                : std::to_string( state.selected_chop_settings
-                                                    ? state.selected_chop_pitch
-                                                    : sound.pitch() ) +
-                                    " semitones" ) );
+        const bool editing_chop = sampler && sampler->chop_index() != 0;
+        const std::string pitch_label =
+          state.selected_chop_settings || editing_chop ? "Pitch offset: "
+          : sampler && sampler->chop_count()           ? "Pitch (all chops): "
+                                                       : "Pitch: ";
+        const int pitch_value =
+          editing_chop ? sound.pitch() - sampler->main_pitch() : sound.pitch();
+        row( 3,
+             pitch_label +
+               ( state.selected_chop_settings && state.selected_chop_pitch_mixed
+                   ? std::string( "Mixed" )
+                   : std::to_string( state.selected_chop_settings
+                                       ? state.selected_chop_pitch
+                                       : pitch_value ) +
+                       " semitones" ) );
         row( 4, "Attack: " +
                   ( state.selected_chop_settings &&
                         state.selected_chop_attack_mixed

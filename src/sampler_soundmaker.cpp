@@ -79,11 +79,16 @@ bool SamplerSoundmaker::apply_state( const SoundState & state ) {
 }
 
 void SamplerSoundmaker::adjust_pitch( int semitones ) {
+  const int previous_main_pitch = _main_pitch;
   AudioSoundmaker::adjust_pitch( semitones );
   if ( _chop_index )
     _chop_parameters[_chop_index - 1].pitch = AudioSoundmaker::pitch();
-  else
+  else {
     _main_pitch = AudioSoundmaker::pitch();
+    const int pitch_delta = _main_pitch - previous_main_pitch;
+    for ( auto & params : _chop_parameters )
+      params.pitch = std::clamp( params.pitch + pitch_delta, -24, 24 );
+  }
 }
 
 void SamplerSoundmaker::set_chop_pitch( size_t index, int pitch ) {

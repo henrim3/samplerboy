@@ -7,3 +7,4 @@
 - add threshold to limiter
 - add sound pool
 - add reverb
+- gated sampler audition in sequencer is gated despite audition setting in menu

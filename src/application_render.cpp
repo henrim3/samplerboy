@@ -221,7 +221,8 @@ void Application::draw_frame( SequenceView sequence ) {
       if ( first ) {
         screen_state.selected_chop_gated = value.gated;
         screen_state.selected_chop_polyphonic = value.polyphonic;
-        screen_state.selected_chop_pitch = value.pitch;
+        screen_state.selected_chop_pitch =
+          value.pitch - sampler_sound.main_pitch();
         screen_state.selected_chop_attack_ms = value.attack_ms;
         screen_state.selected_chop_release_ms = value.release_ms;
         screen_state.selected_chop_gain_db = value.gain_db;
@@ -233,7 +234,8 @@ void Application::draw_frame( SequenceView sequence ) {
       screen_state.selected_chop_poly_mixed |=
         screen_state.selected_chop_polyphonic != value.polyphonic;
       screen_state.selected_chop_pitch_mixed |=
-        screen_state.selected_chop_pitch != value.pitch;
+        screen_state.selected_chop_pitch !=
+        value.pitch - sampler_sound.main_pitch();
       screen_state.selected_chop_attack_mixed |=
         screen_state.selected_chop_attack_ms != value.attack_ms;
       screen_state.selected_chop_release_mixed |=

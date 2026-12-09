@@ -14,6 +14,9 @@ public:
   void adjust_end( int delta ) override;
   void adjust_pitch( int semitones ) override;
   int pitch() const override;
+  int main_pitch() const {
+    return _main_pitch;
+  }
   int gain_db() const override;
   void set_gain_db( int db ) override;
   int gain_db_for_row( size_t row ) const override;
