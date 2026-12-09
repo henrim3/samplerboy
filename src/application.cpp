@@ -444,6 +444,10 @@ int Application::run() {
       int delta = row_ramp.poll( SDL_GetTicks() );
       if ( delta ) {
         lock();
+        const SequenceEvents before =
+          ( sequence_move_held && !sequence_selection.empty() ) || event_drag
+            ? sound.sequence_state()
+            : SequenceEvents{};
         if ( sequence_move_held && !sequence_selection.empty() ) {
           const int direction = delta > 0 ? 1 : -1;
           for ( int i = 0; i < std::abs( delta ); ++i ) {
@@ -461,6 +465,9 @@ int Application::run() {
         } else
           move_sequence_rows( sound, sequence_row, delta, event_drag, drag_row,
                               drag_start );
+        if ( ( sequence_move_held && !sequence_selection.empty() ) ||
+             event_drag )
+          save_sequence_undo( sound, before );
         unlock();
       }
     } else {
@@ -472,6 +479,10 @@ int Application::run() {
       int delta = column_ramp.poll( SDL_GetTicks() );
       if ( delta ) {
         lock();
+        const bool track_undo =
+          ( sequence_move_held && !sequence_selection.empty() ) || event_drag;
+        const SequenceEvents before =
+          track_undo ? sound.sequence_state() : SequenceEvents{};
         const size_t snap = snap_options[snap_index].ticks;
         if ( sequence_move_held && !sequence_selection.empty() ) {
           const int direction = delta > 0 ? 1 : -1;
@@ -497,6 +508,8 @@ int Application::run() {
             sequence_column = resize_snapped_event( sound, drag_row, drag_start,
                                                     sequence_column, snap );
         }
+        if ( track_undo )
+          save_sequence_undo( sound, before );
         unlock();
       }
     } else {

@@ -32,6 +32,8 @@ private:
   void handle_effects_input( const InputState & controls );
   void handle_sequencer_input( const InputState & controls,
                                Soundmaker & current );
+  void save_sequence_undo( AudioSoundmaker & sound,
+                           const SequenceEvents & before );
   void reset_project();
   void handle_startup_input( const InputState & controls );
   void handle_multisampler_input( const InputState & controls,
@@ -189,6 +191,14 @@ private:
   size_t marquee_row = 0, marquee_column = 0;
   std::vector<std::pair<size_t, size_t>> sequence_selection;
   std::vector<std::array<size_t, 3>> sequence_clipboard;
+  SequenceEvents sequence_undo_events{};
+  AudioSoundmaker * sequence_undo_sound = nullptr;
+  size_t sequence_undo_index = 0;
+  bool sequence_undo_available = false;
+  SequenceEvents sequence_hold_before{};
+  AudioSoundmaker * sequence_hold_sound = nullptr;
+  size_t sequence_hold_index = 0;
+  bool sequence_hold_undo_active = false;
   Menu menu = Menu::None;
   DeleteTarget delete_target = DeleteTarget::None;
   size_t delete_index = 0;

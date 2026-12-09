@@ -3,6 +3,18 @@
 #include <algorithm>
 #include <cmath>
 
+void Application::save_sequence_undo( AudioSoundmaker & sound,
+                                      const SequenceEvents & before ) {
+  if ( sequence_hold_undo_active )
+    return;
+  if ( before == sound.sequence_state() )
+    return;
+  sequence_undo_events = before;
+  sequence_undo_sound = &sound;
+  sequence_undo_index = sound.sequence_index();
+  sequence_undo_available = true;
+}
+
 void Application::handle_sequencer_input( const InputState & controls,
                                           Soundmaker & current ) {
   const bool up = controls.up, down = controls.down, left = controls.left,
@@ -12,6 +24,25 @@ void Application::handle_sequencer_input( const InputState & controls,
              zoom_in = controls.zoom_in, zoom_out = controls.zoom_out;
   const std::uint64_t input = controls.id;
   AudioSoundmaker & sound = current.sound();
+  if ( ( controls.focus_lost || controls.gamepad_removed ) &&
+       sequence_hold_undo_active ) {
+    lock();
+    sequence_hold_undo_active = false;
+    if ( sequence_hold_sound == &sound &&
+         sequence_hold_index == sound.sequence_index() )
+      save_sequence_undo( sound, sequence_hold_before );
+    unlock();
+  }
+  if ( r2 && back && menu == Menu::None && !popup ) {
+    if ( sequence_undo_available && sequence_undo_sound == &sound &&
+         sequence_undo_index == sound.sequence_index() ) {
+      lock();
+      sound.set_sequence_state( sequence_undo_events );
+      unlock();
+      sequence_undo_available = false;
+    }
+    return;
+  }
   if ( back && sequence_marquee && menu == Menu::None && !popup ) {
     sequence_selection.clear();
     sequence_row = marquee_row;
@@ -65,6 +96,23 @@ void Application::handle_sequencer_input( const InputState & controls,
     }
   }
   lock();
+  const bool track_undo =
+    confirm ||
+    ( confirm_up && sequence_note_move && !sequence_note_moved &&
+      !sequence_selection.empty() ) ||
+    ( trigger && sequence_marquee && !r2 ) ||
+    ( sequence_move_held && !sequence_selection.empty() &&
+      ( up || down || left || right ) ) ||
+    ( event_drag && ( up || down || left || right ) ) ||
+    ( y && r2 && !sequence_marquee && !sequence_clipboard.empty() );
+  const SequenceEvents before =
+    track_undo ? sound.sequence_state() : SequenceEvents{};
+  if ( confirm && !sequence_hold_undo_active ) {
+    sequence_hold_before = before;
+    sequence_hold_sound = &sound;
+    sequence_hold_index = sound.sequence_index();
+    sequence_hold_undo_active = true;
+  }
   sequence_row = std::min( sequence_row, sound.sequence_rows() - 1 );
   if ( confirm && menu == Menu::None && !popup && !sequence_marquee &&
        sequence_selection.empty() && !sequence_note_move ) {
@@ -198,5 +246,14 @@ void Application::handle_sequencer_input( const InputState & controls,
     sequence_note_move = false;
     sequence_note_moved = false;
   }
+  if ( confirm_up )
+    sequence_move_held = false;
+  if ( confirm_up && sequence_hold_undo_active ) {
+    sequence_hold_undo_active = false;
+    if ( sequence_hold_sound == &sound &&
+         sequence_hold_index == sound.sequence_index() )
+      save_sequence_undo( sound, sequence_hold_before );
+  } else if ( track_undo )
+    save_sequence_undo( sound, before );
   unlock();
 }

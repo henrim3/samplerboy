@@ -185,6 +185,12 @@ public:
   const std::vector<std::uint16_t> & sequence_events( size_t row ) const {
     return _sequences[_active_sequence][row];
   }
+  SequenceEvents sequence_state() const {
+    return _sequences[_active_sequence];
+  }
+  void set_sequence_state( const SequenceEvents & events ) {
+    _sequences[_active_sequence] = events;
+  }
   bool create_sequence();
   bool double_sequence_length();
   bool half_sequence_length();
