@@ -44,6 +44,21 @@ inline bool place_snapped_event( AudioSoundmaker & sound, size_t row,
   return true;
 }
 
+inline std::pair<size_t, size_t>
+sequence_event_at( const AudioSoundmaker & sound, size_t row, size_t column,
+                   size_t cursor_width ) {
+  if ( row >= sound.sequence_rows() )
+    return { sound.sequence_rows(), AudioSoundmaker::sequence_length };
+  const size_t cursor_end =
+    std::min( column + cursor_width, AudioSoundmaker::sequence_length );
+  for ( size_t start = 0; start < cursor_end; ++start ) {
+    const size_t length = sound.event_length( row, start );
+    if ( length && start < cursor_end && column < start + length )
+      return { row, start };
+  }
+  return { sound.sequence_rows(), AudioSoundmaker::sequence_length };
+}
+
 inline size_t resize_snapped_event( AudioSoundmaker & sound, size_t row,
                                     size_t start, size_t column, size_t snap ) {
   sound.resize_event( row, start, column - start + snap );

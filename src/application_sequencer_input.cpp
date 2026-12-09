@@ -7,9 +7,9 @@ void Application::handle_sequencer_input( const InputState & controls,
                                           Soundmaker & current ) {
   const bool up = controls.up, down = controls.down, left = controls.left,
              right = controls.right, confirm = controls.confirm,
-             back = controls.back, trigger = controls.trigger, y = controls.y,
-             r2 = controls.r2, zoom_in = controls.zoom_in,
-             zoom_out = controls.zoom_out;
+             confirm_up = controls.confirm_up, back = controls.back,
+             trigger = controls.trigger, y = controls.y, r2 = controls.r2,
+             zoom_in = controls.zoom_in, zoom_out = controls.zoom_out;
   const std::uint64_t input = controls.id;
   AudioSoundmaker & sound = current.sound();
   if ( back && sequence_marquee && menu == Menu::None && !popup ) {
@@ -66,6 +66,19 @@ void Application::handle_sequencer_input( const InputState & controls,
   }
   lock();
   sequence_row = std::min( sequence_row, sound.sequence_rows() - 1 );
+  if ( confirm && menu == Menu::None && !popup && !sequence_marquee &&
+       sequence_selection.empty() && !sequence_note_move ) {
+    const auto event = sequence_event_at( sound, sequence_row, sequence_column,
+                                          snap_options[snap_index].ticks );
+    if ( event.first < sound.sequence_rows() ) {
+      sequence_selection = { event };
+      sequence_note_move = true;
+      sequence_note_moved = false;
+      sequence_move_held = true;
+    }
+  }
+  if ( sequence_note_move && ( up || down || left || right ) )
+    sequence_note_moved = true;
   if ( confirm && ( sequence_marquee || !sequence_selection.empty() ) )
     sequence_move_held = true;
   const bool deleting_marquee = trigger && sequence_marquee && !r2;
@@ -175,6 +188,15 @@ void Application::handle_sequencer_input( const InputState & controls,
     const size_t last_col = std::max( marquee_column, sequence_column );
     sequence_selection = sequence_events_in_region( sound, first_row, last_row,
                                                     first_col, last_col );
+  }
+  if ( sequence_note_move && confirm_up ) {
+    if ( !sequence_note_moved && !sequence_selection.empty() )
+      sound.remove_event( sequence_selection[0].first,
+                          sequence_selection[0].second );
+    sequence_selection.clear();
+    sequence_move_held = false;
+    sequence_note_move = false;
+    sequence_note_moved = false;
   }
   unlock();
 }

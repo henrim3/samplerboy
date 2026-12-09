@@ -209,7 +209,7 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
   if ( state.show_controls ) {
     line( 190, state.sequence.marquee ? "D-pad: Select  Hold A+D-pad: Move"
                : state.sequence.selected_events.empty()
-                 ? "Y: Marquee  D-pad: Move"
+                 ? "D-pad: Cursor  Hold A+D-pad: Move note"
                  : "Hold A + D-pad: Move" );
     line( 204, state.sequence.marquee ? "X: Delete/Exit  Y: Copy/Exit  B: Exit"
                : state.sequence.selected_events.empty()

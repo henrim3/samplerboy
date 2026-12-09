@@ -182,6 +182,8 @@ private:
   size_t drag_row = 0, drag_start = 0;
   bool sequence_marquee = false;
   bool sequence_move_held = false;
+  bool sequence_note_move = false;
+  bool sequence_note_moved = false;
   size_t marquee_row = 0, marquee_column = 0;
   std::vector<std::pair<size_t, size_t>> sequence_selection;
   std::vector<std::array<size_t, 3>> sequence_clipboard;

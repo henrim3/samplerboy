@@ -142,7 +142,11 @@ int Application::run() {
         if ( event_drag )
           ramp.release();
         event_drag = false;
-        sequence_move_held = false;
+        if ( !confirm_up ) {
+          sequence_move_held = false;
+          sequence_note_move = false;
+          sequence_note_moved = false;
+        }
       }
       if ( select && navigation.page() != Page::Startup && !lazy_chop_edit &&
            navigation.page() != Page::TimeStretch && !select_control.held() ) {
@@ -237,6 +241,8 @@ int Application::run() {
           sequence_row = 0;
           sequence_marquee = false;
           sequence_move_held = false;
+          sequence_note_move = false;
+          sequence_note_moved = false;
           sequence_selection.clear();
           sequence_clipboard.clear();
           view.reset( selected.edit_sound().frames() );
@@ -303,6 +309,8 @@ int Application::run() {
           event_drag = false;
           sequence_marquee = false;
           sequence_move_held = false;
+          sequence_note_move = false;
+          sequence_note_moved = false;
           sequence_selection.clear();
           sequence_row = sequence_column = 0;
           ramp.release();
