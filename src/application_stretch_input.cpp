@@ -85,10 +85,11 @@ void Application::handle_stretch_input( const InputState & controls,
   } else if ( menu_editing && menu_item == 1 &&
               ( left || right || up || down ) && input != held_input ) {
     held_input = input;
+    const int delta = ( right || up ) ? 1 : -1;
     lock();
     if ( batch_chop_stretch ) {
       batch_stretch_algorithm = static_cast<StretchAlgorithm>(
-        ( static_cast<int>( batch_stretch_algorithm ) + 1 ) % 3 );
+        ( static_cast<int>( batch_stretch_algorithm ) + delta + 3 ) % 3 );
       batch_algorithm_mixed = false;
       for ( size_t i = 0; i < chop_selection.size(); ++i )
         if ( chop_selection[i] )
@@ -98,7 +99,8 @@ void Application::handle_stretch_input( const InputState & controls,
             false );
     } else {
       edit_sound.set_stretch_algorithm( static_cast<StretchAlgorithm>(
-        ( static_cast<int>( edit_sound.stretch_algorithm() ) + 1 ) % 3 ) );
+        ( static_cast<int>( edit_sound.stretch_algorithm() ) + delta + 3 ) %
+        3 ) );
     }
     unlock();
   } else if ( menu_editing && ( menu_item == 2 || menu_item == 3 ) &&
