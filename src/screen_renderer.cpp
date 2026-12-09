@@ -78,6 +78,17 @@ static std::string system_usage() {
   return "CPU " + cpu + "%  RAM " + ram + "%";
 }
 
+static int battery_percent() {
+  static Uint64 last_update = 0;
+  static int percent = -1;
+  const Uint64 now = SDL_GetTicks();
+  if ( !last_update || now - last_update >= 2000 ) {
+    SDL_GetPowerInfo( nullptr, &percent );
+    last_update = now ? now : 1;
+  }
+  return percent;
+}
+
 static void menu_box( SDL_Renderer * renderer, float y, float height ) {
   SDL_FRect box{ 0, y, 320, height };
   SDL_SetRenderDrawColor( renderer, 50, 60, 75, 255 );
@@ -320,6 +331,7 @@ void ScreenRenderer::draw(
   auto line = [&]( float y, const std::string & text ) {
     SDL_RenderDebugText( renderer, 4, y, text.substr( 0, 39 ).c_str() );
   };
+  const int battery = battery_percent();
   if ( navigation.page() == Page::Startup ) {
     line( 56, "Samplerboy" );
     line( 88, std::string( startup_item == 0 ? "> " : "  " ) + "New project" );
@@ -516,16 +528,12 @@ void ScreenRenderer::draw(
       if ( show_controls )
         line( 150, "A: Delete   B: Cancel" );
     } else if ( menu == Menu::Global ) {
-      int battery_percent = -1;
-      SDL_GetPowerInfo( nullptr, &battery_percent );
       const int volume_percent = static_cast<int>(
         std::lround( std::pow( 10.0, master_db / 20.0 ) * 100 ) );
       line( 70, "Global menu  " + system_usage() );
-      line( 84,
-            "Battery " +
-              ( battery_percent >= 0 ? std::to_string( battery_percent ) + "%"
-                                     : "--%" ) +
-              "  Volume " + std::to_string( volume_percent ) + "%" );
+      line( 84, "Battery " +
+                  ( battery >= 0 ? std::to_string( battery ) + "%" : "--%" ) +
+                  "  Volume " + std::to_string( volume_percent ) + "%" );
       const char * items[] = { "Settings", "Save project", "New project",
                                "Quit", "Start screen" };
       for ( int i = 0; i < 5; ++i )
@@ -932,6 +940,14 @@ void ScreenRenderer::draw(
   }
   if ( show_controls )
     line( 231, "Keys: WASD J/K/L/; U/I/O/P ,/." );
+  if ( battery >= 0 && battery <= 10 ) {
+    SDL_FRect warning{ 0, 208, 320, 16 };
+    SDL_SetRenderDrawColor( renderer, 130, 20, 20, 255 );
+    SDL_RenderFillRect( renderer, &warning );
+    SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+    line( 212,
+          "LOW BATTERY " + std::to_string( battery ) + "% - Connect charger" );
+  }
   SDL_SetRenderScale( renderer, 1, 1 );
   SDL_RenderPresent( renderer );
 }
