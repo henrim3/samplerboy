@@ -160,8 +160,8 @@ void Application::handle_page_menu_input( const InputState & controls,
       } else if ( confirm && !menu_editing && has_soundmaker &&
                   menu_item >= 9 && menu_item <= 11 ) {
         lock();
-        const bool changed = menu_item == 9 ? timeline.double_sequence_length()
-                             : menu_item == 10 ? timeline.half_sequence_length()
+        const bool changed = menu_item == 9    ? tracks.double_sequence_length()
+                             : menu_item == 10 ? tracks.half_sequence_length()
                                                : timeline.duplicate_sequence();
         unlock();
         message = changed ? ( menu_item == 9    ? "Sequence doubled"

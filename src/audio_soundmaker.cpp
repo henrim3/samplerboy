@@ -272,10 +272,7 @@ void AudioSoundmaker::audition( size_t row, bool gated ) {
   }
   _audition_start = range.first;
   _audition_end = range.second;
-  if ( polyphonic_for_row( row ) )
-    preserve_voice();
-  else
-    fade_out();
+  fade_out();
   _playback_rate = stretch_rate_for_row( row, range.first, range.second );
   _play_pitch_rate = pitch_rate_for_row( row );
   _play_start = range.first;

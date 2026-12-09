@@ -216,7 +216,8 @@ int Application::run() {
         lock();
         if ( sdl_window_focus_lost( event ) ||
              event.type == SDL_EVENT_GAMEPAD_REMOVED ||
-             ( navigation.page() != Page::Soundmaker && !lazy_chop_edit ) )
+             ( navigation.page() != Page::Soundmaker &&
+               navigation.page() != Page::Sequencer && !lazy_chop_edit ) )
           for ( auto & maker : tracks.soundmakers )
             maker->sound().release();
         unlock();

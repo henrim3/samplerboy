@@ -124,8 +124,61 @@ void Tracks::adjust_tempo( int delta ) {
 }
 
 void Tracks::adjust_sequence_bars( int delta ) {
+  if ( soundmakers.empty() )
+    return;
+  const int bars =
+    std::clamp( soundmakers.front()->sound().sequence_bars() + delta, 1, 128 );
   for ( auto & soundmaker : soundmakers )
-    soundmaker->sound().adjust_sequence_bars( delta );
+    soundmaker->sound().adjust_sequence_bars(
+      bars - soundmaker->sound().sequence_bars() );
+}
+
+bool Tracks::double_sequence_length() {
+  struct Previous {
+    AudioSoundmaker * sound;
+    int bars;
+    SequenceEvents events;
+  };
+  std::vector<Previous> previous;
+  for ( auto & soundmaker : soundmakers ) {
+    auto & sound = soundmaker->sound();
+    previous.push_back(
+      { &sound, sound.sequence_bars(), sound.sequence_state() } );
+  }
+  for ( auto & item : previous )
+    if ( !item.sound->double_sequence_length() ) {
+      for ( auto & restore : previous ) {
+        restore.sound->set_sequence_state( restore.events );
+        restore.sound->adjust_sequence_bars( restore.bars -
+                                             restore.sound->sequence_bars() );
+      }
+      return false;
+    }
+  return !previous.empty();
+}
+
+bool Tracks::half_sequence_length() {
+  struct Previous {
+    AudioSoundmaker * sound;
+    int bars;
+    SequenceEvents events;
+  };
+  std::vector<Previous> previous;
+  for ( auto & soundmaker : soundmakers ) {
+    auto & sound = soundmaker->sound();
+    previous.push_back(
+      { &sound, sound.sequence_bars(), sound.sequence_state() } );
+  }
+  for ( auto & item : previous )
+    if ( !item.sound->half_sequence_length() ) {
+      for ( auto & restore : previous ) {
+        restore.sound->set_sequence_state( restore.events );
+        restore.sound->adjust_sequence_bars( restore.bars -
+                                             restore.sound->sequence_bars() );
+      }
+      return false;
+    }
+  return !previous.empty();
 }
 
 void Tracks::render( float * output, size_t frames, int rate ) {

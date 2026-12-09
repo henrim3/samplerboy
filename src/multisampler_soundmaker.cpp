@@ -65,10 +65,9 @@ void MultiSamplerSoundmaker::audition( size_t row, bool gated ) {
   auto * entry = pad( row );
   if ( !entry )
     return;
-  if ( !polyphonic() )
-    for ( size_t other = 0; other < _pads.size(); ++other )
-      if ( other != row )
-        _pads[other].sound.stop_audition();
+  for ( size_t other = 0; other < _pads.size(); ++other )
+    if ( other != row )
+      _pads[other].sound.stop_audition();
   if ( !gated && entry->sound.sample_playing() )
     entry->sound.stop_audition();
   else {

@@ -73,6 +73,8 @@ public:
   void toggle_transport();
   void adjust_tempo( int delta );
   void adjust_sequence_bars( int delta );
+  bool double_sequence_length();
+  bool half_sequence_length();
 
 private:
   std::array<std::array<float, 1024>, 64> _sidechain_buses{};

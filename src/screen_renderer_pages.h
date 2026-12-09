@@ -9,7 +9,8 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
                               const std::vector<float> & peaks,
                               const std::vector<SampleRegion> & chop_preview );
 void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
-                            SamplerSoundmaker * sampler );
+                            SamplerSoundmaker * sampler,
+                            size_t first_sequence_row );
 void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
                          const ScreenState & state,
                          const MixerLevels & meter_levels,

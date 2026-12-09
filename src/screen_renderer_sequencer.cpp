@@ -4,7 +4,8 @@
 #include <cmath>
 
 void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
-                            SamplerSoundmaker * sampler ) {
+                            SamplerSoundmaker * sampler,
+                            size_t first_sequence_row ) {
   auto line = [&]( float y, const std::string & text ) {
     SDL_RenderDebugText( renderer, 4, y, text.substr( 0, 39 ).c_str() );
   };
@@ -36,8 +37,7 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
   const size_t visible =
     std::min( static_cast<size_t>( ( grid_bottom - 30.0f ) / row_height ),
               static_cast<size_t>( ( grid_bottom - 44.0f ) / row_height ) + 1 );
-  size_t first =
-    state.sequence_row >= visible ? state.sequence_row - visible + 1 : 0;
+  const size_t first = first_sequence_row;
   const float cell = 280.0f / static_cast<float>( state.sequence_zoom );
   const float beat_width = cell * AudioSoundmaker::ticks_per_beat;
   const size_t label_interval = std::max<size_t>(

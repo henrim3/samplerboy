@@ -141,6 +141,35 @@ size_t ScreenRenderer::first_menu_row( const std::string & context,
                    item_count > visible_rows ? item_count - visible_rows : 0 );
 }
 
+size_t ScreenRenderer::first_sequence_row( const AudioSoundmaker & soundmaker,
+                                           size_t selected, size_t row_count,
+                                           size_t visible_rows ) {
+  if ( !row_count ) {
+    _sequence_scroll_soundmaker = &soundmaker;
+    _sequence_scroll_first = _sequence_scroll_selected =
+      _sequence_scroll_count = 0;
+    return 0;
+  }
+  if ( !visible_rows )
+    return 0;
+  selected = std::min( selected, row_count - 1 );
+  if ( &soundmaker != _sequence_scroll_soundmaker ||
+       row_count != _sequence_scroll_count ) {
+    _sequence_scroll_soundmaker = &soundmaker;
+    _sequence_scroll_count = row_count;
+    _sequence_scroll_first = 0;
+  } else if ( selected > _sequence_scroll_selected &&
+              selected >= _sequence_scroll_first + visible_rows ) {
+    _sequence_scroll_first = selected - visible_rows + 1;
+  } else if ( selected < _sequence_scroll_selected &&
+              selected < _sequence_scroll_first ) {
+    _sequence_scroll_first = selected;
+  }
+  _sequence_scroll_selected = selected;
+  return std::min( _sequence_scroll_first,
+                   row_count > visible_rows ? row_count - visible_rows : 0 );
+}
+
 void ScreenRenderer::draw_loading( SDL_Renderer * renderer,
                                    const std::string & filename ) {
   int output_width = 0, output_height = 0;
@@ -482,7 +511,15 @@ void ScreenRenderer::draw(
     draw_soundmaker_screens( renderer, navigation, sound, display_view, sampler,
                              state, _peaks, _chop_preview );
   } else if ( navigation.page() == Page::Sequencer ) {
-    draw_sequencer_screen( renderer, state, sampler );
+    const float grid_bottom = state.show_controls ? 178.0f : 220.0f;
+    const float row_height = static_cast<float>( state.sequence_row_height );
+    const size_t visible_rows = std::min(
+      static_cast<size_t>( ( grid_bottom - 30.0f ) / row_height ),
+      static_cast<size_t>( ( grid_bottom - 44.0f ) / row_height ) + 1 );
+    draw_sequencer_screen( renderer, state, sampler,
+                           first_sequence_row( sound, state.sequence_row,
+                                               state.sequence.rows,
+                                               visible_rows ) );
   } else if ( navigation.page() == Page::Bounce ) {
     const char * targets[] = { "Sampler", "Multisampler", "Chromatic" };
     line( 72, bounce_sequence ? "Bounce active sequence to a new soundmaker"

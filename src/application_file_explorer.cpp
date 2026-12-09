@@ -343,6 +343,7 @@ void Application::handle_file_explorer_input( const InputState & controls,
             tracks.soundmakers.clear();
             for ( auto & maker : restored )
               tracks.soundmakers.push_back( std::move( maker ) );
+            tracks.adjust_sequence_bars( 0 );
             tracks.selected = project.multi ? project.selected : 0;
             for ( size_t i = 0; i < tracks.soundmakers.size(); ++i ) {
               size_t instance = 1;
