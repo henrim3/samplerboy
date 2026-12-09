@@ -227,7 +227,13 @@ bool save_project( const std::filesystem::path & path, const Project & project,
              settings.high_db >= -12 && settings.high_db <= 12 &&
              settings.low_hz >= 20 && settings.low_hz <= 20000 &&
              settings.mid_hz >= 20 && settings.mid_hz <= 20000 &&
-             settings.high_hz >= 20 && settings.high_hz <= 20000;
+             settings.high_hz >= 20 && settings.high_hz <= 20000 &&
+             settings.low_type >= EqBandType::Peak &&
+             settings.low_type <= EqBandType::Pass &&
+             ( settings.mid_type == EqBandType::Peak ||
+               settings.mid_type == EqBandType::Pass ) &&
+             settings.high_type >= EqBandType::Peak &&
+             settings.high_type <= EqBandType::Pass;
     };
     for ( const auto & slots : project.track_equalizer )
       for ( const auto & settings : slots )
@@ -355,7 +361,7 @@ bool save_project( const std::filesystem::path & path, const Project & project,
     return false;
   }
   if ( project.multi ) {
-    out << "SAMPLERBOY 35\n"
+    out << "SAMPLERBOY 37\n"
         << project.soundmakers.size() << ' ' << project.track_gains.size()
         << ' ' << project.selected << ' ' << project.master_db << '\n';
     for ( int gain : project.track_gains )
@@ -417,7 +423,10 @@ bool save_project( const std::filesystem::path & path, const Project & project,
     auto write_equalizer = [&]( const EqualizerSettings & settings ) {
       out << settings.low_db << ' ' << settings.mid_db << ' '
           << settings.high_db << ' ' << settings.low_hz << ' '
-          << settings.mid_hz << ' ' << settings.high_hz << ' ';
+          << settings.mid_hz << ' ' << settings.high_hz << ' '
+          << static_cast<int>( settings.low_type ) << ' '
+          << static_cast<int>( settings.mid_type ) << ' '
+          << static_cast<int>( settings.high_type ) << ' ';
     };
     for ( size_t track = 0; track < project.track_gains.size(); ++track ) {
       for ( size_t slot = 0; slot < 4; ++slot )
@@ -631,12 +640,36 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
                settings.mid_db < -12 || settings.mid_db > 12 ||
                settings.high_db < -12 || settings.high_db > 12 )
             return false;
-          return version < 24 ||
-                 ( in >> settings.low_hz >> settings.mid_hz >>
-                     settings.high_hz &&
-                   settings.low_hz >= 20 && settings.low_hz <= 20000 &&
-                   settings.mid_hz >= 20 && settings.mid_hz <= 20000 &&
-                   settings.high_hz >= 20 && settings.high_hz <= 20000 );
+          if ( version >= 24 &&
+               ( !( in >> settings.low_hz >> settings.mid_hz >>
+                    settings.high_hz ) ||
+                 settings.low_hz < 20 || settings.low_hz > 20000 ||
+                 settings.mid_hz < 20 || settings.mid_hz > 20000 ||
+                 settings.high_hz < 20 || settings.high_hz > 20000 ) )
+            return false;
+          if ( version >= 37 ) {
+            int low_type, mid_type, high_type;
+            if ( !( in >> low_type >> mid_type >> high_type ) || low_type < 0 ||
+                 low_type > 2 || mid_type < 0 || mid_type > 2 ||
+                 mid_type == 1 || high_type < 0 || high_type > 2 )
+              return false;
+            settings.low_type = static_cast<EqBandType>( low_type );
+            settings.mid_type = static_cast<EqBandType>( mid_type );
+            settings.high_type = static_cast<EqBandType>( high_type );
+          } else if ( version >= 36 ) {
+            int low_type, high_type;
+            if ( !( in >> low_type >> high_type ) || low_type < 0 ||
+                 low_type > 2 || high_type < 0 || high_type > 2 )
+              return false;
+            settings.low_type = static_cast<EqBandType>( low_type );
+            settings.mid_type = EqBandType::Peak;
+            settings.high_type = static_cast<EqBandType>( high_type );
+          } else {
+            settings.low_type = EqBandType::Peak;
+            settings.mid_type = EqBandType::Peak;
+            settings.high_type = EqBandType::Peak;
+          }
+          return true;
         };
         for ( auto & slots : candidate.track_equalizer )
           for ( auto & settings : slots )

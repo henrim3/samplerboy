@@ -22,9 +22,13 @@ struct CompressorSettings {
   int post_gain_db = 0;
 };
 
+enum class EqBandType : int { Peak, Cut, Pass };
+
 struct EqualizerSettings {
   int low_db = 0, mid_db = 0, high_db = 0;
   int low_hz = 120, mid_hz = 1000, high_hz = 8000;
+  EqBandType low_type = EqBandType::Pass, mid_type = EqBandType::Pass,
+             high_type = EqBandType::Pass;
 };
 
 struct SidechainSettings {
@@ -160,7 +164,7 @@ private:
   struct EqState {
     float x1 = 0, x2 = 0, y1 = 0, y2 = 0;
   };
-  std::array<std::array<std::array<std::atomic<int>, 2>, 3>, 4> _eq_settings{};
+  std::array<std::array<std::array<std::atomic<int>, 3>, 3>, 4> _eq_settings{};
   std::array<std::array<EqCoefficients, 3>, 4> _eq_coefficients{};
   std::array<std::array<std::array<EqState, 3>, 4>, 2> _eq_state{};
   std::array<std::atomic<int>, 4> _effect_input{}, _effect_reduction{},

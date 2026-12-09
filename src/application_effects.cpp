@@ -304,6 +304,23 @@ void Application::handle_effects_input( const InputState & controls ) {
         navigation.show( Page::TrackEffects );
     } else if ( confirm ) {
       equalizer_editing = !equalizer_editing;
+    } else if ( equalizer_editing && trigger ) {
+      lock();
+      Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
+                      ? *tracks.tracks[mixer_item]
+                      : tracks.master;
+      auto settings =
+        bus.equalizer_settings( static_cast<size_t>( effect_slot ) );
+      auto & type = equalizer_band == 0   ? settings.low_type
+                    : equalizer_band == 1 ? settings.mid_type
+                                          : settings.high_type;
+      type =
+        equalizer_band == 1
+          ? ( type == EqBandType::Pass ? EqBandType::Peak : EqBandType::Pass )
+          : static_cast<EqBandType>( ( static_cast<int>( type ) + 1 ) % 3 );
+      bus.set_equalizer_settings( static_cast<size_t>( effect_slot ),
+                                  settings );
+      unlock();
     } else if ( !equalizer_editing &&
                 ( up || down || repeat_up || repeat_down ) ) {
       equalizer_band = ( equalizer_band + ( up || repeat_up ? 2 : 1 ) ) % 3;
@@ -319,13 +336,13 @@ void Application::handle_effects_input( const InputState & controls ) {
       int * values[]{ &settings.low_db, &settings.mid_db, &settings.high_db };
       int * frequencies[]{ &settings.low_hz, &settings.mid_hz,
                            &settings.high_hz };
-      *values[equalizer_band] += right || repeat_right ? 1
-                                 : left || repeat_left ? -1
+      *values[equalizer_band] += up || repeat_up       ? 1
+                                 : down || repeat_down ? -1
                                                        : 0;
       const int frequency = *frequencies[equalizer_band];
       *frequencies[equalizer_band] =
-        std::clamp( frequency + ( up || repeat_up       ? 1
-                                  : down || repeat_down ? -1
+        std::clamp( frequency + ( right || repeat_right ? 1
+                                  : left || repeat_left ? -1
                                                         : 0 ) *
                                   std::max( 1, frequency / 20 ),
                     20, 20000 );

@@ -105,28 +105,60 @@ EffectMeters Mixer::take_effect_meters( size_t slot ) {
 }
 EqualizerSettings Mixer::equalizer_settings( size_t slot ) const {
   auto & settings = _eq_settings.at( slot );
-  return { settings[0][0].load(), settings[1][0].load(),
-           settings[2][0].load(), settings[0][1].load(),
-           settings[1][1].load(), settings[2][1].load() };
+  return { settings[0][0].load(),
+           settings[1][0].load(),
+           settings[2][0].load(),
+           settings[0][1].load(),
+           settings[1][1].load(),
+           settings[2][1].load(),
+           static_cast<EqBandType>( settings[0][2].load() ),
+           static_cast<EqBandType>( settings[1][2].load() ),
+           static_cast<EqBandType>( settings[2][2].load() ) };
 }
 void Mixer::set_equalizer_settings( size_t slot,
                                     const EqualizerSettings & settings ) {
   const int values[]{ settings.low_db, settings.mid_db, settings.high_db };
   const int frequencies[]{ settings.low_hz, settings.mid_hz, settings.high_hz };
+  const EqBandType types[]{ settings.low_type, settings.mid_type,
+                            settings.high_type };
   for ( size_t band = 0; band < 3; ++band ) {
     const int db = std::clamp( values[band], -12, 12 );
     const int hz = std::clamp( frequencies[band], 20, 20000 );
+    const auto type = types[band];
+    const int type_value = static_cast<int>( type ) >= 0 &&
+                               static_cast<int>( type ) <= 2 &&
+                               ( band != 1 || type != EqBandType::Cut )
+                             ? static_cast<int>( type )
+                             : static_cast<int>( EqBandType::Peak );
     _eq_settings.at( slot )[band][0].store( db );
     _eq_settings.at( slot )[band][1].store( hz );
+    _eq_settings.at( slot )[band][2].store( type_value );
+    if ( type_value == static_cast<int>( EqBandType::Pass ) ) {
+      const int identity[]{ 1, 0, 0, 0, 0 };
+      for ( size_t i = 0; i < 5; ++i )
+        _eq_coefficients.at( slot )[band].value[i].store( identity[i] *
+                                                          1000000 );
+      continue;
+    }
     const double a = std::pow( 10.0, db / 40.0 );
     const double omega = 2.0 * 3.141592653589793 * hz / 48000.0;
+    const double cosine = std::cos( omega );
     const double alpha =
-      std::sin( omega ) / ( 2.0 * ( band == 1 ? 1.2 : 0.8 ) );
-    const double a0 = 1.0 + alpha / a;
+      std::sin( omega ) /
+      ( 2.0 * ( type_value == static_cast<int>( EqBandType::Cut ) ? 0.707
+                : band == 1                                       ? 1.2
+                                                                  : 0.8 ) );
+    const double a0 = 1.0 + alpha;
+    const bool cut = type_value == static_cast<int>( EqBandType::Cut );
     const double coefficients[]{
-      ( 1.0 + alpha * a ) / a0, -2.0 * std::cos( omega ) / a0,
-      ( 1.0 - alpha * a ) / a0, -2.0 * std::cos( omega ) / a0,
-      ( 1.0 - alpha / a ) / a0 };
+      cut ? ( band == 0 ? ( 1.0 + cosine ) / 2.0 : ( 1.0 - cosine ) / 2.0 ) / a0
+          : ( 1.0 + alpha * a ) / ( 1.0 + alpha / a ),
+      cut ? ( band == 0 ? -( 1.0 + cosine ) : 1.0 - cosine ) / a0
+          : -2.0 * cosine / ( 1.0 + alpha / a ),
+      cut ? ( band == 0 ? ( 1.0 + cosine ) / 2.0 : ( 1.0 - cosine ) / 2.0 ) / a0
+          : ( 1.0 - alpha * a ) / ( 1.0 + alpha / a ),
+      cut ? -2.0 * cosine / a0 : -2.0 * cosine / ( 1.0 + alpha / a ),
+      cut ? ( 1.0 - alpha ) / a0 : ( 1.0 - alpha / a ) / ( 1.0 + alpha / a ) };
     for ( size_t i = 0; i < 5; ++i )
       _eq_coefficients.at( slot )[band].value[i].store(
         static_cast<int>( coefficients[i] * 1000000 ) );
