@@ -99,9 +99,35 @@ void Application::handle_page_menu_input( const InputState & controls,
     if ( menu_item >= 5 ) {
       if ( !menu_editing && ( up || repeat_up ) && menu_item > 0 )
         --menu_item;
-      if ( !menu_editing && ( down || repeat_down ) && menu_item < 12 )
+      if ( !menu_editing && ( down || repeat_down ) && menu_item < 13 )
         ++menu_item;
-      if ( confirm && !menu_editing && menu_item == 5 && has_soundmaker ) {
+      if ( confirm && !menu_editing && menu_item == 13 && has_soundmaker ) {
+        const Uint32 now = SDL_GetTicks();
+        if ( tap_tempo_started ) {
+          const Uint32 interval = now - tap_tempo_last;
+          if ( interval < 250 || interval > 2000 ) {
+            tap_tempo_count = tap_tempo_next = 0;
+          } else {
+            tap_tempo_intervals[tap_tempo_next] = interval;
+            tap_tempo_next =
+              ( tap_tempo_next + 1 ) % tap_tempo_intervals.size();
+            tap_tempo_count =
+              std::min( tap_tempo_count + 1, tap_tempo_intervals.size() );
+            Uint32 total = 0;
+            for ( size_t i = 0; i < tap_tempo_count; ++i )
+              total += tap_tempo_intervals[i];
+            const int tempo = static_cast<int>(
+              ( 60000 * tap_tempo_count + total / 2 ) / total );
+            lock();
+            tracks.adjust_tempo( std::clamp( tempo, 40, 240 ) -
+                                 timeline.tempo() );
+            unlock();
+          }
+        }
+        tap_tempo_last = now;
+        tap_tempo_started = true;
+      } else if ( confirm && !menu_editing && menu_item == 5 &&
+                  has_soundmaker ) {
         menu = Menu::None;
         if ( export_sequence_wav( tracks, project_name,
                                   std::filesystem::current_path() / "exports",

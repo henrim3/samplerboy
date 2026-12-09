@@ -15,6 +15,7 @@
 #include "screen_renderer.h"
 #include "tracks.h"
 #include "waveform_view.h"
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -204,6 +205,10 @@ private:
   AudioSoundmaker * sequence_hold_sound = nullptr;
   size_t sequence_hold_index = 0;
   bool sequence_hold_undo_active = false;
+  std::array<Uint32, 4> tap_tempo_intervals{};
+  size_t tap_tempo_count = 0, tap_tempo_next = 0;
+  Uint32 tap_tempo_last = 0;
+  bool tap_tempo_started = false;
   Menu menu = Menu::None;
   DeleteTarget delete_target = DeleteTarget::None;
   size_t delete_index = 0;

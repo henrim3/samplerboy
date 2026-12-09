@@ -100,7 +100,8 @@ static void menu_box( SDL_Renderer * renderer, float y, float height ) {
 static void settings_menu( SDL_Renderer * renderer,
                            const std::vector<std::string> & items, int selected,
                            int first, bool editing, bool show_controls,
-                           bool coarse_edit = false ) {
+                           bool coarse_edit = false,
+                           const char * controls_hint = nullptr ) {
   int index = 0;
   for ( const auto & item : items ) {
     if ( index >= first && index < first + 4 ) {
@@ -114,7 +115,8 @@ static void settings_menu( SDL_Renderer * renderer,
   }
   if ( show_controls )
     SDL_RenderDebugText( renderer, 4, 164,
-                         editing
+                         controls_hint ? controls_hint
+                         : editing
                            ? ( coarse_edit ? "A/B: Done  L/R: Fine  U/D: +/-10"
                                            : "A/B: Done  Left/Right: Change" )
                            : "A: Edit  Up/Down: Select" );
@@ -685,11 +687,13 @@ void ScreenRenderer::draw(
             menu_editing && menu_item == 12
               ? "Append to sequence " +
                   std::to_string( sequence.append_target + 1 )
-              : "Append to sequence..." },
+              : "Append to sequence...",
+            "Tap tempo" },
           menu_item,
           static_cast<int>(
-            first_menu_row( "sequencer-menu", menu_item, 13, 4 ) ),
-          menu_editing, show_controls, true );
+            first_menu_row( "sequencer-menu", menu_item, 14, 4 ) ),
+          menu_editing, show_controls, true,
+          menu_item == 13 ? "A: Tap  Up/Down: Select" : nullptr );
       } else if ( navigation.page() == Page::EffectsMixer ) {
         line( 96, std::string( menu_item == 0 ? "> " : "  " ) +
                     ( track_gains.size() < 64

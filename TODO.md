@@ -7,6 +7,4 @@
 - add threshold to limiter
 - add sound pool
 - add reverb
-- tap tempo
 - add clock
-- add crash protection
