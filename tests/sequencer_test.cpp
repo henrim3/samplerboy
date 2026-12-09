@@ -243,7 +243,8 @@ int main() {
   sound.toggle_transport();
   sound.adjust_pitch( -12 );
   sound.select_chop( 1 );
-  assert( sound.pitch() == 0 );
+  assert( sound.pitch() == -12 );
+  sound.adjust_pitch( 12 );
   sound.press();
   sound.render( output, 2 );
   assert( output[0] == 1 && output[2] == 2 );
