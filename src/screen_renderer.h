@@ -125,6 +125,10 @@ struct ScreenState {
   int clipper_parameter = 0;
   bool clipper_editing = false;
   EffectMeters clipper_meters;
+  MaximizerSettings maximizer_settings;
+  int maximizer_parameter = 0;
+  bool maximizer_editing = false;
+  EffectMeters maximizer_meters;
   size_t sequence_row_height = 14;
 };
 

@@ -180,6 +180,8 @@ bool save_project( const std::filesystem::path & path, const Project & project,
            project.track_drive.size() != project.track_gains.size() ) ||
          ( !project.track_clipper.empty() &&
            project.track_clipper.size() != project.track_gains.size() ) ||
+         ( !project.track_maximizer.empty() &&
+           project.track_maximizer.size() != project.track_gains.size() ) ||
          project.soundmakers.size() > 256 ||
          ( !project.soundmakers.empty() &&
            project.selected >= project.soundmakers.size() ) ||
@@ -194,12 +196,12 @@ bool save_project( const std::filesystem::path & path, const Project & project,
       }
     for ( const auto & slots : project.track_effects )
       for ( int effect : slots )
-        if ( effect < 0 || effect > 6 ) {
+        if ( effect < 0 || effect > 7 ) {
           error = "Invalid track effect";
           return false;
         }
     for ( int effect : project.master_effects )
-      if ( effect < 0 || effect > 6 ) {
+      if ( effect < 0 || effect > 7 ) {
         error = "Invalid master effect";
         return false;
       }
@@ -295,6 +297,23 @@ bool save_project( const std::filesystem::path & path, const Project & project,
         error = "Invalid master clipper settings";
         return false;
       }
+    auto valid_maximizer = []( const MaximizerSettings & settings ) {
+      return settings.threshold_db >= -40 && settings.threshold_db <= 0 &&
+             settings.ceiling_db >= -20 && settings.ceiling_db <= 0 &&
+             settings.release_ms >= 10 && settings.release_ms <= 10000 &&
+             settings.makeup_gain_db >= 0 && settings.makeup_gain_db <= 24;
+    };
+    for ( const auto & slots : project.track_maximizer )
+      for ( const auto & settings : slots )
+        if ( !valid_maximizer( settings ) ) {
+          error = "Invalid maximizer settings";
+          return false;
+        }
+    for ( const auto & settings : project.master_maximizer )
+      if ( !valid_maximizer( settings ) ) {
+        error = "Invalid master maximizer settings";
+        return false;
+      }
     for ( const auto & slots : project.track_pre_gain )
       for ( int db : slots )
         if ( db < -24 || db > 24 ) {
@@ -361,7 +380,7 @@ bool save_project( const std::filesystem::path & path, const Project & project,
     return false;
   }
   if ( project.multi ) {
-    out << "SAMPLERBOY 37\n"
+    out << "SAMPLERBOY 39\n"
         << project.soundmakers.size() << ' ' << project.track_gains.size()
         << ' ' << project.selected << ' ' << project.master_db << '\n';
     for ( int gain : project.track_gains )
@@ -480,6 +499,21 @@ bool save_project( const std::filesystem::path & path, const Project & project,
     for ( const auto & settings : project.master_clipper )
       write_clipper( settings );
     out << '\n';
+    auto write_maximizer = [&]( const MaximizerSettings & settings ) {
+      out << settings.threshold_db << ' ' << settings.ceiling_db << ' '
+          << settings.release_ms << ' ' << settings.soft_knee << ' '
+          << settings.makeup_gain_db << ' ';
+    };
+    for ( size_t track = 0; track < project.track_gains.size(); ++track ) {
+      for ( size_t slot = 0; slot < 4; ++slot )
+        write_maximizer( project.track_maximizer.empty()
+                           ? MaximizerSettings{}
+                           : project.track_maximizer[track][slot] );
+      out << '\n';
+    }
+    for ( const auto & settings : project.master_maximizer )
+      write_maximizer( settings );
+    out << '\n';
     for ( const auto & maker : project.soundmakers ) {
       std::ostringstream payload( std::ios::binary | std::ios::out );
       write_single( payload, maker );
@@ -572,7 +606,8 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
       for ( auto & slots : candidate.track_effects )
         for ( auto & effect : slots )
           if ( !( in >> effect ) || effect < 0 ||
-               effect > ( version >= 35   ? 6
+               effect > ( version >= 38   ? 7
+                          : version >= 35 ? 6
                           : version >= 32 ? 5
                           : version >= 29 ? 4
                           : version >= 23 ? 3
@@ -580,7 +615,8 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
             return fail();
       for ( auto & effect : candidate.master_effects )
         if ( !( in >> effect ) || effect < 0 ||
-             effect > ( version >= 35   ? 6
+             effect > ( version >= 38   ? 7
+                        : version >= 35 ? 6
                         : version >= 32 ? 5
                         : version >= 29 ? 4
                         : version >= 23 ? 3
@@ -731,6 +767,32 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
               return fail();
         for ( auto & settings : candidate.master_clipper )
           if ( !read_clipper( settings ) )
+            return fail();
+      }
+      if ( version >= 38 ) {
+        candidate.track_maximizer.resize( buses );
+        auto read_maximizer = [&]( MaximizerSettings & settings ) {
+          int soft_knee;
+          if ( !( in >> settings.threshold_db >> settings.ceiling_db >>
+                  settings.release_ms >> soft_knee ) ||
+               settings.threshold_db < -40 || settings.threshold_db > 0 ||
+               settings.ceiling_db < -20 || settings.ceiling_db > 0 ||
+               settings.release_ms < 10 || settings.release_ms > 10000 ||
+               ( soft_knee != 0 && soft_knee != 1 ) )
+            return false;
+          settings.soft_knee = soft_knee != 0;
+          if ( version >= 39 &&
+               ( !( in >> settings.makeup_gain_db ) ||
+                 settings.makeup_gain_db < 0 || settings.makeup_gain_db > 24 ) )
+            return false;
+          return true;
+        };
+        for ( auto & slots : candidate.track_maximizer )
+          for ( auto & settings : slots )
+            if ( !read_maximizer( settings ) )
+              return fail();
+        for ( auto & settings : candidate.master_maximizer )
+          if ( !read_maximizer( settings ) )
             return fail();
       }
     }

@@ -12,6 +12,7 @@ static void copy_effects( const Mixer & source, Mixer & target ) {
     target.set_sidechain_settings( slot, source.sidechain_settings( slot ) );
     target.set_drive_settings( slot, source.drive_settings( slot ) );
     target.set_clipper_settings( slot, source.clipper_settings( slot ) );
+    target.set_maximizer_settings( slot, source.maximizer_settings( slot ) );
   }
 }
 

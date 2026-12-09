@@ -204,4 +204,27 @@ int main() {
   const auto drive_settings = drive.drive_settings( 0 );
   assert( drive_settings.drive == 0 && drive_settings.mix == 100 &&
           drive_settings.post_gain_db == 24 );
+
+  Mixer maximizer;
+  maximizer.set_effect( 0, Effect::Maximizer );
+  maximizer.set_maximizer_settings( 0, { 0, -3, 100, false } );
+  float maximized[]{ 1.0f, -0.75f };
+  maximizer.process( maximized, 1 );
+  assert( std::abs( maximized[0] - 0.7079f ) < 0.002f &&
+          std::abs( maximized[1] + 0.5309f ) < 0.002f );
+  const auto maximizer_meters = maximizer.take_effect_meters( 0 );
+  assert( maximizer_meters.input == 1.0f &&
+          maximizer_meters.reduction_db > 2.9f &&
+          maximizer_meters.reduction_db < 3.1f );
+  maximizer.set_maximizer_settings( 0, { 0, 0, 100, false, 6 } );
+  float makeup[]{ 0.1f, -0.1f };
+  maximizer.process( makeup, 1 );
+  assert( std::abs( makeup[0] - 0.1995f ) < 0.001f &&
+          std::abs( makeup[1] + 0.1995f ) < 0.001f );
+  maximizer.set_maximizer_settings( 0, { -40, -20, 10, true, 50 } );
+  const auto clamped_maximizer = maximizer.maximizer_settings( 0 );
+  assert( clamped_maximizer.threshold_db == -40 &&
+          clamped_maximizer.ceiling_db == -20 &&
+          clamped_maximizer.release_ms == 10 && clamped_maximizer.soft_knee &&
+          clamped_maximizer.makeup_gain_db == 24 );
 }

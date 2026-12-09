@@ -72,7 +72,7 @@ int main() {
   Project effects;
   effects.multi = true;
   effects.track_gains = { 0, -6 };
-  effects.track_effects = { { 1, 2, 5, 0 }, { 0, 1, 0, 0 } };
+  effects.track_effects = { { 1, 2, 5, 7 }, { 0, 1, 0, 0 } };
   effects.track_effect_enabled = { { false, true, true, true },
                                    { true, false, true, true } };
   effects.track_pre_gain = { { 12, 0, 0, 0 }, { 0, -3, 0, 0 } };
@@ -90,6 +90,9 @@ int main() {
   effects.track_drive.resize( 2 );
   effects.track_drive[0][2] = { 72, 38, -4 };
   effects.master_drive[0] = { 91, 67, 8 };
+  effects.track_maximizer.resize( 2 );
+  effects.track_maximizer[0][3] = { -15, -4, 800, true, 7 };
+  effects.master_maximizer[0] = { -24, -2, 1200, false, 4 };
   auto effects_path = dir / "effects.samplerboy";
   assert( save_project( effects_path, effects, error ) );
   Project restored_effects;
@@ -107,6 +110,16 @@ int main() {
           restored_effects.track_compressor[0][1].release_ms == 250 &&
           restored_effects.track_compressor[0][1].post_gain_db == 3 );
   assert( restored_effects.master_effects == effects.master_effects );
+  assert( restored_effects.track_maximizer[0][3].threshold_db == -15 &&
+          restored_effects.track_maximizer[0][3].ceiling_db == -4 &&
+          restored_effects.track_maximizer[0][3].release_ms == 800 &&
+          restored_effects.track_maximizer[0][3].soft_knee &&
+          restored_effects.track_maximizer[0][3].makeup_gain_db == 7 );
+  assert( restored_effects.master_maximizer[0].threshold_db == -24 &&
+          restored_effects.master_maximizer[0].ceiling_db == -2 &&
+          restored_effects.master_maximizer[0].release_ms == 1200 &&
+          !restored_effects.master_maximizer[0].soft_knee &&
+          restored_effects.master_maximizer[0].makeup_gain_db == 4 );
   assert( restored_effects.master_effect_enabled ==
           effects.master_effect_enabled );
   assert( restored_effects.master_drive[0].drive == 91 &&

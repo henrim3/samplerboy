@@ -18,6 +18,7 @@ enum class Page {
   Sidechain,
   Drive,
   Clipper,
+  Maximizer,
   FileExplorer,
   Bounce
 };

@@ -11,7 +11,8 @@ enum class Effect : int {
   Equalizer,
   Sidechain,
   Drive,
-  Clipper
+  Clipper,
+  Maximizer
 };
 
 struct CompressorSettings {
@@ -48,6 +49,14 @@ struct DriveSettings {
 struct ClipperSettings {
   int ceiling_db = -1;
   int post_gain_db = 0;
+};
+
+struct MaximizerSettings {
+  int threshold_db = -20;
+  int ceiling_db = -5;
+  int release_ms = 316;
+  bool soft_knee = false;
+  int makeup_gain_db = 0;
 };
 
 struct MixerLevels {
@@ -122,6 +131,9 @@ public:
   void set_drive_settings( size_t slot, const DriveSettings & settings );
   ClipperSettings clipper_settings( size_t slot ) const;
   void set_clipper_settings( size_t slot, const ClipperSettings & settings );
+  MaximizerSettings maximizer_settings( size_t slot ) const;
+  void set_maximizer_settings( size_t slot,
+                               const MaximizerSettings & settings );
   EffectMeters take_effect_meters( size_t slot );
   void process( float * stereo, size_t frames,
                 const float * const * sidechains = nullptr,
@@ -148,6 +160,14 @@ private:
   std::array<std::atomic<int>, 4> _attack_coefficient{}, _release_coefficient{},
     _post_gain{ 1000000, 1000000, 1000000, 1000000 };
   std::array<float, 4> _compressor_envelope{};
+  std::array<std::atomic<int>, 4> _maximizer_threshold_db{ -20, -20, -20, -20 },
+    _maximizer_ceiling_db{ -5, -5, -5, -5 },
+    _maximizer_ceiling{ 562341, 562341, 562341, 562341 },
+    _maximizer_release_ms{ 316, 316, 316, 316 },
+    _maximizer_release_coefficient{ 935700, 935700, 935700, 935700 },
+    _maximizer_soft_knee{}, _maximizer_makeup_gain_db{},
+    _maximizer_makeup_gain{ 1000000, 1000000, 1000000, 1000000 };
+  std::array<float, 4> _maximizer_envelope{};
   std::array<std::atomic<int>, 4> _sidechain_source{},
     _sidechain_threshold_db{}, _sidechain_ratio_tenths{},
     _sidechain_attack_ms{}, _sidechain_release_ms{},

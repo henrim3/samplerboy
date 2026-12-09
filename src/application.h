@@ -159,6 +159,8 @@ private:
   bool drive_editing = false;
   int clipper_parameter = 0;
   bool clipper_editing = false;
+  int maximizer_parameter = 0;
+  bool maximizer_editing = false;
   size_t sequence_row = 0, sequence_column = 0;
   size_t sequence_row_height = 14;
   size_t sequence_append_target = 0;

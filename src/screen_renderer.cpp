@@ -212,7 +212,8 @@ void ScreenRenderer::draw(
                 master_muted, mixer_control, mixer_editing, bounce_target,
                 bounce_item, bounce_effects, bounce_sequence, clipper_settings,
                 clipper_parameter, clipper_editing, clipper_meters,
-                sequence_row_height] = state;
+                maximizer_settings, maximizer_parameter, maximizer_editing,
+                maximizer_meters, sequence_row_height] = state;
   if ( navigation.page() == Page::Chop && sampler &&
        chop_mode != ChopMode::Lazy && !lazy_chop_edit ) {
     if ( _preview_sampler != sampler ||
@@ -244,12 +245,13 @@ void ScreenRenderer::draw(
   _meter.track_right = decay( _meter.track_right, mixer_levels.track_right );
   _meter.master_left = decay( _meter.master_left, mixer_levels.master_left );
   _meter.master_right = decay( _meter.master_right, mixer_levels.master_right );
-  const auto effect_meters = navigation.page() == Page::Compressor ||
-                                 navigation.page() == Page::Sidechain
-                               ? compressor_meters
-                             : navigation.page() == Page::Clipper
-                               ? clipper_meters
-                               : limiter_meters;
+  const auto effect_meters =
+    navigation.page() == Page::Compressor ||
+        navigation.page() == Page::Sidechain
+      ? compressor_meters
+    : navigation.page() == Page::Clipper   ? clipper_meters
+    : navigation.page() == Page::Maximizer ? maximizer_meters
+                                           : limiter_meters;
   _effect_meter.input = decay( _effect_meter.input, effect_meters.input );
   _effect_meter.reduction_db =
     decay( _effect_meter.reduction_db, effect_meters.reduction_db );
@@ -492,7 +494,8 @@ void ScreenRenderer::draw(
               navigation.page() == Page::Equalizer ||
               navigation.page() == Page::Sidechain ||
               navigation.page() == Page::Drive ||
-              navigation.page() == Page::Clipper ) {
+              navigation.page() == Page::Clipper ||
+              navigation.page() == Page::Maximizer ) {
     draw_mixer_screens( renderer, navigation, state, _meter, _effect_meter );
   } else
     line( 110, navigation.title() );

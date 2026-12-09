@@ -70,6 +70,8 @@ const char * page_title( Page page ) {
       return "Drive";
     case Page::Clipper:
       return "Clipper";
+    case Page::Maximizer:
+      return "Maximizer";
     case Page::FileExplorer:
       return "File Explorer";
     case Page::Bounce:

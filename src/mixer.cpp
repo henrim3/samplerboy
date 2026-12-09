@@ -69,8 +69,12 @@ void Mixer::swap_effects( size_t first, size_t second ) {
   const auto first_clipper = clipper_settings( first );
   set_clipper_settings( first, clipper_settings( second ) );
   set_clipper_settings( second, first_clipper );
+  const auto first_maximizer = maximizer_settings( first );
+  set_maximizer_settings( first, maximizer_settings( second ) );
+  set_maximizer_settings( second, first_maximizer );
   std::swap( _compressor_envelope[first], _compressor_envelope[second] );
   std::swap( _sidechain_envelope[first], _sidechain_envelope[second] );
+  std::swap( _maximizer_envelope[first], _maximizer_envelope[second] );
   for ( size_t channel = 0; channel < 2; ++channel )
     std::swap( _eq_state[channel][first], _eq_state[channel][second] );
 }
@@ -198,6 +202,31 @@ void Mixer::set_clipper_settings( size_t slot,
   _clipper_post_gain.at( slot ).store(
     static_cast<int>( std::pow( 10.0, post_gain_db / 20.0 ) * 1000000 ) );
 }
+MaximizerSettings Mixer::maximizer_settings( size_t slot ) const {
+  return { _maximizer_threshold_db.at( slot ).load(),
+           _maximizer_ceiling_db.at( slot ).load(),
+           _maximizer_release_ms.at( slot ).load(),
+           _maximizer_soft_knee.at( slot ).load() != 0,
+           _maximizer_makeup_gain_db.at( slot ).load() };
+}
+void Mixer::set_maximizer_settings( size_t slot,
+                                    const MaximizerSettings & settings ) {
+  const int threshold = std::clamp( settings.threshold_db, -40, 0 );
+  const int ceiling = std::clamp( settings.ceiling_db, -20, 0 );
+  const int release = std::clamp( settings.release_ms, 10, 10000 );
+  const int makeup = std::clamp( settings.makeup_gain_db, 0, 24 );
+  _maximizer_threshold_db.at( slot ).store( threshold );
+  _maximizer_ceiling_db.at( slot ).store( ceiling );
+  _maximizer_ceiling.at( slot ).store(
+    static_cast<int>( std::pow( 10.0, ceiling / 20.0 ) * 1000000 ) );
+  _maximizer_release_ms.at( slot ).store( release );
+  _maximizer_release_coefficient.at( slot ).store( static_cast<int>(
+    std::exp( -1.0 / ( release * 0.001 * 48000 ) ) * 1000000 ) );
+  _maximizer_soft_knee.at( slot ).store( settings.soft_knee ? 1 : 0 );
+  _maximizer_makeup_gain_db.at( slot ).store( makeup );
+  _maximizer_makeup_gain.at( slot ).store(
+    static_cast<int>( std::pow( 10.0, makeup / 20.0 ) * 1000000 ) );
+}
 void Mixer::set_sidechain_settings( size_t slot,
                                     const SidechainSettings & settings ) {
   const int attack = std::clamp( settings.attack_ms, 1, 100 );
@@ -229,6 +258,10 @@ void Mixer::process( float * stereo, size_t frames,
   std::array<float, 4> drive{}, drive_mix{}, drive_post_gain{}, drive_amount{},
     drive_normalization{};
   std::array<float, 4> clipper_ceiling{}, clipper_post_gain{};
+  std::array<float, 4> maximizer_ceiling{}, maximizer_release{};
+  std::array<float, 4> maximizer_makeup_gain{};
+  std::array<int, 4> maximizer_threshold{};
+  std::array<bool, 4> maximizer_soft_knee{};
   std::uint64_t spectrum_write =
     _spectrum_write_index.load( std::memory_order_relaxed );
   const int spectrum_slot = _spectrum_slot.load( std::memory_order_relaxed );
@@ -266,6 +299,18 @@ void Mixer::process( float * stereo, size_t frames,
       _clipper_ceiling[slot].load( std::memory_order_relaxed ) / 1000000.0f;
     clipper_post_gain[slot] =
       _clipper_post_gain[slot].load( std::memory_order_relaxed ) / 1000000.0f;
+    maximizer_ceiling[slot] =
+      _maximizer_ceiling[slot].load( std::memory_order_relaxed ) / 1000000.0f;
+    maximizer_release[slot] =
+      _maximizer_release_coefficient[slot].load( std::memory_order_relaxed ) /
+      1000000.0f;
+    maximizer_threshold[slot] =
+      _maximizer_threshold_db[slot].load( std::memory_order_relaxed );
+    maximizer_soft_knee[slot] =
+      _maximizer_soft_knee[slot].load( std::memory_order_relaxed ) != 0;
+    maximizer_makeup_gain[slot] =
+      _maximizer_makeup_gain[slot].load( std::memory_order_relaxed ) /
+      1000000.0f;
   }
   std::array<std::array<std::array<float, 5>, 3>, 4> eq_coefficients{};
   for ( size_t slot = 0; slot < _effects.size(); ++slot )
@@ -370,6 +415,38 @@ void Mixer::process( float * stereo, size_t frames,
         r = std::clamp( r, -ceiling, ceiling ) * clipper_post_gain[slot];
         output_peaks[slot] = std::max(
           output_peaks[slot], std::max( std::abs( l ), std::abs( r ) ) );
+      } else if ( effect_enabled[slot] &&
+                  _effects[slot] == Effect::Maximizer ) {
+        const float input = std::max( std::abs( l ), std::abs( r ) );
+        input_peaks[slot] = std::max( input_peaks[slot], input );
+        const float coefficient =
+          input > _maximizer_envelope[slot] ? 0.0f : maximizer_release[slot];
+        _maximizer_envelope[slot] = coefficient * _maximizer_envelope[slot] +
+                                    ( 1.0f - coefficient ) * input;
+        const float envelope_db =
+          _maximizer_envelope[slot] > 0.000001f
+            ? 20.0f * std::log10( _maximizer_envelope[slot] )
+            : -120.0f;
+        float reduction = envelope_db - maximizer_threshold[slot];
+        if ( maximizer_soft_knee[slot] ) {
+          reduction = reduction <= -3.0f ? 0.0f
+                      : reduction < 3.0f
+                        ? ( reduction + 3.0f ) * ( reduction + 3.0f ) / 12.0f
+                        : reduction;
+        } else
+          reduction = std::max( 0.0f, reduction );
+        const float compression_gain = std::pow( 10.0f, -reduction / 20.0f );
+        const float makeup_gain = maximizer_makeup_gain[slot];
+        const float gain = std::min(
+          compression_gain * makeup_gain,
+          input > 0.0f ? maximizer_ceiling[slot] / input : makeup_gain );
+        reduction_peaks[slot] = std::max(
+          reduction_peaks[slot],
+          std::max( 0.0f, -20.0f * std::log10( gain / makeup_gain ) ) );
+        l *= gain;
+        r *= gain;
+        output_peaks[slot] = std::max(
+          output_peaks[slot], std::max( std::abs( l ), std::abs( r ) ) );
       }
       if ( static_cast<int>( slot ) == spectrum_slot ) {
         _spectrum_samples[spectrum_write % _spectrum_samples.size()].store(
@@ -395,7 +472,8 @@ void Mixer::process( float * stereo, size_t frames,
     if ( _effects[slot] == Effect::Limiter ||
          _effects[slot] == Effect::Compressor ||
          _effects[slot] == Effect::Sidechain ||
-         _effects[slot] == Effect::Clipper ) {
+         _effects[slot] == Effect::Clipper ||
+         _effects[slot] == Effect::Maximizer ) {
       peak( _effect_input[slot], input_peaks[slot] );
       peak( _effect_output[slot], output_peaks[slot] );
       maximum( _effect_reduction[slot],

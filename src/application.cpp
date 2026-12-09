@@ -333,6 +333,7 @@ int Application::run() {
                   navigation.page() == Page::Sidechain ||
                   navigation.page() == Page::Drive ||
                   navigation.page() == Page::Clipper ||
+                  navigation.page() == Page::Maximizer ||
                   navigation.page() == Page::Equalizer ||
                   navigation.page() == Page::EffectsMixer ) {
         handle_effects_input( controls );

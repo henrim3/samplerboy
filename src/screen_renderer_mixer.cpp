@@ -155,6 +155,7 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
                           : effects[slot] == Effect::Sidechain  ? "Sidechain"
                           : effects[slot] == Effect::Drive      ? "Drive"
                           : effects[slot] == Effect::Clipper    ? "Clipper"
+                          : effects[slot] == Effect::Maximizer  ? "Maximizer"
                                                                 : "Empty";
       line(
         68.0f + slot * 28,
@@ -167,19 +168,14 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
       line( 220, "Y+U/D: Move  Y: On/Off  A: Choose  X: Open" );
   } else if ( navigation.page() == Page::EffectSelector ) {
     line( 4, "Choose effect" );
-    line( 88, std::string( state.effect_option == 0 ? "> " : "  " ) + "None" );
-    line( 108,
-          std::string( state.effect_option == 1 ? "> " : "  " ) + "Limiter" );
-    line( 128, std::string( state.effect_option == 2 ? "> " : "  " ) +
-                 "Compressor" );
-    line( 148,
-          std::string( state.effect_option == 3 ? "> " : "  " ) + "3-Band EQ" );
-    line( 168,
-          std::string( state.effect_option == 4 ? "> " : "  " ) + "Sidechain" );
-    line( 188,
-          std::string( state.effect_option == 5 ? "> " : "  " ) + "Drive" );
-    line( 208,
-          std::string( state.effect_option == 6 ? "> " : "  " ) + "Clipper" );
+    const std::array<const char *, 8> names{
+      "None",      "Limiter", "Compressor", "3-Band EQ",
+      "Sidechain", "Drive",   "Clipper",    "Maximizer" };
+    for ( size_t i = 0; i < names.size(); ++i )
+      line( 80.0f + i * 17,
+            std::string( state.effect_option == static_cast<int>( i ) ? "> "
+                                                                      : "  " ) +
+              names[i] );
     if ( state.show_controls )
       line( 220, "Up/Down: Choose  A: Add  B: Back" );
   } else if ( navigation.page() == Page::Limiter ) {
@@ -510,6 +506,53 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
     }
     if ( state.show_controls )
       line( 220, state.clipper_editing
+                   ? "L/R Fine  U/D Coarse  A: Done  B: Back"
+                   : "U/D: Parameter  A: Edit  B: Effects" );
+  } else if ( navigation.page() == Page::Maximizer ) {
+    line( 4, "Maximizer" );
+    const std::array<std::string, 5> parameters{
+      "Threshold: " + std::to_string( state.maximizer_settings.threshold_db ) +
+        " dB",
+      "Ceiling: " + std::to_string( state.maximizer_settings.ceiling_db ) +
+        " dBFS",
+      std::string( "Knee: " ) +
+        ( state.maximizer_settings.soft_knee ? "Soft" : "Hard" ),
+      "Make-up: " + std::to_string( state.maximizer_settings.makeup_gain_db ) +
+        " dB",
+      "Release: " + std::to_string( state.maximizer_settings.release_ms ) +
+        " ms" };
+    for ( size_t i = 0; i < parameters.size(); ++i )
+      line( 28.0f + i * 17,
+            std::string( state.maximizer_parameter == static_cast<int>( i )
+                           ? ( state.maximizer_editing ? "* " : "> " )
+                           : "  " ) +
+              parameters[i] );
+    const float input_db = meter_db( effect_meter.input );
+    const float output_db = meter_db( effect_meter.output );
+    const std::array<std::string, 3> labels{ "INPUT", "REDUCTION", "OUTPUT" };
+    const std::array<float, 3> values{
+      std::clamp( ( input_db + 60 ) / 66, 0.0f, 1.0f ),
+      std::clamp( effect_meter.reduction_db / 40.0f, 0.0f, 1.0f ),
+      std::clamp( ( output_db + 60 ) / 66, 0.0f, 1.0f ) };
+    const std::array<int, 3> readings{
+      static_cast<int>( input_db ),
+      static_cast<int>( effect_meter.reduction_db ),
+      static_cast<int>( output_db ) };
+    for ( size_t i = 0; i < labels.size(); ++i ) {
+      const float y = 112.0f + i * 27;
+      SDL_SetRenderDrawColor( renderer, 45, 50, 58, 255 );
+      SDL_FRect background{ 86, y, 150, 10 };
+      SDL_RenderFillRect( renderer, &background );
+      SDL_SetRenderDrawColor( renderer, 80, 220, 125, 255 );
+      SDL_FRect fill{ 86, y, 150 * values[i], 10 };
+      SDL_RenderFillRect( renderer, &fill );
+      SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+      SDL_RenderDebugText( renderer, 4, y, labels[i].c_str() );
+      SDL_RenderDebugText( renderer, 246, y,
+                           ( std::to_string( readings[i] ) + " dB" ).c_str() );
+    }
+    if ( state.show_controls )
+      line( 220, state.maximizer_editing
                    ? "L/R Fine  U/D Coarse  A: Done  B: Back"
                    : "U/D: Parameter  A: Edit  B: Effects" );
   }

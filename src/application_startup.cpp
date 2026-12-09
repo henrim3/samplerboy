@@ -17,6 +17,7 @@ void Application::reset_project() {
     tracks.master.set_compressor_settings( slot, {} );
     tracks.master.set_drive_settings( slot, {} );
     tracks.master.set_clipper_settings( slot, {} );
+    tracks.master.set_maximizer_settings( slot, {} );
   }
   unlock();
   has_soundmaker = sampler = multi_sampler = false;

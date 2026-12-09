@@ -72,6 +72,10 @@ void Application::handle_effects_input( const InputState & controls ) {
         clipper_parameter = 0;
         clipper_editing = false;
         navigation.show( Page::Clipper );
+      } else if ( effect == Effect::Maximizer ) {
+        maximizer_parameter = 0;
+        maximizer_editing = false;
+        navigation.show( Page::Maximizer );
       }
     } else if ( confirm ) {
       lock();
@@ -90,7 +94,7 @@ void Application::handle_effects_input( const InputState & controls ) {
     if ( back )
       navigation.show( Page::TrackEffects );
     else if ( up || down || repeat_up || repeat_down )
-      effect_option = ( effect_option + ( up || repeat_up ? 6 : 1 ) ) % 7;
+      effect_option = ( effect_option + ( up || repeat_up ? 7 : 1 ) ) % 8;
     else if ( confirm ) {
       lock();
       Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
@@ -108,9 +112,10 @@ void Application::handle_effects_input( const InputState & controls ) {
           ? "Equalizer added"
         : effect_option == static_cast<int>( Effect::Sidechain )
           ? "Sidechain added"
-        : effect_option == static_cast<int>( Effect::Drive ) ? "Drive added"
-        : effect_option == static_cast<int>( Effect::Clipper )
-          ? "Clipper added"
+        : effect_option == static_cast<int>( Effect::Drive )   ? "Drive added"
+        : effect_option == static_cast<int>( Effect::Clipper ) ? "Clipper added"
+        : effect_option == static_cast<int>( Effect::Maximizer )
+          ? "Maximizer added"
           : "Effect removed";
     }
   } else if ( navigation.page() == Page::Limiter ) {
@@ -294,6 +299,46 @@ void Application::handle_effects_input( const InputState & controls ) {
         bus.set_clipper_settings( static_cast<size_t>( effect_slot ),
                                   settings );
       }
+      unlock();
+    }
+  } else if ( navigation.page() == Page::Maximizer ) {
+    if ( back ) {
+      if ( maximizer_editing )
+        maximizer_editing = false;
+      else
+        navigation.show( Page::TrackEffects );
+    } else if ( !maximizer_editing &&
+                ( up || down || repeat_up || repeat_down ) ) {
+      maximizer_parameter =
+        ( maximizer_parameter + ( up || repeat_up ? 4 : 1 ) ) % 5;
+    } else if ( confirm ) {
+      maximizer_editing = !maximizer_editing;
+    } else if ( maximizer_editing &&
+                ( left || right || up || down || repeat_left || repeat_right ||
+                  repeat_up || repeat_down ) ) {
+      const int fine = right || repeat_right ? 1 : left || repeat_left ? -1 : 0;
+      const int coarse = up || repeat_up ? 1 : down || repeat_down ? -1 : 0;
+      lock();
+      Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
+                      ? *tracks.tracks[mixer_item]
+                      : tracks.master;
+      auto settings =
+        bus.maximizer_settings( static_cast<size_t>( effect_slot ) );
+      if ( maximizer_parameter == 0 )
+        settings.threshold_db += fine + coarse * 5;
+      else if ( maximizer_parameter == 1 )
+        settings.ceiling_db += fine + coarse * 5;
+      else if ( maximizer_parameter == 2 ) {
+        if ( right || repeat_right )
+          settings.soft_knee = true;
+        else if ( left || repeat_left )
+          settings.soft_knee = false;
+      } else if ( maximizer_parameter == 3 )
+        settings.makeup_gain_db += fine + coarse * 5;
+      else
+        settings.release_ms += fine + coarse * 100;
+      bus.set_maximizer_settings( static_cast<size_t>( effect_slot ),
+                                  settings );
       unlock();
     }
   } else if ( navigation.page() == Page::Equalizer ) {

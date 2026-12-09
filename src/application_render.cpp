@@ -124,6 +124,16 @@ void Application::draw_frame( SequenceView sequence ) {
     screen_state.clipper_editing = clipper_editing;
     screen_state.clipper_meters =
       bus.take_effect_meters( static_cast<size_t>( effect_slot ) );
+  } else if ( navigation.page() == Page::Maximizer ) {
+    Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
+                    ? *tracks.tracks[mixer_item]
+                    : tracks.master;
+    screen_state.maximizer_settings =
+      bus.maximizer_settings( static_cast<size_t>( effect_slot ) );
+    screen_state.maximizer_parameter = maximizer_parameter;
+    screen_state.maximizer_editing = maximizer_editing;
+    screen_state.maximizer_meters =
+      bus.take_effect_meters( static_cast<size_t>( effect_slot ) );
   }
   screen_state.selected_soundmaker = tracks.selected;
   screen_state.soundmaker_count = tracks.soundmakers.size();

@@ -12,3 +12,5 @@
 - add sound pool
 - add reverb
 - add low battery warning at 10%
+- abstract effects to a base class
+- add stem separation

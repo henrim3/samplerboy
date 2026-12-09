@@ -124,6 +124,10 @@ void Application::handle_menu_input( const InputState & controls,
           for ( size_t slot = 0; slot < clipper.size(); ++slot )
             clipper[slot] = bus->clipper_settings( slot );
           project.track_clipper.push_back( clipper );
+          std::array<MaximizerSettings, 4> maximizer{};
+          for ( size_t slot = 0; slot < maximizer.size(); ++slot )
+            maximizer[slot] = bus->maximizer_settings( slot );
+          project.track_maximizer.push_back( maximizer );
         }
         for ( size_t slot = 0; slot < project.master_effects.size(); ++slot )
           project.master_effects[slot] =
@@ -146,6 +150,9 @@ void Application::handle_menu_input( const InputState & controls,
           project.master_drive[slot] = tracks.master.drive_settings( slot );
         for ( size_t slot = 0; slot < project.master_clipper.size(); ++slot )
           project.master_clipper[slot] = tracks.master.clipper_settings( slot );
+        for ( size_t slot = 0; slot < project.master_maximizer.size(); ++slot )
+          project.master_maximizer[slot] =
+            tracks.master.maximizer_settings( slot );
         lock();
         for ( const auto & maker : tracks.soundmakers ) {
           Project saved;
