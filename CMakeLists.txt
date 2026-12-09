@@ -41,6 +41,19 @@ add_executable(samplerboy
     src/main.cpp
     src/application.cpp
     src/application_render.cpp
+    src/application_editing.cpp
+    src/application_chop_input.cpp
+    src/application_soundmaker_input.cpp
+    src/application_menus.cpp
+    src/application_page_menus.cpp
+    src/application_file_explorer.cpp
+    src/application_bounce.cpp
+    src/application_effects.cpp
+    src/application_sequencer_input.cpp
+    src/application_startup.cpp
+    src/application_multisampler_input.cpp
+    src/application_stretch.cpp
+    src/application_stretch_input.cpp
     src/audio_output.cpp
     src/screen_renderer.cpp
     src/screen_renderer_soundmaker.cpp

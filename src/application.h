@@ -16,6 +16,7 @@
 #include "waveform_view.h"
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -25,6 +26,55 @@ public:
 
 private:
   void draw_frame( SequenceView sequence );
+  void handle_file_explorer_input( const InputState & controls,
+                                   Soundmaker & current );
+  void handle_bounce_input( const InputState & controls );
+  void handle_effects_input( const InputState & controls );
+  void handle_sequencer_input( const InputState & controls,
+                               Soundmaker & current );
+  void reset_project();
+  void handle_startup_input( const InputState & controls );
+  void handle_multisampler_input( const InputState & controls,
+                                  Soundmaker & current );
+  void handle_chop_input( const InputState & controls, Soundmaker & current );
+  bool handle_soundmaker_input( const InputState & controls,
+                                Soundmaker & current );
+  void handle_menu_input( const InputState & controls, Soundmaker & current );
+  void handle_page_menu_input( const InputState & controls,
+                               Soundmaker & current );
+  void adjust_stretch_type( AudioSoundmaker & sound, int delta );
+  void adjust_stretch_bars( AudioSoundmaker & sound, int delta );
+  void adjust_stretch_beats( AudioSoundmaker & sound, int delta );
+  void adjust_stretch_percent( AudioSoundmaker & sound, int delta );
+  void adjust_range( Soundmaker & maker, bool start, int delta );
+  void each_sampler_in_group( size_t group,
+                              std::function<void( Soundmaker & )> apply );
+  bool has_selected_chops( const Soundmaker & maker ) const;
+  void each_selected_chop( Soundmaker & maker,
+                           std::function<void( size_t )> apply );
+  void adjust_pitch( Soundmaker & maker, int delta );
+  void adjust_gain( Soundmaker & maker, AudioSoundmaker & target, int delta );
+  int normalized_gain( const AudioSoundmaker & target, size_t start,
+                       size_t end ) const;
+  bool normalize_gain( AudioSoundmaker & target, size_t start, size_t end );
+  void toggle_gate( Soundmaker & maker );
+  void adjust_envelope( Soundmaker & maker, AudioSoundmaker & target,
+                        bool attack, int delta );
+  size_t audition_boundary( AudioSoundmaker & target, bool start );
+  size_t adjust_region_boundary( AudioSoundmaker & target,
+                                 SampleRegion & region,
+                                 const SampleRegion & parent, bool start,
+                                 int delta );
+  void adjust_chop_count( int delta );
+  void adjust_chop_mode( int delta );
+  void begin_lazy_chop( SamplerSoundmaker & target );
+  void finish_lazy_chop( SamplerSoundmaker & target );
+  void apply_lazy_chop( SamplerSoundmaker & target );
+  void mark_lazy_chop( SamplerSoundmaker & target );
+  void adjust_lazy_chop_menu( SamplerSoundmaker & target, int delta );
+  bool begin_batch_stretch( SamplerSoundmaker & target );
+  void handle_stretch_input( const InputState & controls,
+                             Soundmaker & current );
   enum class DeleteTarget {
     None,
     Track,
@@ -64,6 +114,7 @@ private:
   InputMapper input_mapper;
 
   bool running = true, popup = false, editing = false;
+  bool effect_reorder_chord = false;
   bool preview_full_playback = false;
   bool startup_file_browser = false;
   bool replace_sample_pending = false;

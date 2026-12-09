@@ -1,0 +1,613 @@
+#include "application.h"
+#include "sequencer_controls.h"
+
+#include <algorithm>
+#include <array>
+#include <filesystem>
+#include <vector>
+
+void Application::handle_page_menu_input( const InputState & controls,
+                                          Soundmaker & current ) {
+  const bool up = controls.up, down = controls.down, left = controls.left,
+             right = controls.right, confirm = controls.confirm,
+             back = controls.back, trigger = controls.trigger,
+             repeat_up = controls.repeat_up, repeat_down = controls.repeat_down,
+             repeat_left = controls.repeat_left,
+             repeat_right = controls.repeat_right;
+  const std::uint64_t input = controls.id;
+  auto & audio_sound = current.audio;
+  auto & sampler_sound = current.sampler;
+  auto & timeline = current.sound();
+  auto & mixer = *tracks.tracks[0];
+  AudioSoundmaker & sound = timeline;
+  AudioSoundmaker & edit_sound = current.edit_sound();
+  if ( navigation.page() == Page::ChopSelection ) {
+    menu_item = std::min( menu_item, 2 );
+    if ( !menu_editing && ( up || repeat_up ) && menu_item > 0 )
+      --menu_item;
+    else if ( !menu_editing && ( down || repeat_down ) && menu_item < 2 )
+      ++menu_item;
+    else if ( confirm ) {
+      if ( menu_item == 0 )
+        std::fill( chop_selection.begin(), chop_selection.end(), true );
+      else if ( menu_item == 1 )
+        std::fill( chop_selection.begin(), chop_selection.end(), false );
+      menu = Menu::None;
+      menu_item = 0;
+      menu_editing = false;
+    }
+  } else if ( navigation.page() == Page::FileExplorer ) {
+    std::error_code entry_error;
+    const bool selected_file =
+      !explorer.entries().empty() &&
+      explorer.entries()[explorer.selected()].is_regular_file( entry_error ) &&
+      !entry_error;
+    const int delete_item = selected_file ? 3 : -1;
+    int next_item = selected_file ? 4 : 3;
+    const int move_up_item =
+      explorer.can_move_favorite( -1 ) ? next_item++ : -1;
+    const int move_down_item =
+      explorer.can_move_favorite( 1 ) ? next_item++ : -1;
+    menu_item = std::min( menu_item, next_item - 1 );
+    if ( !menu_editing && ( up || repeat_up ) && menu_item > 0 )
+      --menu_item;
+    if ( !menu_editing && ( down || repeat_down ) && menu_item < next_item - 1 )
+      ++menu_item;
+    if ( confirm && menu_item == 2 ) {
+      if ( !menu_editing ) {
+        if ( explorer.is_favorite() )
+          explorer.remove_favorite();
+        else
+          explorer.add_favorite();
+        message = explorer.message();
+        menu = Menu::None;
+        menu_item = 0;
+      }
+    } else if ( confirm && menu_item == delete_item && selected_file ) {
+      const auto path = explorer.entries()[explorer.selected()].path();
+      delete_target = DeleteTarget::File;
+      delete_prompt = "Delete " + path.filename().u8string() + "?";
+      menu = Menu::ConfirmDelete;
+      menu_editing = false;
+    } else if ( confirm && menu_item == move_up_item ) {
+      explorer.move_favorite( -1 );
+      message = explorer.message();
+      menu = Menu::None;
+      menu_item = 0;
+    } else if ( confirm && menu_item == move_down_item ) {
+      explorer.move_favorite( 1 );
+      message = explorer.message();
+      menu = Menu::None;
+      menu_item = 0;
+    } else {
+      if ( confirm )
+        menu_editing = !menu_editing;
+      if ( menu_editing &&
+           ( ( menu_item == 0 &&
+               ( left || right || repeat_left || repeat_right ) ) ||
+             ( menu_item == 1 && ( left || right ) ) ) ) {
+        if ( menu_item == 0 ) {
+          int sort = static_cast<int>( explorer.sort() );
+          sort = ( sort + ( left || repeat_left ? 3 : 1 ) ) % 4;
+          explorer.set_sort( static_cast<FileSort>( sort ),
+                             explorer.descending() );
+        } else
+          explorer.set_sort( explorer.sort(), !explorer.descending() );
+      }
+    }
+  } else if ( navigation.page() == Page::Sequencer ) {
+    if ( menu_item >= 5 ) {
+      if ( !menu_editing && ( up || repeat_up ) && menu_item > 0 )
+        --menu_item;
+      if ( !menu_editing && ( down || repeat_down ) && menu_item < 12 )
+        ++menu_item;
+      if ( confirm && !menu_editing && menu_item == 5 && has_soundmaker ) {
+        menu = Menu::None;
+        if ( export_sequence_wav( tracks, project_name,
+                                  std::filesystem::current_path() / "exports",
+                                  stream, message ) )
+          popup = true;
+      } else if ( confirm && !menu_editing && menu_item == 6 &&
+                  has_soundmaker ) {
+        bounce_sequence = true;
+        bounce_row = 0;
+        menu_editing = false;
+        menu = Menu::None;
+        navigation.show( Page::Bounce );
+      } else if ( confirm && !menu_editing && menu_item == 7 &&
+                  has_soundmaker ) {
+        lock();
+        timeline.create_sequence();
+        unlock();
+        sequence_row = sequence_column = 0;
+        event_drag = false;
+        sequence_selection.clear();
+      } else if ( confirm && !menu_editing && menu_item == 8 &&
+                  has_soundmaker ) {
+        if ( timeline.sequence_count() > 1 ) {
+          delete_target = DeleteTarget::Sequence;
+          delete_index = timeline.sequence_index();
+          delete_prompt =
+            "Delete sequence " + std::to_string( delete_index + 1 ) + "?";
+          menu = Menu::ConfirmDelete;
+        } else
+          message = "At least one sequence is required";
+      } else if ( confirm && !menu_editing && has_soundmaker &&
+                  menu_item == 12 ) {
+        if ( timeline.sequence_count() < 2 ) {
+          message = "Create another sequence first";
+        } else {
+          sequence_append_target =
+            ( timeline.sequence_index() + 1 ) % timeline.sequence_count();
+          menu_editing = true;
+        }
+      } else if ( confirm && menu_editing && has_soundmaker &&
+                  menu_item == 12 ) {
+        lock();
+        const bool changed =
+          timeline.append_sequence_to( sequence_append_target );
+        const size_t destination = sequence_append_target;
+        unlock();
+        menu_editing = false;
+        message =
+          changed ? "Appended to sequence " + std::to_string( destination + 1 )
+                  : "Cannot append to that sequence";
+        if ( changed ) {
+          sequence_row = sequence_column = 0;
+          event_drag = false;
+          sequence_selection.clear();
+        }
+      } else if ( confirm && !menu_editing && has_soundmaker &&
+                  menu_item >= 9 && menu_item <= 11 ) {
+        lock();
+        const bool changed = menu_item == 9 ? timeline.double_sequence_length()
+                             : menu_item == 10 ? timeline.half_sequence_length()
+                                               : timeline.duplicate_sequence();
+        unlock();
+        message = changed ? ( menu_item == 9    ? "Sequence doubled"
+                              : menu_item == 10 ? "Sequence halved"
+                                                : "Sequence duplicated" )
+                          : ( menu_item == 9    ? "Cannot double sequence"
+                              : menu_item == 10 ? "Cannot halve sequence"
+                                                : "Maximum 64 sequences" );
+        if ( changed ) {
+          sequence_row = sequence_column = 0;
+          event_drag = false;
+          sequence_selection.clear();
+        }
+      }
+    } else
+      select_menu_item( menu_item, menu_editing, 7, up || repeat_up,
+                        down || repeat_down, confirm );
+    if ( menu_editing && ( left || right || up || down ) &&
+         ( menu_item == 0 || menu_item == 2 ) ) {
+      const int direction = ( right || up ) ? 1 : -1;
+      const bool coarse = up || down;
+      ramp.press( direction, coarse, SDL_GetTicks() );
+      held_input = input;
+      lock();
+      if ( menu_item == 0 )
+        tracks.adjust_tempo( ramp.initial() );
+      else
+        tracks.adjust_sequence_bars( ramp.initial() );
+      unlock();
+    } else if ( menu_editing &&
+                ( left || right || repeat_left || repeat_right ) &&
+                menu_item == 1 ) {
+      if ( ( right || repeat_right ) && snap_index + 1 < snap_options.size() )
+        ++snap_index;
+      if ( ( left || repeat_left ) && snap_index > 0 )
+        --snap_index;
+      if ( snap_index != 0 )
+        grid_snap_index = snap_index;
+      sequence_column = sequence_column / snap_options[snap_index].ticks *
+                        snap_options[snap_index].ticks;
+    } else if ( menu_editing && ( left || right ) && menu_item == 3 ) {
+      gated_audition = !gated_audition;
+    } else if ( menu_editing && ( left || right ) && menu_item == 4 ) {
+      follow_playhead = !follow_playhead;
+    } else if ( menu_editing &&
+                ( left || right || repeat_left || repeat_right ) &&
+                menu_item == 12 && timeline.sequence_count() > 1 ) {
+      const size_t count = timeline.sequence_count();
+      size_t relative =
+        ( sequence_append_target + count - timeline.sequence_index() ) % count;
+      relative = right || repeat_right
+                   ? relative % ( count - 1 ) + 1
+                   : ( relative <= 1 ? count - 1 : relative - 1 );
+      sequence_append_target = ( timeline.sequence_index() + relative ) % count;
+    }
+  } else if ( navigation.page() == Page::EffectsMixer ) {
+    if ( !menu_editing && ( up || repeat_up ) && menu_item > 0 )
+      --menu_item;
+    if ( !menu_editing && ( down || repeat_down ) && menu_item < 1 )
+      ++menu_item;
+    if ( confirm && menu_item == 0 ) {
+      lock();
+      const bool added = tracks.add_track();
+      unlock();
+      message = added ? "Added track " + std::to_string( tracks.tracks.size() )
+                      : "Maximum 64 tracks";
+    } else if ( confirm && menu_item == 1 ) {
+      if ( mixer_item >= static_cast<int>( tracks.tracks.size() ) )
+        message = "Select a track first";
+      else if ( tracks.tracks.size() == 1 )
+        message = "At least one track is required";
+      else {
+        delete_target = DeleteTarget::Track;
+        delete_index = static_cast<size_t>( mixer_item );
+        delete_prompt =
+          "Delete track " + std::to_string( delete_index + 1 ) + "?";
+        menu = Menu::ConfirmDelete;
+      }
+    }
+  } else if ( navigation.page() == Page::Chop && has_soundmaker && sampler ) {
+    const int last_item =
+      chop_mode == ChopMode::Lazy && chop_markers.markers().empty() ? 1 : 2;
+    if ( !menu_editing && ( up || repeat_up ) && menu_item > 0 )
+      --menu_item;
+    if ( !menu_editing && ( down || repeat_down ) && menu_item < last_item )
+      ++menu_item;
+    if ( confirm && menu_item == 0 ) {
+      menu_editing = !menu_editing;
+      chop_edit = false;
+    } else if ( confirm && menu_item == 1 ) {
+      if ( chop_mode == ChopMode::Lazy ) {
+        begin_lazy_chop( sampler_sound );
+        if ( lazy_chop_edit )
+          menu = Menu::None;
+        menu_editing = false;
+      } else {
+        if ( !menu_editing )
+          previous_chop_count = chop_count;
+        menu_editing = !menu_editing;
+        chop_edit = menu_editing;
+      }
+    } else if ( confirm && menu_item == 2 &&
+                !( chop_mode == ChopMode::Lazy &&
+                   chop_markers.markers().empty() ) ) {
+      if ( chop_mode == ChopMode::Lazy )
+        apply_lazy_chop( sampler_sound );
+      else {
+        auto regions = sampler_sound.chop_regions(
+          static_cast<size_t>( chop_count ), chop_mode );
+        if ( regions.empty() )
+          message = "Select the main range first";
+        else {
+          lock();
+          sampler_sound.set_chops( std::move( regions ) );
+          unlock();
+          chop_selection.clear();
+          chop_count = static_cast<int>( sampler_sound.chop_count() );
+          chop_markers.clear();
+          message = std::string( "Applied: " ) +
+                    ( chop_mode == ChopMode::Equal ? "Equal" : "Transient" );
+        }
+      }
+      menu = Menu::None;
+      menu_editing = chop_edit = false;
+    } else if ( menu_editing && menu_item == 0 &&
+                ( left || right || up || down ) ) {
+      ramp.press( ( right || up ) ? 1 : -1, up || down, SDL_GetTicks() );
+      held_input = input;
+      adjust_chop_mode( ramp.initial() );
+    } else if ( chop_edit && ( left || right || up || down ) ) {
+      ramp.press( ( right || up ) ? 1 : -1, up || down, SDL_GetTicks() );
+      held_input = input;
+      adjust_chop_count( ramp.initial() );
+    }
+  } else if ( navigation.page() == Page::Soundmaker && has_soundmaker ) {
+    {
+      const bool main_sampler = sampler && sampler_sound.chop_index() == 0;
+      const int menu_shift = main_sampler && sampler_sound.chop_count() ? 1 : 0;
+      const int track_item = menu_shift;
+      const int group_item = 1 + menu_shift;
+      const int chop_item = 2 + menu_shift;
+      const int link_item = ( main_sampler ? 3 : 2 ) + menu_shift;
+      const int poly_item = multi_sampler ? 1 : sampler ? link_item + 1 : 1;
+      const int sample_rate_item = sampler ? poly_item + 1 : -1;
+      const int add_sample_item = multi_sampler ? 2 : 1;
+      const int duplicate_sample_item =
+        multi_sampler && !current.is_chromatic ? 3 : -1;
+      const int delete_sample_item =
+        multi_sampler && !current.is_chromatic ? 4 : -1;
+      const int replace_sample_item =
+        multi_sampler ? ( current.is_chromatic ? 2 : 5 ) : -1;
+      const int stretch_page_item = multi_sampler
+                                      ? ( current.is_chromatic ? 3 : 6 )
+                                      : poly_item + 1 + ( sampler ? 1 : 0 );
+      const int normalize_item = multi_sampler
+                                   ? ( current.is_chromatic ? 4 : 7 )
+                                   : stretch_page_item + 1;
+      const int select_chops_item = menu_shift ? 0 : -1;
+      const int cherry_item = multi_sampler ? -1 : normalize_item + 1;
+      const int extract_chop_item =
+        sampler && !main_sampler ? cherry_item + 1 : -1;
+      const int duplicate_chop_item =
+        sampler && !main_sampler ? cherry_item + 2 : -1;
+      const int delete_chop_item =
+        sampler && !main_sampler ? cherry_item + 3 : -1;
+      const int delete_all_chops_item =
+        sampler && sampler_sound.chop_count()
+          ? cherry_item + 1 + ( extract_chop_item >= 0 ) +
+              ( duplicate_chop_item >= 0 ) + ( delete_chop_item >= 0 )
+          : -1;
+      const int bounce_item = multi_sampler
+                                ? ( current.is_chromatic ? 5 : 8 )
+                                : cherry_item + 1 + ( extract_chop_item >= 0 ) +
+                                    ( duplicate_chop_item >= 0 ) +
+                                    ( delete_chop_item >= 0 ) +
+                                    ( delete_all_chops_item >= 0 );
+      const int rename_item = bounce_item + 1;
+      const int delete_item = rename_item + 1;
+      const int last_item = delete_item;
+      if ( !menu_editing && ( up || repeat_up ) && menu_item > 0 )
+        --menu_item;
+      if ( !menu_editing && ( down || repeat_down ) && menu_item < last_item )
+        ++menu_item;
+      if ( confirm && ( menu_item == track_item ||
+                        ( sampler && menu_item == group_item ) ||
+                        ( sampler && !group_edit && menu_item == link_item ) ||
+                        ( menu_item == poly_item ) ||
+                        ( sampler && menu_item == sample_rate_item ) ) )
+        menu_editing = !menu_editing;
+      if ( menu_item == track_item && menu_editing &&
+           ( left || right || repeat_left || repeat_right ) ) {
+        lock();
+        current.track =
+          ( current.track + tracks.tracks.size() +
+            ( right || repeat_right ? 1 : tracks.tracks.size() - 1 ) ) %
+          tracks.tracks.size();
+        if ( group_edit )
+          each_sampler_in_group( current.group, [&]( Soundmaker & maker ) {
+            maker.track = current.track;
+          } );
+        unlock();
+      }
+      if ( sampler && menu_item == group_item && menu_editing &&
+           ( left || right || repeat_left || repeat_right ) ) {
+        const size_t next_group = tracks.next_sampler_group();
+        if ( right || repeat_right )
+          current.group = current.group >= next_group ? 0 : current.group + 1;
+        else
+          current.group = current.group ? current.group - 1 : next_group;
+        group_edit = false;
+      }
+      if ( confirm && !menu_editing && main_sampler &&
+           menu_item == chop_item ) {
+        if ( group_edit )
+          message = "Turn off group edit to chop";
+        else {
+          menu = Menu::None;
+          menu_item = 0;
+          navigation.show( Page::Chop );
+        }
+      } else if ( confirm && !menu_editing && multi_sampler &&
+                  !current.is_chromatic && menu_item == add_sample_item ) {
+        menu = Menu::None;
+        startup_file_browser = false;
+        navigation.show( Page::FileExplorer );
+      } else if ( confirm && !menu_editing &&
+                  menu_item == duplicate_sample_item ) {
+        lock();
+        const bool duplicated = current.multisampler.duplicate_pad(
+          current.multisampler.active_pad() );
+        if ( duplicated ) {
+          const auto * pad =
+            current.multisampler.pad( current.multisampler.active_pad() );
+          view.fit( pad->sound.start(), pad->sound.end() );
+        }
+        unlock();
+        message = duplicated ? "Sample duplicated"
+                             : "Cannot duplicate sample (64 maximum)";
+      } else if ( confirm && !menu_editing &&
+                  menu_item == delete_sample_item ) {
+        if ( current.multisampler.pads().size() <= 1 ) {
+          message = "A multisampler must keep one sample";
+        } else {
+          delete_target = DeleteTarget::Sample;
+          delete_index = current.multisampler.active_pad();
+          const auto * pad = current.multisampler.pad( delete_index );
+          delete_prompt = "Delete sample " + pad->name + "?";
+          menu = Menu::ConfirmDelete;
+        }
+      } else if ( confirm && !menu_editing && multi_sampler &&
+                  menu_item == replace_sample_item ) {
+        menu = Menu::None;
+        replace_sample_pending = true;
+        startup_file_browser = false;
+        navigation.show( Page::FileExplorer );
+      } else if ( confirm && !menu_editing && menu_item == stretch_page_item ) {
+        menu = Menu::None;
+        menu_item = 0;
+        menu_editing = false;
+        if ( main_sampler && begin_batch_stretch( sampler_sound ) ) {
+          message = "Time Stretch selected chops";
+        } else {
+          batch_chop_stretch = false;
+          navigation.show( Page::TimeStretch );
+          view.fit( edit_sound.start(), edit_sound.end() );
+        }
+      } else if ( confirm && !menu_editing && menu_item == normalize_item ) {
+        lock();
+        bool normalized = false;
+        if ( multi_sampler ) {
+          auto & pads = current.row_sampler().pads();
+          if ( current.is_multisampler && multisampler_page == 0 ) {
+            for ( auto & pad : pads )
+              normalized |=
+                normalize_gain( pad.sound, pad.sound.start(), pad.sound.end() );
+          } else if ( auto * pad = current.row_sampler().pad(
+                        current.row_sampler().active_pad() ) ) {
+            normalized = normalize_gain( pad->sound, pad->sound.start(),
+                                         pad->sound.end() );
+          }
+        } else if ( has_selected_chops( current ) ) {
+          each_selected_chop( current, [&]( size_t index ) {
+            const auto region = sampler_sound.chops()[index];
+            const int gain =
+              normalized_gain( sampler_sound, region.first, region.second );
+            if ( gain != -1000 ) {
+              sampler_sound.set_chop_gain_db( index, gain );
+              normalized = true;
+            }
+          } );
+        } else {
+          normalized =
+            normalize_gain( edit_sound, edit_sound.start(), edit_sound.end() );
+        }
+        unlock();
+        message = normalized ? "Normalized" : "No audio to normalize";
+      } else if ( confirm && !menu_editing && menu_item == select_chops_item ) {
+        if ( chop_selection.size() != sampler_sound.chop_count() )
+          chop_selection.assign( sampler_sound.chop_count(), false );
+        chop_selection_index =
+          std::min( chop_selection_index, sampler_sound.chop_count() - 1 );
+        batch_chop_stretch = false;
+        menu = Menu::None;
+        navigation.show( Page::ChopSelection );
+        view.fit( sampler_sound.start(), sampler_sound.end() );
+      } else if ( confirm && !menu_editing && menu_item == cherry_item ) {
+        cherry_pick = true;
+        group_edit = false;
+        cherry_pending = cherry_exit = false;
+        cherry_regions = sound.cherry_regions();
+        cherry_selected = 0;
+        cherry_cursor = 0;
+        cherry_play_start = 0;
+        menu = Menu::None;
+        view.reset( sound.frames() );
+        lock();
+        sound.seek( 0 );
+        unlock();
+      } else if ( confirm && !menu_editing && menu_item == extract_chop_item ) {
+        lock();
+        auto extracted = sampler_sound.extract_current_range();
+        unlock();
+        if ( !extracted.frames() ) {
+          message = "Chop has no audio to extract";
+        } else {
+          auto added = std::make_unique<Soundmaker>();
+          added->is_sampler = true;
+          added->track = current.track;
+          added->filename = current.filename;
+          added->sampler = std::move( extracted );
+          lock();
+          tracks.add_soundmaker( std::move( added ) );
+          size_t instance = 1;
+          for ( const auto & maker : tracks.soundmakers )
+            if ( maker->is_sampler &&
+                 maker.get() != tracks.soundmakers[tracks.selected].get() )
+              ++instance;
+          tracks.soundmakers[tracks.selected]->name =
+            "Sampler " + std::to_string( instance );
+          unlock();
+          sampler = true;
+          multi_sampler = false;
+          item = 0;
+          view.reset( tracks.soundmakers[tracks.selected]->sampler.frames() );
+          view.fit( 0, tracks.soundmakers[tracks.selected]->sampler.end() );
+          menu = Menu::None;
+          message = "Extracted chop to new Sampler";
+        }
+      } else if ( confirm && !menu_editing &&
+                  menu_item == duplicate_chop_item ) {
+        lock();
+        auto duplicate = sampler_sound.state();
+        const size_t source = sampler_sound.chop_index() - 1;
+        if ( duplicate.chops.size() >= 64 ) {
+          message = "Sampler holds up to 64 chops";
+        } else {
+          duplicate.chops.push_back( duplicate.chops[source] );
+          duplicate.chop_parameters.push_back(
+            duplicate.chop_parameters[source] );
+          sampler_sound.apply_state( duplicate );
+          for ( size_t i = 0; i < sampler_sound.chop_count(); ++i )
+            sampler_sound.select_chop( 1 );
+          chop_count = static_cast<int>( sampler_sound.chop_count() );
+          chop_selection.clear();
+          view.fit( sampler_sound.start(), sampler_sound.end() );
+          message = "Chop duplicated";
+        }
+        unlock();
+      } else if ( confirm && !menu_editing && menu_item == delete_chop_item ) {
+        delete_target = DeleteTarget::Chop;
+        delete_index = sampler_sound.chop_index() - 1;
+        delete_prompt =
+          "Delete chop " + std::to_string( delete_index + 1 ) + "?";
+        menu = Menu::ConfirmDelete;
+      } else if ( confirm && !menu_editing &&
+                  menu_item == delete_all_chops_item ) {
+        delete_target = DeleteTarget::Chops;
+        delete_prompt = "Delete all chops?";
+        menu = Menu::ConfirmDelete;
+      } else if ( confirm && !menu_editing && menu_item == bounce_item ) {
+        bounce_sequence = false;
+        bounce_row = 0;
+        navigation.show( Page::Bounce );
+        menu = Menu::None;
+      } else if ( confirm && !menu_editing && menu_item == rename_item ) {
+        save_name = current.name;
+        save_error.clear();
+        name_keyboard.reset();
+        menu = Menu::RenameSoundmaker;
+      } else if ( confirm && !menu_editing && menu_item == delete_item ) {
+        delete_target = DeleteTarget::Soundmaker;
+        delete_index = tracks.selected;
+        delete_prompt = "Delete " +
+                        ( current.name.empty() ? "soundmaker" : current.name ) +
+                        "?";
+        menu = Menu::ConfirmDelete;
+      }
+      if ( menu_editing && sampler && !group_edit && menu_item == link_item &&
+           ( left || right ) ) {
+        lock();
+        sampler_sound.toggle_chop_link();
+        unlock();
+      }
+      if ( menu_editing && menu_item == poly_item && ( left || right ) ) {
+        lock();
+        if ( current.is_multisampler && multisampler_page != 0 ) {
+          if ( auto * pad =
+                 current.multisampler.pad( current.multisampler.active_pad() ) )
+            pad->sound.set_polyphonic( !pad->sound.polyphonic() );
+        } else if ( current.is_chromatic ) {
+          const bool polyphonic = !current.chromatic.polyphonic();
+          current.chromatic.set_polyphonic( polyphonic );
+          for ( auto & pad : current.chromatic.pads() )
+            pad.sound.set_polyphonic( polyphonic );
+        } else if ( has_selected_chops( current ) ) {
+          const auto & params = sampler_sound.chop_parameters();
+          const auto first =
+            std::find( chop_selection.begin(), chop_selection.end(), true );
+          const size_t first_index =
+            static_cast<size_t>( first - chop_selection.begin() );
+          const bool polyphonic = !params[first_index].polyphonic;
+          each_selected_chop( current, [&]( size_t index ) {
+            sampler_sound.set_chop_polyphonic( index, polyphonic );
+          } );
+        } else
+          sound.set_polyphonic( !sound.polyphonic() );
+        unlock();
+      }
+      if ( menu_editing && sampler && menu_item == sample_rate_item &&
+           ( left || right || repeat_left || repeat_right ) ) {
+        constexpr int rates[] = { 24000, 12000, 8000, 6000, 4000, 2000 };
+        std::vector<int> choices{ 0 };
+        for ( int rate : rates )
+          if ( rate < sampler_sound.sample_rate() )
+            choices.push_back( rate );
+        auto selected = std::find( choices.begin(), choices.end(),
+                                   sampler_sound.sample_rate_reduction() );
+        int index = selected == choices.end()
+                      ? 0
+                      : static_cast<int>( selected - choices.begin() );
+        index = std::clamp( index + ( right || repeat_right ? 1 : -1 ), 0,
+                            static_cast<int>( choices.size() ) - 1 );
+        lock();
+        sampler_sound.set_sample_rate_reduction( choices[index] );
+        unlock();
+      }
+    }
+  }
+}
