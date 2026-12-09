@@ -10,6 +10,7 @@
 #include "mixer.h"
 #include "name_keyboard.h"
 #include "navigation.h"
+#include "project.h"
 #include "sampler_soundmaker.h"
 #include "screen_renderer.h"
 #include "tracks.h"
@@ -17,6 +18,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <future>
 #include <string>
 #include <vector>
 
@@ -35,6 +37,9 @@ private:
   void save_sequence_undo( AudioSoundmaker & sound,
                            const SequenceEvents & before );
   void reset_project();
+  Project snapshot_project();
+  std::filesystem::path autosave_path() const;
+  void clear_autosave();
   void handle_startup_input( const InputState & controls );
   void handle_multisampler_input( const InputState & controls,
                                   Soundmaker & current );
@@ -204,6 +209,11 @@ private:
   size_t delete_index = 0;
   std::string delete_prompt;
   Settings settings;
+  std::future<std::string> autosave_job;
+  std::uint64_t autosave_revision = 0, autosave_job_revision = 0;
+  Uint32 autosave_last_change = 0, autosave_last_write = 0;
+  bool autosave_dirty = false, autosave_clear_pending = false;
+  bool startup_autosave_available = false;
   int menu_item = 0;
   int startup_item = 0;
   bool chop_edit = false;

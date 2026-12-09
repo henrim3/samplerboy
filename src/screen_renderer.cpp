@@ -3,6 +3,7 @@
 #include "screen_renderer_pages.h"
 #include "sequencer_controls.h"
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdint>
 #ifdef _WIN32
@@ -253,7 +254,8 @@ void ScreenRenderer::draw(
                 bounce_item, bounce_effects, bounce_sequence, clipper_settings,
                 clipper_parameter, clipper_editing, clipper_meters,
                 maximizer_settings, maximizer_parameter, maximizer_editing,
-                maximizer_meters, sequence_row_height] = state;
+                maximizer_meters, sequence_row_height, autosave,
+                startup_autosave_available] = state;
   if ( navigation.page() == Page::Chop && sampler &&
        chop_mode != ChopMode::Lazy && !lazy_chop_edit ) {
     if ( _preview_sampler != sampler ||
@@ -366,7 +368,15 @@ void ScreenRenderer::draw(
     line( 88, std::string( startup_item == 0 ? "> " : "  " ) + "New project" );
     line( 108, std::string( startup_item == 1 ? "> " : "  " ) +
                  "Open existing project" );
-    line( 128, std::string( startup_item == 2 ? "> " : "  " ) + "Quit" );
+    if ( state.startup_autosave_available )
+      line( 128, std::string( startup_item == 2 ? "> " : "  " ) +
+                   "Recover autosave" );
+    line(
+      state.startup_autosave_available ? 148 : 128,
+      std::string( startup_item == ( state.startup_autosave_available ? 3 : 2 )
+                     ? "> "
+                     : "  " ) +
+        "Quit" );
     if ( show_controls )
       line( 164, "Up/Down: Choose  A: Select" );
   } else if ( navigation.page() == Page::FileExplorer ) {
@@ -386,10 +396,21 @@ void ScreenRenderer::draw(
     for ( size_t i = _file_first;
           i < entries.size() && i < _file_first + visible; ++i ) {
       std::error_code error;
+      auto extension = entries[i].path().extension().string();
+      std::transform( extension.begin(), extension.end(), extension.begin(),
+                      []( unsigned char c ) {
+                        return static_cast<char>( std::tolower( c ) );
+                      } );
+      const bool project_file = extension == ".samplerboy";
+      SDL_SetRenderDrawColor( renderer, 255, project_file ? 205 : 255,
+                              project_file ? 110 : 255, 255 );
       line( 30.0f + static_cast<float>( i - _file_first ) * 12,
             std::string( i == explorer.selected() ? "> " : "  " ) +
-              ( entries[i].is_directory( error ) ? "[D] " : "    " ) +
+              ( entries[i].is_directory( error ) ? "[D] "
+                : project_file                   ? "[P] "
+                                                 : "    " ) +
               entries[i].path().filename().u8string() );
+      SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
     }
     if ( entries.empty() )
       line( 30, "(empty)" );
@@ -580,7 +601,8 @@ void ScreenRenderer::draw(
       line( 70, "Settings" );
       settings_menu(
         renderer,
-        { std::string( "Show controls: " ) + ( show_controls ? "On" : "Off" ) },
+        { std::string( "Show controls: " ) + ( show_controls ? "On" : "Off" ),
+          std::string( "Autosave: " ) + ( state.autosave ? "On" : "Off" ) },
         menu_item, 0, menu_editing, show_controls );
     } else if ( name_keyboard_menu ) {
       line( 56,

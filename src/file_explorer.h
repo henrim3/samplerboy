@@ -9,6 +9,7 @@ class FileExplorer {
 public:
   explicit FileExplorer( const std::filesystem::path & path );
   void move( int direction );
+  bool select( const std::filesystem::path & path );
   void open();
   void back();
   bool delete_selected_file();

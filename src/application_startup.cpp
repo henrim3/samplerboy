@@ -2,6 +2,11 @@
 #include <filesystem>
 
 void Application::reset_project() {
+  autosave_dirty = false;
+  ++autosave_revision;
+  autosave_clear_pending = true;
+  if ( !autosave_job.valid() )
+    clear_autosave();
 
   lock();
   tracks.soundmakers.clear();
@@ -63,11 +68,13 @@ void Application::reset_project() {
 void Application::handle_startup_input( const InputState & controls ) {
   const bool up = controls.up, down = controls.down, confirm = controls.confirm,
              repeat_up = controls.repeat_up, repeat_down = controls.repeat_down;
+  const bool has_autosave = startup_autosave_available;
+  const int option_count = has_autosave ? 4 : 3;
 
   if ( up || repeat_up )
-    startup_item = ( startup_item + 2 ) % 3;
+    startup_item = ( startup_item + option_count - 1 ) % option_count;
   else if ( down || repeat_down )
-    startup_item = ( startup_item + 1 ) % 3;
+    startup_item = ( startup_item + 1 ) % option_count;
   if ( confirm ) {
     if ( startup_item == 0 )
       reset_project();
@@ -84,6 +91,15 @@ void Application::handle_startup_input( const InputState & controls ) {
         navigation.show( Page::FileExplorer );
         message.clear();
       }
+    } else if ( has_autosave && startup_item == 2 ) {
+      explorer.set_sort( FileSort::Updated, true );
+      explorer.change_directory( autosave_path().parent_path() );
+      startup_file_browser = true;
+      if ( !explorer.select( autosave_path() ) )
+        message = "Autosave not found";
+      else
+        message = "Press A to recover autosave";
+      navigation.show( Page::FileExplorer );
     } else
       running = false;
   }

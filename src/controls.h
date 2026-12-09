@@ -17,6 +17,7 @@ enum class Menu {
 
 struct Settings {
   bool show_controls = false;
+  bool autosave = true;
 };
 
 inline void select_menu_item( int & item, bool & editing, int last, bool up,

@@ -12,6 +12,9 @@
 #include <windows.h>
 #endif
 
+static bool read_project_file( const std::filesystem::path & path,
+                               Project & project, std::string & error );
+
 std::string new_project_name( const std::filesystem::path & directory ) {
   try {
     std::mt19937 generator( std::random_device{}() );
@@ -529,6 +532,23 @@ bool save_project( const std::filesystem::path & path, const Project & project,
   bool ok = out.good();
   out.close();
   ok = ok && !out.fail();
+  auto backup = path;
+  backup += ".bak";
+  if ( ok ) {
+    ec.clear();
+    if ( std::filesystem::exists( path, ec ) && !ec ) {
+#ifdef _WIN32
+      if ( !MoveFileExW( path.c_str(), backup.c_str(),
+                         MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH ) )
+        ec = std::error_code( static_cast<int>( GetLastError() ),
+                              std::system_category() );
+#else
+      std::filesystem::rename( path, backup, ec );
+#endif
+      ok = !ec;
+    } else if ( ec )
+      ok = false;
+  }
   if ( ok ) {
 #ifdef _WIN32
     ok = MoveFileExW( temp.c_str(), path.c_str(),
@@ -540,6 +560,10 @@ bool save_project( const std::filesystem::path & path, const Project & project,
     std::filesystem::rename( temp, path, ec );
     ok = !ec;
 #endif
+    if ( !ok && std::filesystem::exists( backup ) ) {
+      std::error_code restore_error;
+      std::filesystem::rename( backup, path, restore_error );
+    }
   }
   if ( !ok ) {
     std::error_code ignored;
@@ -564,6 +588,10 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
   };
   if ( !( in >> magic >> version ) || magic != "SAMPLERBOY" )
     return fail();
+  if ( version > 39 ) {
+    error = "Project was saved by a newer version";
+    return false;
+  }
   in >> std::ws;
   const bool multi_v34 = version >= 34 && in.peek() >= '0' && in.peek() <= '9';
   if ( version == 5 || version == 6 || version == 7 || version == 8 ||
@@ -1125,6 +1153,66 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
 
 bool read_project( const std::filesystem::path & path, Project & project,
                    std::string & error ) {
+  auto temp = path;
+  temp += ".tmp";
+  Project recovered;
+  std::string recovery_error;
+  if ( read_project_file( temp, recovered, recovery_error ) ) {
+    auto backup = path;
+    backup += ".bak";
+    std::error_code ec;
+    bool ok = true;
+    if ( std::filesystem::exists( path, ec ) && !ec ) {
+#ifdef _WIN32
+      ok = MoveFileExW( path.c_str(), backup.c_str(),
+                        MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH );
+      if ( !ok )
+        ec = std::error_code( static_cast<int>( GetLastError() ),
+                              std::system_category() );
+#else
+      std::filesystem::rename( path, backup, ec );
+      ok = !ec;
+#endif
+    } else if ( ec )
+      ok = false;
+    if ( ok ) {
+#ifdef _WIN32
+      ok = MoveFileExW( temp.c_str(), path.c_str(),
+                        MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH );
+#else
+      std::filesystem::rename( temp, path, ec );
+      ok = !ec;
+#endif
+    }
+    if ( !ok ) {
+      std::error_code restore_error;
+      if ( std::filesystem::exists( backup ) &&
+           !std::filesystem::exists( path ) )
+        std::filesystem::rename( backup, path, restore_error );
+    }
+    project = std::move( recovered );
+    error = "Recovered interrupted save";
+    return true;
+  }
+  std::error_code ignored;
+  std::filesystem::remove( temp, ignored );
+  if ( read_project_file( path, project, error ) )
+    return true;
+  if ( error == "Project was saved by a newer version" )
+    return false;
+  const auto original_error = error;
+  auto backup = path;
+  backup += ".bak";
+  if ( read_project_file( backup, project, error ) ) {
+    error = "Recovered from backup: " + backup.filename().string();
+    return true;
+  }
+  error = original_error;
+  return false;
+}
+
+static bool read_project_file( const std::filesystem::path & path,
+                               Project & project, std::string & error ) {
   std::error_code ec;
   auto bytes = std::filesystem::file_size( path, ec );
   if ( ec || bytes > 1024ULL * 1024 * 1024 + 1024 * 1024 ) {

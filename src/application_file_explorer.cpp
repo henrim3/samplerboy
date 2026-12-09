@@ -472,6 +472,14 @@ void Application::handle_file_explorer_input( const InputState & controls,
               ( tracks.soundmakers[tracks.selected]->is_multisampler ||
                 tracks.soundmakers[tracks.selected]->is_chromatic );
             project_name = path.stem().u8string();
+            autosave_dirty = false;
+            ++autosave_revision;
+            if ( path != autosave_path() ) {
+              autosave_clear_pending = true;
+              if ( !autosave_job.valid() )
+                clear_autosave();
+            } else
+              startup_autosave_available = true;
             if ( has_soundmaker )
               chop_count =
                 sampler &&

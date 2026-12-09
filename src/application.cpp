@@ -2,8 +2,30 @@
 #include "sample_seeking.h"
 #include "sequencer_controls.h"
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
+#include <fstream>
+#include <utility>
+
+std::filesystem::path Application::autosave_path() const {
+  return std::filesystem::current_path() / "projects" / ".recovery" /
+         "Autosave.samplerboy";
+}
+
+void Application::clear_autosave() {
+  auto path = autosave_path();
+  for ( const auto * suffix : { "", ".bak", ".tmp" } ) {
+    auto file = path;
+    file += suffix;
+    std::error_code ignored;
+    std::filesystem::remove( file, ignored );
+  }
+  std::error_code ignored;
+  std::filesystem::remove( path.parent_path(), ignored );
+  startup_autosave_available = false;
+  autosave_clear_pending = false;
+}
 
 int Application::run() {
   SDL_SetMainReady();
@@ -32,6 +54,16 @@ int Application::run() {
   navigation.show( Page::Startup );
   project_name =
     new_project_name( std::filesystem::current_path() / "projects" );
+  std::ifstream saved_settings( std::filesystem::current_path() /
+                                ".samplerboy_settings" );
+  int autosave_enabled = 1;
+  if ( saved_settings >> autosave_enabled )
+    settings.autosave = autosave_enabled != 0;
+  std::error_code autosave_error;
+  startup_autosave_available =
+    std::filesystem::exists( autosave_path(), autosave_error ) &&
+    !autosave_error;
+  autosave_last_change = autosave_last_write = SDL_GetTicks();
 
   while ( running ) {
     size_t repeat_count = 0;
@@ -57,6 +89,11 @@ int Application::run() {
       }
       const InputState controls = input_mapper.map( event );
       const bool keydown = controls.keydown, buttondown = controls.buttondown;
+      if ( settings.autosave && ( keydown || buttondown ) ) {
+        ++autosave_revision;
+        autosave_dirty = true;
+        autosave_last_change = SDL_GetTicks();
+      }
       const std::uint64_t input = controls.id;
       const bool up = controls.up, down = controls.down, left = controls.left,
                  right = controls.right, confirm = controls.confirm,
@@ -746,7 +783,41 @@ int Application::run() {
                                            AudioSoundmaker::ticks_per_bar );
     }
     draw_frame( sequence );
+    const Uint32 now = SDL_GetTicks();
+    if ( autosave_job.valid() && autosave_job.wait_for( std::chrono::seconds(
+                                   0 ) ) == std::future_status::ready ) {
+      const std::string error = autosave_job.get();
+      if ( error.empty() ) {
+        startup_autosave_available = true;
+        autosave_last_write = now;
+        if ( autosave_job_revision == autosave_revision )
+          autosave_dirty = false;
+      } else
+        message = "Autosave failed: " + error;
+      if ( autosave_clear_pending )
+        clear_autosave();
+    }
+    if ( settings.autosave && autosave_dirty && !autosave_job.valid() &&
+         now - autosave_last_change >= 15000 &&
+         now - autosave_last_write >= 60000 ) {
+      Project snapshot = snapshot_project();
+      const auto path = autosave_path();
+      autosave_job_revision = autosave_revision;
+      autosave_job = std::async(
+        std::launch::async, [snapshot = std::move( snapshot ), path]() mutable {
+          std::string error;
+          save_project( path, snapshot, error );
+          return error;
+        } );
+    }
   }
+  if ( autosave_job.valid() ) {
+    const std::string error = autosave_job.get();
+    if ( !error.empty() )
+      SDL_Log( "Autosave failed: %s", error.c_str() );
+  }
+  if ( autosave_clear_pending )
+    clear_autosave();
   if ( stream )
     SDL_CloseAudioDevice( stream );
   if ( preview_stream )

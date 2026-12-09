@@ -5,8 +5,89 @@
 #include <algorithm>
 #include <array>
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <vector>
+
+Project Application::snapshot_project() {
+  Project project;
+  project.multi = true;
+  project.selected = tracks.selected;
+  project.master_db = tracks.master.master_db();
+  project.master_muted = tracks.master.muted();
+  for ( const auto & bus : tracks.tracks ) {
+    project.track_gains.push_back( bus->track_db() );
+    project.track_mutes.push_back( bus->muted() );
+    project.track_solos.push_back( bus->solo() );
+    std::array<int, 4> effects{};
+    std::array<bool, 4> effect_enabled{};
+    std::array<int, 4> pre_gain{};
+    std::array<CompressorSettings, 4> compressor{};
+    std::array<EqualizerSettings, 4> equalizer{};
+    std::array<SidechainSettings, 4> sidechain{};
+    std::array<DriveSettings, 4> drive{};
+    std::array<ClipperSettings, 4> clipper{};
+    std::array<MaximizerSettings, 4> maximizer{};
+    for ( size_t slot = 0; slot < 4; ++slot ) {
+      effects[slot] = static_cast<int>( bus->effect( slot ) );
+      effect_enabled[slot] = bus->effect_enabled( slot );
+      pre_gain[slot] = bus->pre_gain_db( slot );
+      compressor[slot] = bus->compressor_settings( slot );
+      equalizer[slot] = bus->equalizer_settings( slot );
+      sidechain[slot] = bus->sidechain_settings( slot );
+      drive[slot] = bus->drive_settings( slot );
+      clipper[slot] = bus->clipper_settings( slot );
+      maximizer[slot] = bus->maximizer_settings( slot );
+    }
+    project.track_effects.push_back( effects );
+    project.track_effect_enabled.push_back( effect_enabled );
+    project.track_pre_gain.push_back( pre_gain );
+    project.track_compressor.push_back( compressor );
+    project.track_equalizer.push_back( equalizer );
+    project.track_sidechain.push_back( sidechain );
+    project.track_drive.push_back( drive );
+    project.track_clipper.push_back( clipper );
+    project.track_maximizer.push_back( maximizer );
+  }
+  for ( size_t slot = 0; slot < 4; ++slot ) {
+    project.master_effects[slot] =
+      static_cast<int>( tracks.master.effect( slot ) );
+    project.master_effect_enabled[slot] = tracks.master.effect_enabled( slot );
+    project.master_pre_gain[slot] = tracks.master.pre_gain_db( slot );
+    project.master_compressor[slot] = tracks.master.compressor_settings( slot );
+    project.master_equalizer[slot] = tracks.master.equalizer_settings( slot );
+    project.master_sidechain[slot] = tracks.master.sidechain_settings( slot );
+    project.master_drive[slot] = tracks.master.drive_settings( slot );
+    project.master_clipper[slot] = tracks.master.clipper_settings( slot );
+    project.master_maximizer[slot] = tracks.master.maximizer_settings( slot );
+  }
+  lock();
+  for ( const auto & maker : tracks.soundmakers ) {
+    Project saved;
+    saved.sampler = maker->is_sampler;
+    saved.multisampler = maker->is_multisampler || maker->is_chromatic;
+    saved.chromatic = maker->is_chromatic;
+    saved.route = maker->track;
+    saved.group = maker->group;
+    saved.name = maker->name;
+    saved.filename = maker->filename;
+    saved.sound = maker->sound().state();
+    saved.sample_rate = maker->sound().sample_rate();
+    saved.audio = maker->sound().samples();
+    if ( maker->is_multisampler && !maker->is_chromatic )
+      for ( const auto & pad : maker->multisampler.pads() ) {
+        Project saved_pad;
+        saved_pad.name = pad.name;
+        saved_pad.sound = pad.sound.state();
+        saved_pad.sample_rate = pad.sound.sample_rate();
+        saved_pad.audio = pad.sound.samples();
+        saved.pads.push_back( std::move( saved_pad ) );
+      }
+    project.soundmakers.push_back( std::move( saved ) );
+  }
+  unlock();
+  return project;
+}
 
 void Application::handle_menu_input( const InputState & controls,
                                      Soundmaker & current ) {
@@ -83,105 +164,19 @@ void Application::handle_menu_input( const InputState & controls,
       if ( !valid_project_name( save_name ) )
         save_error = "Invalid project name";
       else {
-        Project project;
-        project.multi = true;
-        project.selected = tracks.selected;
-        project.master_db = tracks.master.master_db();
-        project.master_muted = tracks.master.muted();
-        for ( const auto & bus : tracks.tracks ) {
-          project.track_gains.push_back( bus->track_db() );
-          project.track_mutes.push_back( bus->muted() );
-          project.track_solos.push_back( bus->solo() );
-          std::array<int, 4> effects{};
-          for ( size_t slot = 0; slot < effects.size(); ++slot )
-            effects[slot] = static_cast<int>( bus->effect( slot ) );
-          project.track_effects.push_back( effects );
-          std::array<bool, 4> effect_enabled{};
-          for ( size_t slot = 0; slot < effect_enabled.size(); ++slot )
-            effect_enabled[slot] = bus->effect_enabled( slot );
-          project.track_effect_enabled.push_back( effect_enabled );
-          std::array<int, 4> pre_gain{};
-          for ( size_t slot = 0; slot < pre_gain.size(); ++slot )
-            pre_gain[slot] = bus->pre_gain_db( slot );
-          project.track_pre_gain.push_back( pre_gain );
-          std::array<CompressorSettings, 4> compressor{};
-          for ( size_t slot = 0; slot < compressor.size(); ++slot )
-            compressor[slot] = bus->compressor_settings( slot );
-          project.track_compressor.push_back( compressor );
-          std::array<EqualizerSettings, 4> equalizer{};
-          for ( size_t slot = 0; slot < equalizer.size(); ++slot )
-            equalizer[slot] = bus->equalizer_settings( slot );
-          project.track_equalizer.push_back( equalizer );
-          std::array<SidechainSettings, 4> sidechain{};
-          for ( size_t slot = 0; slot < sidechain.size(); ++slot )
-            sidechain[slot] = bus->sidechain_settings( slot );
-          project.track_sidechain.push_back( sidechain );
-          std::array<DriveSettings, 4> drive{};
-          for ( size_t slot = 0; slot < drive.size(); ++slot )
-            drive[slot] = bus->drive_settings( slot );
-          project.track_drive.push_back( drive );
-          std::array<ClipperSettings, 4> clipper{};
-          for ( size_t slot = 0; slot < clipper.size(); ++slot )
-            clipper[slot] = bus->clipper_settings( slot );
-          project.track_clipper.push_back( clipper );
-          std::array<MaximizerSettings, 4> maximizer{};
-          for ( size_t slot = 0; slot < maximizer.size(); ++slot )
-            maximizer[slot] = bus->maximizer_settings( slot );
-          project.track_maximizer.push_back( maximizer );
-        }
-        for ( size_t slot = 0; slot < project.master_effects.size(); ++slot )
-          project.master_effects[slot] =
-            static_cast<int>( tracks.master.effect( slot ) );
-        for ( size_t slot = 0; slot < project.master_effects.size(); ++slot )
-          project.master_effect_enabled[slot] =
-            tracks.master.effect_enabled( slot );
-        for ( size_t slot = 0; slot < project.master_pre_gain.size(); ++slot )
-          project.master_pre_gain[slot] = tracks.master.pre_gain_db( slot );
-        for ( size_t slot = 0; slot < project.master_compressor.size(); ++slot )
-          project.master_compressor[slot] =
-            tracks.master.compressor_settings( slot );
-        for ( size_t slot = 0; slot < project.master_equalizer.size(); ++slot )
-          project.master_equalizer[slot] =
-            tracks.master.equalizer_settings( slot );
-        for ( size_t slot = 0; slot < project.master_sidechain.size(); ++slot )
-          project.master_sidechain[slot] =
-            tracks.master.sidechain_settings( slot );
-        for ( size_t slot = 0; slot < project.master_drive.size(); ++slot )
-          project.master_drive[slot] = tracks.master.drive_settings( slot );
-        for ( size_t slot = 0; slot < project.master_clipper.size(); ++slot )
-          project.master_clipper[slot] = tracks.master.clipper_settings( slot );
-        for ( size_t slot = 0; slot < project.master_maximizer.size(); ++slot )
-          project.master_maximizer[slot] =
-            tracks.master.maximizer_settings( slot );
-        lock();
-        for ( const auto & maker : tracks.soundmakers ) {
-          Project saved;
-          saved.sampler = maker->is_sampler;
-          saved.multisampler = maker->is_multisampler || maker->is_chromatic;
-          saved.chromatic = maker->is_chromatic;
-          saved.route = maker->track;
-          saved.group = maker->group;
-          saved.name = maker->name;
-          saved.filename = maker->filename;
-          saved.sound = maker->sound().state();
-          saved.sample_rate = maker->sound().sample_rate();
-          saved.audio = maker->sound().samples();
-          if ( maker->is_multisampler && !maker->is_chromatic )
-            for ( const auto & pad : maker->multisampler.pads() ) {
-              Project saved_pad;
-              saved_pad.name = pad.name;
-              saved_pad.sound = pad.sound.state();
-              saved_pad.sample_rate = pad.sound.sample_rate();
-              saved_pad.audio = pad.sound.samples();
-              saved.pads.push_back( std::move( saved_pad ) );
-            }
-          project.soundmakers.push_back( std::move( saved ) );
-        }
-        unlock();
+        Project project = snapshot_project();
         auto path = std::filesystem::current_path() / "projects" /
                     ( save_name + ".samplerboy" );
         if ( save_project( path, project, save_error ) ) {
           project_name = save_name;
+          autosave_dirty = false;
+          ++autosave_revision;
+          autosave_last_write = SDL_GetTicks();
+          if ( path != autosave_path() ) {
+            autosave_clear_pending = true;
+            if ( !autosave_job.valid() )
+              clear_autosave();
+          }
           message = "Saved " + path.filename().string();
           explorer.refresh();
           save_error = "Project saved";
@@ -368,10 +363,29 @@ void Application::handle_menu_input( const InputState & controls,
       }
     }
   } else if ( menu == Menu::Settings ) {
-    select_menu_item( menu_item, menu_editing, 0, up || repeat_up,
+    select_menu_item( menu_item, menu_editing, 1, up || repeat_up,
                       down || repeat_down, confirm );
-    if ( menu_editing && ( left || right ) )
-      settings.show_controls = !settings.show_controls;
+    if ( menu_editing && ( left || right ) ) {
+      if ( menu_item == 0 )
+        settings.show_controls = !settings.show_controls;
+      else {
+        settings.autosave = !settings.autosave;
+        std::ofstream saved_settings( std::filesystem::current_path() /
+                                        ".samplerboy_settings",
+                                      std::ios::trunc );
+        if ( saved_settings )
+          saved_settings << settings.autosave << '\n';
+        if ( !settings.autosave ) {
+          autosave_dirty = false;
+          autosave_clear_pending = true;
+        } else {
+          autosave_clear_pending = false;
+          autosave_last_change = SDL_GetTicks();
+          ++autosave_revision;
+          autosave_dirty = true;
+        }
+      }
+    }
   } else {
     handle_page_menu_input( controls, current );
   }

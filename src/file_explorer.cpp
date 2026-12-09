@@ -127,6 +127,15 @@ void FileExplorer::move( int direction ) {
     _selected += std::min( _entries.size() - 1 - _selected,
                            static_cast<size_t>( direction ) );
 }
+bool FileExplorer::select( const std::filesystem::path & path ) {
+  auto it =
+    std::find_if( _entries.begin(), _entries.end(),
+                  [&]( const auto & entry ) { return entry.path() == path; } );
+  if ( it == _entries.end() )
+    return false;
+  _selected = static_cast<size_t>( it - _entries.begin() );
+  return true;
+}
 void FileExplorer::open() {
   if ( _entries.empty() )
     return;

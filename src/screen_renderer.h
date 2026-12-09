@@ -130,6 +130,8 @@ struct ScreenState {
   bool maximizer_editing = false;
   EffectMeters maximizer_meters;
   size_t sequence_row_height = 14;
+  bool autosave = true;
+  bool startup_autosave_available = false;
 };
 
 class ScreenRenderer {
