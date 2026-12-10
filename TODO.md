@@ -15,7 +15,6 @@
 - add reverse
 - better soundmaker, sequence switchers
 - add live sequence
-- select row with r1 + a
 - default sequencer zoom to fit whole sequence
 - organize sequencer menu into submenus
 - per chop mute group

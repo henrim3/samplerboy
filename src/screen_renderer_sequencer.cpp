@@ -205,6 +205,6 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
                  ? "R2+Y: Paste"
                  : "Y: Marquee  R2+Y: Paste" );
     line( 218, "R2+L/R Seq R2+X Free Hold R2+L1/L2 Rows" );
-    line( 232, "L1/L2: Time  A: Place/Delete" );
+    line( 232, "R2+A: Select row  A: Place/Delete" );
   }
 }

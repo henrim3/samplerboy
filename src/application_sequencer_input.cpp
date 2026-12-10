@@ -33,6 +33,20 @@ void Application::handle_sequencer_input( const InputState & controls,
       save_sequence_undo( sound, sequence_hold_before );
     unlock();
   }
+  if ( confirm && r2 && menu == Menu::None && !popup &&
+       !select_control.held() ) {
+    lock();
+    sequence_row = std::min( sequence_row, sound.sequence_rows() - 1 );
+    sequence_selection = sequence_events_in_region(
+      sound, sequence_row, sequence_row, 0, AudioSoundmaker::sequence_length );
+    sequence_marquee = false;
+    sequence_move_held = false;
+    sequence_note_move = false;
+    sequence_note_moved = false;
+    event_drag = false;
+    unlock();
+    return;
+  }
   if ( r2 && back && menu == Menu::None && !popup ) {
     if ( sequence_undo_available && sequence_undo_sound == &sound &&
          sequence_undo_index == sound.sequence_index() ) {
@@ -49,6 +63,12 @@ void Application::handle_sequencer_input( const InputState & controls,
     sequence_column = marquee_column;
     sequence_marquee = false;
     sequence_move_held = false;
+  } else if ( back && menu == Menu::None && !popup &&
+              !sequence_selection.empty() ) {
+    sequence_selection.clear();
+    sequence_move_held = false;
+    sequence_note_move = false;
+    sequence_note_moved = false;
   }
   if ( y && menu == Menu::None && !popup && !select_control.held() && !r2 ) {
     if ( sequence_marquee ) {
@@ -114,6 +134,11 @@ void Application::handle_sequencer_input( const InputState & controls,
     sequence_hold_undo_active = true;
   }
   sequence_row = std::min( sequence_row, sound.sequence_rows() - 1 );
+  if ( ( up || down || left || right ) && !controls.confirm_held &&
+       !sequence_marquee ) {
+    sequence_selection.clear();
+    sequence_move_held = false;
+  }
   if ( confirm && menu == Menu::None && !popup && !sequence_marquee &&
        sequence_selection.empty() && !sequence_note_move ) {
     const auto event = sequence_event_at( sound, sequence_row, sequence_column,
