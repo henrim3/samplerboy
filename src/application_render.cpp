@@ -50,6 +50,8 @@ void Application::draw_frame( SequenceView sequence ) {
   screen_state.soundmaker_gated = soundmaker_gated;
   screen_state.sequence_row_height = sequence_row_height;
   screen_state.chop_grid_cursor = chop_grid_cursor;
+  if ( current.is_multisampler )
+    screen_state.multisampler_grid_cursor = current.multisampler.active_pad();
   screen_state.mixer_control = mixer_control;
   screen_state.mixer_editing = mixer_editing;
   for ( auto & bus : tracks.tracks ) {

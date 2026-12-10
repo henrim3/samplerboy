@@ -48,6 +48,8 @@ const char * page_title( Page page ) {
       return "Soundmaker";
     case Page::ChopGrid:
       return "Chop Grid";
+    case Page::MultiSamplerGrid:
+      return "Multisampler Grid";
     case Page::Chop:
       return "Chop";
     case Page::TimeStretch:

@@ -171,3 +171,14 @@ inline void draw_color( SDL_Renderer * renderer, ThemeColor color,
   SDL_SetRenderDrawColor( renderer, value.r, value.g, value.b,
                           alpha == 255 ? value.a : alpha );
 }
+
+inline void draw_contrasting_cursor( SDL_Renderer * renderer,
+                                     const SDL_FRect & rect ) {
+  draw_color( renderer, ThemeColor::Text );
+  SDL_RenderRect( renderer, &rect );
+  SDL_FRect inner{ rect.x + 1, rect.y + 1, rect.w - 2, rect.h - 2 };
+  if ( inner.w > 1 && inner.h > 1 ) {
+    draw_color( renderer, ThemeColor::Background );
+    SDL_RenderRect( renderer, &inner );
+  }
+}

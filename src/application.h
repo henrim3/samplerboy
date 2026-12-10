@@ -50,6 +50,8 @@ private:
   void handle_startup_input( const InputState & controls );
   void handle_multisampler_input( const InputState & controls,
                                   Soundmaker & current );
+  void handle_multisampler_grid_input( const InputState & controls,
+                                       Soundmaker & current );
   void handle_chop_input( const InputState & controls, Soundmaker & current );
   bool handle_soundmaker_input( const InputState & controls,
                                 Soundmaker & current );

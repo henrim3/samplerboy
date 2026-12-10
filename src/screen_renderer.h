@@ -135,6 +135,7 @@ struct ScreenState {
   bool autosave = true;
   bool startup_autosave_available = false;
   size_t chop_grid_cursor = 0;
+  size_t multisampler_grid_cursor = 0;
   bool preview_one_shot = false;
   bool preview_gated = false;
   bool soundmaker_one_shot = false;

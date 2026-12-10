@@ -1,4 +1,5 @@
 #include "application.h"
+#include "chop_grid_layout.h"
 
 void Application::handle_multisampler_input( const InputState & controls,
                                              Soundmaker & current ) {
@@ -47,8 +48,7 @@ void Application::handle_multisampler_input( const InputState & controls,
       unlock();
     }
   } else if ( back ) {
-    multisampler_page = static_cast<int>( multi.active_pad() ) + 1;
-    multisampler_item = 0;
+    navigation.show( Page::MultiSamplerGrid );
   } else if ( a_held && ( up || down || repeat_up || repeat_down ) ) {
     multisampler_reorder_chord = true;
     if ( multisampler_item > 0 ) {
@@ -83,6 +83,53 @@ void Application::handle_multisampler_input( const InputState & controls,
   } else if ( trigger && multisampler_item > 0 ) {
     lock();
     multi.audition( static_cast<size_t>( multisampler_item - 1 ), false );
+    unlock();
+  }
+}
+
+void Application::handle_multisampler_grid_input( const InputState & controls,
+                                                  Soundmaker & current ) {
+  auto & multi = current.row_sampler();
+  const size_t count = multi.pads().size();
+  if ( !current.is_multisampler || !count ) {
+    navigation.show( Page::Soundmaker );
+    return;
+  }
+  size_t cursor = std::min( multi.active_pad(), count - 1 );
+  if ( controls.back ) {
+    multisampler_page = 0;
+    multisampler_item = static_cast<int>( multi.active_pad() ) + 1;
+    navigation.show( Page::Soundmaker );
+    return;
+  }
+  if ( ( controls.left || controls.repeat_left ) && cursor )
+    --cursor;
+  else if ( ( controls.right || controls.repeat_right ) && cursor + 1 < count )
+    ++cursor;
+  else if ( ( controls.up || controls.repeat_up ) &&
+            cursor >= chop_grid_columns )
+    cursor -= chop_grid_columns;
+  else if ( ( controls.down || controls.repeat_down ) &&
+            cursor + chop_grid_columns < count )
+    cursor += chop_grid_columns;
+
+  lock();
+  multi.select_pad( static_cast<int>( cursor ) -
+                    static_cast<int>( multi.active_pad() ) );
+  unlock();
+
+  if ( controls.confirm ) {
+    multisampler_page = static_cast<int>( multi.active_pad() ) + 1;
+    multisampler_item = 0;
+    auto & selected_pad = current.edit_sound();
+    view.reset( selected_pad.frames() );
+    view.fit( selected_pad.start(), selected_pad.end() );
+    navigation.show( Page::Soundmaker );
+  } else if ( controls.trigger ) {
+    lock();
+    multi.audition( multi.active_pad(), soundmaker_gated, soundmaker_one_shot );
+    if ( soundmaker_gated )
+      soundmaker_gated_target = &multi.pad( multi.active_pad() )->sound;
     unlock();
   }
 }

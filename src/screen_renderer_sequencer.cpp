@@ -159,7 +159,6 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
     draw_color( renderer, ThemeColor::Accent );
     SDL_RenderLine( renderer, x, 30, x, grid_bottom );
   }
-  draw_color( renderer, ThemeColor::Warning );
   const bool cursor_visible =
     state.sequence.rows && state.sequence_column >= first_col &&
     state.sequence_column < first_col + state.sequence_zoom;
@@ -167,9 +166,9 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
     SDL_FRect cursor{
       36.0f + static_cast<float>( state.sequence_column - first_col ) * cell,
       34.0f + static_cast<float>( state.sequence_row - first ) * row_height,
-      std::max( 2.0f, cell * snap_options[state.sequence_snap].ticks ),
+      std::max( 4.0f, cell * snap_options[state.sequence_snap].ticks ),
       std::max( 1.0f, row_height - 3.0f ) };
-    SDL_RenderRect( renderer, &cursor );
+    draw_contrasting_cursor( renderer, cursor );
   }
   if ( state.sequence.marquee ) {
     const size_t marquee_first_row =

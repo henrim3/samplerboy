@@ -317,8 +317,9 @@ void ScreenRenderer::draw(
                 clipper_parameter, clipper_editing, clipper_meters,
                 maximizer_settings, maximizer_parameter, maximizer_editing,
                 maximizer_meters, sequence_row_height, autosave,
-                startup_autosave_available, chop_grid_cursor, preview_one_shot,
-                preview_gated, soundmaker_one_shot, soundmaker_gated] = state;
+                startup_autosave_available, chop_grid_cursor,
+                multisampler_grid_cursor, preview_one_shot, preview_gated,
+                soundmaker_one_shot, soundmaker_gated] = state;
   if ( navigation.page() == Page::Chop && sampler &&
        chop_mode != ChopMode::Lazy && !lazy_chop_edit ) {
     if ( _preview_sampler != sampler ||
@@ -555,6 +556,8 @@ void ScreenRenderer::draw(
                    : "R2+L/R: Tabs  A: Open  B: Back" );
   } else if ( navigation.page() == Page::ChopGrid && sampler ) {
     draw_chop_grid_screen( renderer, *sampler, state );
+  } else if ( navigation.page() == Page::MultiSamplerGrid ) {
+    draw_multisampler_grid_screen( renderer, state );
   } else if ( navigation.page() == Page::Soundmaker &&
               state.multisampler_main ) {
     line( 4, "Multisampler  " + state.soundmaker_name );
@@ -586,7 +589,8 @@ void ScreenRenderer::draw(
         line( 190, "L/R: Pitch  U/D: +/-10  A/B: Done" );
       else {
         line( 190, "R2+L/R: Pages  U/D: Select" );
-        line( 206, "A: Edit/Pad  X: Play  Y+U/D: Move" );
+        line( 206, "A: Edit/Pad  X: Play  Y/B: Grid" );
+        line( 222, "Y+U/D: Move" );
       }
     }
   } else if ( navigation.page() == Page::Soundmaker ||

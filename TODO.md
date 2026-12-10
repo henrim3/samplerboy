@@ -12,3 +12,10 @@
 - add metronome
 - add chop note labelling
 - switch track solo/mute to r1 + a/b shortcuts
+- add sample finder
+- reuse thing for parameter (fix theme)
+- add reverse
+- better soundmaker, sequence switchers
+- sound cuts out when moving cursor on chops grid page
+- get rid of columns count on chops grid page
+- remove b binding from soundmakers for navigation (keep deselect parameter)

@@ -332,6 +332,7 @@ int Application::run() {
              event.type == SDL_EVENT_GAMEPAD_REMOVED ||
              ( navigation.page() != Page::Soundmaker &&
                navigation.page() != Page::ChopGrid &&
+               navigation.page() != Page::MultiSamplerGrid &&
                navigation.page() != Page::Sequencer && !lazy_chop_edit ) )
           for ( auto & maker : tracks.soundmakers )
             maker->sound().release();
@@ -361,8 +362,14 @@ int Application::run() {
           sequence_note_moved = false;
           sequence_selection.clear();
           sequence_clipboard.clear();
-          if ( navigation.page() == Page::Soundmaker ||
-               navigation.page() == Page::ChopGrid )
+          if ( navigation.page() == Page::MultiSamplerGrid ) {
+            if ( selected.is_multisampler &&
+                 !selected.multisampler.pads().empty() )
+              navigation.show( Page::MultiSamplerGrid );
+            else
+              show_soundmaker_page();
+          } else if ( navigation.page() == Page::Soundmaker ||
+                      navigation.page() == Page::ChopGrid )
             show_soundmaker_page();
           view.reset( selected.edit_sound().frames() );
           if ( sampler )
@@ -388,8 +395,23 @@ int Application::run() {
                   event.type == SDL_EVENT_GAMEPAD_REMOVED )
         navigation.handle( event );
       if ( navigation.page() != Page::Soundmaker &&
-           navigation.page() != Page::ChopGrid )
+           navigation.page() != Page::ChopGrid &&
+           navigation.page() != Page::MultiSamplerGrid )
         group_edit = false;
+      if ( y && menu == Menu::None && !popup && !cherry_pick &&
+           !lazy_chop_edit && current.is_multisampler &&
+           ( navigation.page() == Page::Soundmaker ||
+             navigation.page() == Page::MultiSamplerGrid ) ) {
+        if ( navigation.page() == Page::Soundmaker )
+          navigation.show( Page::MultiSamplerGrid );
+        else {
+          multisampler_page = 0;
+          multisampler_item =
+            static_cast<int>( current.multisampler.active_pad() ) + 1;
+          navigation.show( Page::Soundmaker );
+        }
+        continue;
+      }
       if ( y && menu == Menu::None && !popup && !cherry_pick &&
            !lazy_chop_edit && current.is_sampler &&
            current.sampler.chop_count() &&
@@ -485,6 +507,8 @@ int Application::run() {
         handle_chop_input( controls, current );
       } else if ( navigation.page() == Page::ChopGrid ) {
         handle_chop_grid_input( controls, current );
+      } else if ( navigation.page() == Page::MultiSamplerGrid ) {
+        handle_multisampler_grid_input( controls, current );
       } else if ( navigation.page() == Page::ChopSelection ) {
         if ( back ) {
           batch_chop_stretch = false;
@@ -828,6 +852,7 @@ int Application::run() {
     SequenceView sequence{};
     if ( navigation.page() == Page::Soundmaker ||
          navigation.page() == Page::ChopGrid ||
+         navigation.page() == Page::MultiSamplerGrid ||
          navigation.page() == Page::TimeStretch ||
          ( navigation.page() == Page::Chop && lazy_chop_edit ) ) {
       lock();

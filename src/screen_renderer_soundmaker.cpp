@@ -425,6 +425,8 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
           line( 230, state.editing && ( state.item == 4 || state.item == 5 ||
                                         state.item == 6 )
                        ? "A/B: Done  L/R: Fine  U/D: Coarse"
+                     : state.multisampler && !state.multisampler_main
+                       ? "A: Edit  X: Play  B: Grid"
                      : sampler ? sampler->chop_count()
                                    ? "A: Edit  X: Play  Y: Chop Grid"
                                    : "A: Edit  X: Play  Y: Group"
@@ -476,10 +478,8 @@ void draw_chop_grid_screen( SDL_Renderer * renderer,
       else
         draw_color( renderer, ThemeColor::SurfaceAlt );
       SDL_RenderFillRect( renderer, &tile );
-      if ( state.chop_grid_cursor == index ) {
-        draw_color( renderer, ThemeColor::Highlight );
-        SDL_RenderRect( renderer, &tile );
-      }
+      if ( state.chop_grid_cursor == index )
+        draw_contrasting_cursor( renderer, tile );
       draw_color( renderer,
                   playing ? ThemeColor::Background : ThemeColor::Text );
       const std::string label = std::to_string( index + 1 );
@@ -489,5 +489,47 @@ void draw_chop_grid_screen( SDL_Renderer * renderer,
   if ( state.show_controls ) {
     SDL_RenderDebugText( renderer, 4, 216, "D-pad: Select  A: Chop  X: Play" );
     SDL_RenderDebugText( renderer, 4, 230, "Y: Main Page" );
+  }
+}
+
+void draw_multisampler_grid_screen( SDL_Renderer * renderer,
+                                    const ScreenState & state ) {
+  const size_t count = state.multisampler_names.size();
+  const size_t cell = chop_grid_cell_size;
+  const size_t gap = chop_grid_gap;
+  const size_t rows = ( count + chop_grid_columns - 1 ) / chop_grid_columns;
+  const size_t grid_width = chop_grid_columns * ( cell + gap ) - gap;
+  const size_t grid_height = rows ? rows * ( cell + gap ) - gap : 0;
+  const size_t left = ( 320 - grid_width ) / 2;
+  const size_t top = 38 + ( 168 - grid_height ) / 2;
+  SDL_RenderDebugText(
+    renderer, 4, 4, ( "Multisampler Grid  " + state.soundmaker_name ).c_str() );
+  SDL_RenderDebugText(
+    renderer, 4, 18,
+    ( std::to_string( count ) + " pads  8 columns  " +
+      ( count ? state.multisampler_names[state.multisampler_grid_cursor]
+              : std::string{} ) )
+      .c_str() );
+
+  for ( size_t index = 0; index < count; ++index ) {
+    const size_t row = index / chop_grid_columns;
+    const size_t column = index % chop_grid_columns;
+    const bool playing = index < state.multisampler_playing.size() &&
+                         state.multisampler_playing[index];
+    SDL_FRect tile{ static_cast<float>( left + column * ( cell + gap ) ),
+                    static_cast<float>( top + row * ( cell + gap ) ),
+                    static_cast<float>( cell ), static_cast<float>( cell ) };
+    draw_color( renderer,
+                playing ? ThemeColor::AccentStrong : ThemeColor::SurfaceAlt );
+    SDL_RenderFillRect( renderer, &tile );
+    if ( state.multisampler_grid_cursor == index )
+      draw_contrasting_cursor( renderer, tile );
+    draw_color( renderer, playing ? ThemeColor::Background : ThemeColor::Text );
+    const std::string label = std::to_string( index + 1 );
+    SDL_RenderDebugText( renderer, tile.x + 1, tile.y + 5, label.c_str() );
+  }
+  if ( state.show_controls ) {
+    SDL_RenderDebugText( renderer, 4, 216, "D-pad: Select  A: Open  X: Play" );
+    SDL_RenderDebugText( renderer, 4, 230, "B/Y: Main Page" );
   }
 }

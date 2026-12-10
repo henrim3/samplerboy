@@ -11,6 +11,8 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
 void draw_chop_grid_screen( SDL_Renderer * renderer,
                             const SamplerSoundmaker & sampler,
                             const ScreenState & state );
+void draw_multisampler_grid_screen( SDL_Renderer * renderer,
+                                    const ScreenState & state );
 void draw_waveform_body( SDL_Renderer * renderer, Navigation & navigation,
                          AudioSoundmaker & sound, WaveformView & display_view,
                          SamplerSoundmaker * sampler, const ScreenState & state,
