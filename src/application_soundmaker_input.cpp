@@ -304,6 +304,16 @@ bool Application::handle_soundmaker_input( const InputState & controls,
       ramp.release();
       held_input = 0;
     } else if ( back ) {
+      if ( !editing && sampler && sampler_sound.chop_count() ) {
+        chop_grid_cursor =
+          sampler_sound.chop_index()
+            ? sampler_sound.chop_index() - 1
+            : std::min( chop_grid_cursor, sampler_sound.chop_count() - 1 );
+        navigation.show( Page::ChopGrid );
+        ramp.release();
+        held_input = 0;
+        return true;
+      }
       editing = false;
       ramp.release();
       held_input = 0;
