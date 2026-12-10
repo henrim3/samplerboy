@@ -44,6 +44,17 @@ void Application::show_soundmaker_page() {
     navigation.show( Page::Soundmaker );
 }
 
+void Application::show_sampler_main_page( Soundmaker & current ) {
+  lock();
+  while ( current.sampler.chop_index() )
+    current.sampler.select_chop( -1 );
+  view.reset( current.sampler.frames() );
+  view.fit( current.sampler.start(), current.sampler.end() );
+  unlock();
+  item = 0;
+  navigation.show( Page::Soundmaker );
+}
+
 void Application::clear_autosave() {
   auto path = autosave_path();
   for ( const auto * suffix : { "", ".bak", ".tmp" } ) {
@@ -236,6 +247,8 @@ int Application::run() {
       } else if ( select_up && navigation.page() != Page::Startup &&
                   !lazy_chop_edit && navigation.page() != Page::TimeStretch &&
                   select_control.release( SDL_GetTicks(), menu ) ) {
+        if ( navigation.page() == Page::ChopGrid && menu == Menu::Page )
+          menu = Menu::None;
         if ( chop_edit )
           chop_count = previous_chop_count;
         chop_edit = false;
@@ -365,6 +378,20 @@ int Application::run() {
       if ( navigation.page() != Page::Soundmaker &&
            navigation.page() != Page::ChopGrid )
         group_edit = false;
+      if ( y && menu == Menu::None && !popup && !cherry_pick &&
+           !lazy_chop_edit && current.is_sampler &&
+           current.sampler.chop_count() &&
+           ( navigation.page() == Page::Soundmaker ||
+             navigation.page() == Page::ChopGrid ) ) {
+        if ( navigation.page() == Page::Soundmaker ) {
+          if ( current.sampler.chop_index() )
+            chop_grid_cursor = current.sampler.chop_index() - 1;
+          navigation.show( Page::ChopGrid );
+        } else {
+          show_sampler_main_page( current );
+        }
+        continue;
+      }
       if ( cancel_save &&
            ( navigation.page() == Page::Soundmaker ||
              navigation.page() == Page::ChopGrid ) &&

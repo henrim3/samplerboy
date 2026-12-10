@@ -9,3 +9,5 @@
 - add reverb
 - add clock
 - add pad mixer page
+- add metronome
+- retro green color

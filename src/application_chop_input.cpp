@@ -14,24 +14,18 @@ void Application::handle_chop_grid_input( const InputState & controls,
   const size_t count = sampler_sound.chop_count();
   chop_grid_cursor = std::min( chop_grid_cursor, count - 1 );
   if ( controls.back ) {
-    show_soundmaker_page();
-  } else if ( controls.zoom_in )
-    chop_grid_zoom = std::min<size_t>( 6, chop_grid_zoom + 1 );
-  else if ( controls.zoom_out && chop_grid_zoom )
-    --chop_grid_zoom;
-  else if ( ( controls.left || controls.repeat_left ) && chop_grid_cursor )
+    show_sampler_main_page( current );
+  } else if ( ( controls.left || controls.repeat_left ) && chop_grid_cursor )
     --chop_grid_cursor;
   else if ( ( controls.right || controls.repeat_right ) &&
             chop_grid_cursor + 1 < count )
     ++chop_grid_cursor;
   else if ( controls.up || controls.repeat_up ) {
-    const size_t columns = chop_grid_columns( chop_grid_zoom );
-    if ( chop_grid_cursor >= columns )
-      chop_grid_cursor -= columns;
+    if ( chop_grid_cursor >= chop_grid_columns )
+      chop_grid_cursor -= chop_grid_columns;
   } else if ( controls.down || controls.repeat_down ) {
-    const size_t columns = chop_grid_columns( chop_grid_zoom );
-    if ( chop_grid_cursor + columns < count )
-      chop_grid_cursor += columns;
+    if ( chop_grid_cursor + chop_grid_columns < count )
+      chop_grid_cursor += chop_grid_columns;
   }
   if ( controls.confirm || controls.trigger ) {
     lock();

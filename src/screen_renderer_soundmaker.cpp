@@ -85,7 +85,9 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
                   std::to_string( state.sampler_group_size ) + ")"
               : "Unassigned" );
     if ( state.show_controls )
-      group_status += state.group_edit ? "  Y: Single" : "  Y: Group";
+      group_status += sampler && sampler->chop_count() ? "  Y: Chop Grid"
+                      : state.group_edit               ? "  Y: Single"
+                                                       : "  Y: Group";
     line( 16, group_status );
   }
   if ( sound.frames() ) {
@@ -423,7 +425,9 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
           line( 230, state.editing && ( state.item == 4 || state.item == 5 ||
                                         state.item == 6 )
                        ? "A/B: Done  L/R: Fine  U/D: Coarse"
-                     : sampler ? "A: Edit  X: Play  Y: Group"
+                     : sampler ? sampler->chop_count()
+                                   ? "A: Edit  X: Play  Y: Chop Grid"
+                                   : "A: Edit  X: Play  Y: Group"
                                : "A: Edit  X: Play/Pause" );
       }
     }
@@ -439,29 +443,24 @@ void draw_chop_grid_screen( SDL_Renderer * renderer,
                             const SamplerSoundmaker & sampler,
                             const ScreenState & state ) {
   const size_t count = sampler.chop_count();
-  const size_t cell = chop_grid_cell_size( state.chop_grid_zoom );
-  const size_t gap = 4;
-  const size_t columns = chop_grid_columns( state.chop_grid_zoom );
-  const size_t visible_rows = chop_grid_visible_rows( state.chop_grid_zoom );
-  const size_t total_rows = ( count + columns - 1 ) / columns;
-  const size_t cursor_row = state.chop_grid_cursor / columns;
-  const size_t first_row =
-    std::min( cursor_row >= visible_rows ? cursor_row - visible_rows + 1 : 0,
-              total_rows > visible_rows ? total_rows - visible_rows : 0 );
-  const size_t grid_width = columns * ( cell + gap ) - gap;
+  const size_t cell = chop_grid_cell_size;
+  const size_t gap = chop_grid_gap;
+  const size_t total_rows =
+    ( count + chop_grid_columns - 1 ) / chop_grid_columns;
+  const size_t grid_width = chop_grid_columns * ( cell + gap ) - gap;
+  const size_t grid_height = total_rows ? total_rows * ( cell + gap ) - gap : 0;
   const size_t left = ( 320 - grid_width ) / 2;
+  const size_t top = 38 + ( 168 - grid_height ) / 2;
   SDL_RenderDebugText( renderer, 4, 4,
                        ( "Chop Grid  " + state.soundmaker_name ).c_str() );
-  SDL_RenderDebugText( renderer, 4, 18,
-                       ( std::to_string( count ) + " chops  Zoom " +
-                         std::to_string( state.chop_grid_zoom + 1 ) )
-                         .c_str() );
+  SDL_RenderDebugText(
+    renderer, 4, 18,
+    ( std::to_string( count ) + " chops  8 columns" ).c_str() );
 
   const auto & positions = state.sequence.sample_positions;
-  for ( size_t row = first_row;
-        row < total_rows && row < first_row + visible_rows; ++row ) {
-    for ( size_t column = 0; column < columns; ++column ) {
-      const size_t index = row * columns + column;
+  for ( size_t row = 0; row < total_rows; ++row ) {
+    for ( size_t column = 0; column < chop_grid_columns; ++column ) {
+      const size_t index = row * chop_grid_columns + column;
       if ( index >= count )
         break;
       const auto & region = sampler.chops()[index];
@@ -469,10 +468,9 @@ void draw_chop_grid_screen( SDL_Renderer * renderer,
         positions.begin(), positions.end(), [&]( size_t position ) {
           return position >= region.first && position < region.second;
         } );
-      SDL_FRect tile{
-        static_cast<float>( left + column * ( cell + gap ) ),
-        static_cast<float>( 38 + ( row - first_row ) * ( cell + gap ) ),
-        static_cast<float>( cell ), static_cast<float>( cell ) };
+      SDL_FRect tile{ static_cast<float>( left + column * ( cell + gap ) ),
+                      static_cast<float>( top + row * ( cell + gap ) ),
+                      static_cast<float>( cell ), static_cast<float>( cell ) };
       if ( playing )
         SDL_SetRenderDrawColor( renderer, 60, 145, 195, 255 );
       else
@@ -484,11 +482,11 @@ void draw_chop_grid_screen( SDL_Renderer * renderer,
       }
       SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
       const std::string label = std::to_string( index + 1 );
-      SDL_RenderDebugText( renderer, tile.x + 5, tile.y + 5, label.c_str() );
+      SDL_RenderDebugText( renderer, tile.x + 1, tile.y + 5, label.c_str() );
     }
   }
   if ( state.show_controls ) {
     SDL_RenderDebugText( renderer, 4, 216, "D-pad: Select  A: Chop  X: Play" );
-    SDL_RenderDebugText( renderer, 4, 230, "L1/L2: Zoom  Select: Menu" );
+    SDL_RenderDebugText( renderer, 4, 230, "Y: Main Page" );
   }
 }

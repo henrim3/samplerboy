@@ -102,13 +102,6 @@ void Application::handle_page_menu_input( const InputState & controls,
         }
       }
     }
-  } else if ( navigation.page() == Page::ChopGrid ) {
-    menu_item = 0;
-    if ( confirm ) {
-      navigation.show( Page::Soundmaker );
-      menu = Menu::None;
-      menu_item = 0;
-    }
   } else if ( navigation.page() == Page::Sequencer ) {
     if ( menu_item >= 5 ) {
       if ( !menu_editing && ( up || repeat_up ) && menu_item > 0 )

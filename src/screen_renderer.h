@@ -133,7 +133,7 @@ struct ScreenState {
   size_t sequence_row_height = 14;
   bool autosave = true;
   bool startup_autosave_available = false;
-  size_t chop_grid_cursor = 0, chop_grid_zoom = 3;
+  size_t chop_grid_cursor = 0;
   bool preview_one_shot = false;
   bool preview_gated = false;
   bool soundmaker_one_shot = false;

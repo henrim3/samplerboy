@@ -317,9 +317,8 @@ void ScreenRenderer::draw(
                 clipper_parameter, clipper_editing, clipper_meters,
                 maximizer_settings, maximizer_parameter, maximizer_editing,
                 maximizer_meters, sequence_row_height, autosave,
-                startup_autosave_available, chop_grid_cursor, chop_grid_zoom,
-                preview_one_shot, preview_gated, soundmaker_one_shot,
-                soundmaker_gated] = state;
+                startup_autosave_available, chop_grid_cursor, preview_one_shot,
+                preview_gated, soundmaker_one_shot, soundmaker_gated] = state;
   if ( navigation.page() == Page::Chop && sampler &&
        chop_mode != ChopMode::Lazy && !lazy_chop_edit ) {
     if ( _preview_sampler != sampler ||
@@ -732,9 +731,6 @@ void ScreenRenderer::draw(
         settings_menu( renderer, options, menu_item,
                        static_cast<int>( first_menu_row(
                          "file-explorer-menu", menu_item, options.size(), 4 ) ),
-                       menu_editing, show_controls );
-      } else if ( navigation.page() == Page::ChopGrid ) {
-        settings_menu( renderer, { "Main soundmaker page" }, menu_item, 0,
                        menu_editing, show_controls );
       } else if ( navigation.page() == Page::Sequencer ) {
         settings_menu(
