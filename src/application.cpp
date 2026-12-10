@@ -43,8 +43,8 @@ void Application::show_soundmaker_page() {
   }
   const auto & selected = *tracks.soundmakers[tracks.selected];
   if ( selected.is_sampler && selected.sampler.chop_count() ) {
-    if ( selected.sampler.chop_index() )
-      chop_grid_cursor = selected.sampler.chop_index() - 1;
+    chop_grid_cursor =
+      selected.sampler.chop_index() ? selected.sampler.chop_index() - 1 : 0;
     chop_grid_cursor =
       std::min( chop_grid_cursor, selected.sampler.chop_count() - 1 );
     navigation.show( Page::ChopGrid );
@@ -396,8 +396,8 @@ int Application::run() {
            ( navigation.page() == Page::Soundmaker ||
              navigation.page() == Page::ChopGrid ) ) {
         if ( navigation.page() == Page::Soundmaker ) {
-          if ( current.sampler.chop_index() )
-            chop_grid_cursor = current.sampler.chop_index() - 1;
+          chop_grid_cursor =
+            current.sampler.chop_index() ? current.sampler.chop_index() - 1 : 0;
           navigation.show( Page::ChopGrid );
         } else {
           show_sampler_main_page( current );

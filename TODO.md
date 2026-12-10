@@ -8,6 +8,7 @@
 - add sound pool
 - add reverb
 - add clock
-- add pad mixer page
+- add pad mixer page (grid)
 - add metronome
 - add chop note labelling
+- switch track solo/mute to r1 + a/b shortcuts

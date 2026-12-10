@@ -27,11 +27,12 @@ void Application::handle_chop_grid_input( const InputState & controls,
     if ( chop_grid_cursor + chop_grid_columns < count )
       chop_grid_cursor += chop_grid_columns;
   }
+  lock();
+  const size_t target = chop_grid_cursor + 1;
+  while ( sampler_sound.chop_index() != target )
+    sampler_sound.select_chop( sampler_sound.chop_index() < target ? 1 : -1 );
+  unlock();
   if ( controls.confirm || controls.trigger ) {
-    lock();
-    const size_t target = chop_grid_cursor + 1;
-    while ( sampler_sound.chop_index() != target )
-      sampler_sound.select_chop( sampler_sound.chop_index() < target ? 1 : -1 );
     view.reset( sampler_sound.frames() );
     view.fit( sampler_sound.start(), sampler_sound.end() );
     if ( controls.trigger ) {
@@ -50,9 +51,8 @@ void Application::handle_chop_grid_input( const InputState & controls,
         sampler_sound.stop_audition();
     } else {
       item = 0;
-      navigation.show( Page::Chop );
+      navigation.show( Page::Soundmaker );
     }
-    unlock();
   }
 }
 
