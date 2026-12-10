@@ -10,7 +10,6 @@
 - add clock
 - add pad mixer page (grid)
 - add chop note labelling
-- switch track solo/mute to r1 + a/b shortcuts
 - add sample finder
 - add reverse
 - better soundmaker, sequence switchers

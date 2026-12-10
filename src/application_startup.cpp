@@ -55,7 +55,6 @@ void Application::reset_project() {
   chop_selection.clear();
   batch_chop_stretch = false;
   menu_item = item = mixer_item = chop_count = previous_chop_count = 0;
-  mixer_control = 0;
   mixer_editing = false;
   sequence_row = sequence_column = 0;
   zoom_steps = AudioSoundmaker::ticks_per_bar;

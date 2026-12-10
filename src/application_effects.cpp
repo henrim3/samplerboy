@@ -433,22 +433,17 @@ void Application::handle_effects_input( const InputState & controls ) {
       if ( right || repeat_right )
         mixer_item =
           std::min( static_cast<int>( tracks.tracks.size() ), mixer_item + 1 );
-      if ( up || repeat_up )
-        mixer_control = std::max( 0, mixer_control - 1 );
-      else if ( down || repeat_down )
-        mixer_control = std::min( 2, mixer_control + 1 );
-      if ( confirm ) {
+      if ( controls.r2 && ( confirm || back ) &&
+           mixer_item < static_cast<int>( tracks.tracks.size() ) ) {
         lock();
-        Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
-                        ? *tracks.tracks[mixer_item]
-                        : tracks.master;
-        if ( mixer_control == 0 )
-          mixer_editing = true;
-        else if ( mixer_control == 1 )
-          bus.set_muted( !bus.muted() );
-        else if ( mixer_item < static_cast<int>( tracks.tracks.size() ) )
+        Mixer & bus = *tracks.tracks[mixer_item];
+        if ( confirm )
           bus.set_solo( !bus.solo() );
+        else
+          bus.set_muted( !bus.muted() );
         unlock();
+      } else if ( confirm ) {
+        mixer_editing = true;
       }
     }
     if ( trigger && !mixer_editing ) {

@@ -91,6 +91,12 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
         "T" + std::to_string( i + 1 );
       draw_color( renderer, ThemeColor::Text );
       SDL_RenderDebugText( renderer, x, 24, label.c_str() );
+      draw_color( renderer, state.track_solos[i] ? ThemeColor::SuccessMuted
+                                                 : ThemeColor::TextMuted );
+      SDL_RenderDebugText( renderer, x + 20, 24, "S" );
+      draw_color( renderer, state.track_mutes[i] ? ThemeColor::WarningMuted
+                                                 : ThemeColor::TextMuted );
+      SDL_RenderDebugText( renderer, x + 30, 24, "M" );
       if ( state.has_soundmaker && state.routed_track == i ) {
         draw_color( renderer, ThemeColor::Text );
         SDL_RenderDebugText( renderer, x, 38, "ROUTE" );
@@ -116,20 +122,16 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
              : state.track_mutes[static_cast<size_t>( state.mixer_item )];
     const bool solo =
       !master && state.track_solos[static_cast<size_t>( state.mixer_item )];
-    const std::string marker = state.mixer_control == 0 ? "> " : "  ";
-    line( 184, marker + "Gain: " + std::to_string( gain ) + " dB" +
+    line( 184, std::string( state.mixer_editing ? "> " : "  " ) +
+                 "Gain: " + std::to_string( gain ) + " dB" +
                  ( state.mixer_editing ? " *" : "" ) );
-    line( 198, std::string( state.mixer_control == 1 ? "> " : "  " ) +
-                 "Mute: " + ( muted ? "On" : "Off" ) );
-    line( 212, std::string( state.mixer_control == 2 ? "> " : "  " ) +
-                 "Solo: " +
-                 ( master ? "N/A"
-                   : solo ? "On"
-                          : "Off" ) );
+    line( 198, "  Mute: " + std::string( muted ? "On" : "Off" ) );
+    line( 212, std::string( "  Solo: " ) + ( master ? "N/A"
+                                             : solo ? "On"
+                                                    : "Off" ) );
     if ( state.show_controls )
-      line( 228, state.mixer_editing
-                   ? "L/R: 1 dB  U/D: 10 dB  A/B: Done"
-                   : "U/D: Control  L/R: Bus  A: Edit  X: Effects" );
+      line( 228, state.mixer_editing ? "L/R: 1 dB  U/D: 10 dB  A/B: Done"
+                                     : "A: Gain  R2+A: Solo  R2+B: Mute" );
   } else if ( navigation.page() == Page::TrackEffects ) {
     const bool master =
       state.mixer_item >= static_cast<int>( state.track_gains.size() );
