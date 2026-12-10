@@ -19,6 +19,9 @@ public:
   }
   int gain_db() const override;
   void set_gain_db( int db ) override;
+  int tone() const override;
+  void set_tone( int tone ) override;
+  int tone_for_row( size_t row ) const override;
   int gain_db_for_row( size_t row ) const override;
   void toggle_gate() override;
   void set_gate( bool gated ) override;
@@ -60,6 +63,7 @@ public:
   }
   void set_chop_pitch( size_t index, int pitch );
   void set_chop_gain_db( size_t index, int db );
+  void set_chop_tone( size_t index, int tone );
   void set_chop_gate( size_t index, bool gated );
   void set_chop_polyphonic( size_t index, bool polyphonic );
   void set_chop_attack_ms( size_t index, int ms );
@@ -95,7 +99,7 @@ private:
   std::vector<std::pair<size_t, size_t>> _chops;
   std::vector<SoundState::ChopParameters> _chop_parameters;
   size_t _chop_index = 0, _main_start = 0, _main_end = 0;
-  int _main_pitch = 0, _main_gain_db = 0;
+  int _main_pitch = 0, _main_gain_db = 0, _main_tone = 0;
   StretchMode _main_stretch_mode = StretchMode::Off;
   StretchAlgorithm _main_stretch_algorithm = StretchAlgorithm::Varispeed;
   int _main_stretch_percent = 100;

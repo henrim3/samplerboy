@@ -72,6 +72,7 @@ private:
                            std::function<void( size_t )> apply );
   void adjust_pitch( Soundmaker & maker, int delta );
   void adjust_gain( Soundmaker & maker, AudioSoundmaker & target, int delta );
+  void adjust_tone( Soundmaker & maker, AudioSoundmaker & target, int delta );
   int normalized_gain( const AudioSoundmaker & target, size_t start,
                        size_t end ) const;
   bool normalize_gain( AudioSoundmaker & target, size_t start, size_t end );

@@ -181,11 +181,13 @@ void Application::draw_frame( SequenceView sequence ) {
       screen_state.release_ms = pad->sound.release_ms();
       screen_state.sample_polyphonic = pad->sound.polyphonic();
       screen_state.gain_db = pad->sound.gain_db();
+      screen_state.tone = pad->sound.tone();
     }
   } else {
     screen_state.attack_ms = edit_sound.attack_ms();
     screen_state.release_ms = edit_sound.release_ms();
     screen_state.gain_db = edit_sound.gain_db();
+    screen_state.tone = edit_sound.tone();
   }
   screen_state.load_append_available =
     popup && multi_sampler && !startup_file_browser;
@@ -239,6 +241,7 @@ void Application::draw_frame( SequenceView sequence ) {
         screen_state.selected_chop_attack_ms = value.attack_ms;
         screen_state.selected_chop_release_ms = value.release_ms;
         screen_state.selected_chop_gain_db = value.gain_db;
+        screen_state.selected_chop_tone = value.tone;
         first = false;
         continue;
       }
@@ -255,6 +258,8 @@ void Application::draw_frame( SequenceView sequence ) {
         screen_state.selected_chop_release_ms != value.release_ms;
       screen_state.selected_chop_gain_mixed |=
         screen_state.selected_chop_gain_db != value.gain_db;
+      screen_state.selected_chop_tone_mixed |=
+        screen_state.selected_chop_tone != value.tone;
     }
   }
   screen_state.batch_chop_stretch = batch_chop_stretch;

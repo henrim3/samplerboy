@@ -20,6 +20,7 @@ struct SoundState {
   size_t start = 0, end = 0;
   int pitch = 0, tempo = 88, sequence_bars = 4;
   int gain_db = 0;
+  int tone = 0;
   bool gated = false, chop_link = false, polyphonic = true;
   StretchMode stretch_mode = StretchMode::Off;
   StretchAlgorithm stretch_algorithm = StretchAlgorithm::Varispeed;
@@ -41,6 +42,7 @@ struct SoundState {
     int stretch_beats = 1;
     int attack_ms = 0, release_ms = 0;
     int gain_db = 0;
+    int tone = 0;
   };
   std::vector<ChopParameters> chop_parameters;
   std::vector<SampleRegion> cherry_regions;
@@ -68,6 +70,15 @@ public:
   }
   virtual void set_gain_db( int db ) {
     _gain_db = std::clamp( db, -60, 12 );
+  }
+  virtual int tone() const {
+    return _tone;
+  }
+  virtual void set_tone( int tone ) {
+    _tone = std::clamp( tone, -100, 100 );
+  }
+  virtual int tone_for_row( size_t ) const {
+    return tone();
   }
   virtual int gain_db_for_row( size_t ) const {
     return gain_db();
@@ -283,6 +294,9 @@ protected:
     StretchMode stretch_mode = StretchMode::Off;
     int attack_ms = 0, release_ms = 0;
     double gain = 1;
+    int tone = 0;
+    double filter_alpha = 1;
+    std::array<double, 2> filter_x{}, filter_y{};
     double release_elapsed = 0;
     bool release_active = false;
     bool playing = false;
@@ -307,6 +321,9 @@ protected:
   virtual int gain_db_for_playback( size_t row ) const {
     return gain_db_for_row( row );
   }
+  virtual int tone_for_playback( size_t row ) const {
+    return tone_for_row( row );
+  }
   std::shared_ptr<std::vector<float>> _samples =
     std::make_shared<std::vector<float>>();
   size_t _start = 0, _end = 0;
@@ -314,6 +331,9 @@ protected:
   double _playback_rate = 1;
   int _pitch = 0;
   int _gain_db = 0;
+  int _tone = 0, _play_tone = 0;
+  double _play_filter_alpha = 1;
+  std::array<double, 2> _filter_x{}, _filter_y{};
   int _pitch_min = -24, _pitch_max = 24;
   StretchMode _stretch_mode = StretchMode::Off;
   StretchAlgorithm _stretch_algorithm = StretchAlgorithm::Varispeed;

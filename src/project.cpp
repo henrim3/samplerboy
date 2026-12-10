@@ -78,7 +78,7 @@ bool valid_project_name( const std::string & name ) {
 
 static void write_single( std::ostream & out, const Project & project ) {
   const auto & s = project.sound;
-  out << "SAMPLERBOY 35\n"
+  out << "SAMPLERBOY 36\n"
       << std::quoted( project.name ) << '\n'
       << project.sampler << ' ' << project.multisampler << ' '
       << project.chromatic << ' ' << s.start << ' ' << s.end << ' ' << s.pitch
@@ -87,7 +87,8 @@ static void write_single( std::ostream & out, const Project & project ) {
       << ' ' << s.polyphonic << ' ' << static_cast<int>( s.stretch_mode ) << ' '
       << static_cast<int>( s.stretch_algorithm ) << ' ' << s.stretch_percent
       << ' ' << s.stretch_beats << ' ' << s.sample_rate_reduction << ' '
-      << s.attack_ms << ' ' << s.release_ms << ' ' << s.gain_db << '\n'
+      << s.attack_ms << ' ' << s.release_ms << ' ' << s.gain_db << ' ' << s.tone
+      << '\n'
       << s.cherry_regions.size() << '\n';
   for ( const auto & region : s.cherry_regions )
     out << region.first << ' ' << region.second << '\n';
@@ -101,7 +102,7 @@ static void write_single( std::ostream & out, const Project & project ) {
         << static_cast<int>( params.stretch_algorithm ) << ' '
         << params.stretch_percent << ' ' << params.stretch_beats << ' '
         << params.attack_ms << ' ' << params.release_ms << ' ' << params.gain_db
-        << '\n';
+        << ' ' << params.tone << '\n';
   size_t count = 0;
   for ( const auto & row : s.events )
     for ( auto length : row )
@@ -874,7 +875,8 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
          version != 8 && version != 9 && version != 10 && version != 11 &&
          version != 12 && version != 14 && version != 15 && version != 16 &&
          version != 17 && version != 18 && version != 19 && version != 26 &&
-         version != 27 && version != 28 && version != 34 && version != 35 ) ||
+         version != 27 && version != 28 && version != 34 && version != 35 &&
+         version != 36 ) ||
        !( in >> std::quoted( sample ) ) || sample.size() > 32768 ||
        !( in >> sampler ) ||
        ( version >= 12 && !( in >> candidate.multisampler ) ) ||
@@ -922,6 +924,10 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
   if ( version >= 33 &&
        ( !( in >> candidate.sound.gain_db ) || candidate.sound.gain_db < -60 ||
          candidate.sound.gain_db > 12 ) )
+    return fail();
+  if ( version >= 36 &&
+       ( !( in >> candidate.sound.tone ) || candidate.sound.tone < -100 ||
+         candidate.sound.tone > 100 ) )
     return fail();
   if ( version >= 19 ) {
     candidate.sound.stretch_mode = static_cast<StretchMode>( stretch_mode );
@@ -1011,6 +1017,9 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
         return fail();
       if ( version >= 33 && ( !( in >> params.gain_db ) ||
                               params.gain_db < -60 || params.gain_db > 12 ) )
+        return fail();
+      if ( version >= 36 && ( !( in >> params.tone ) || params.tone < -100 ||
+                              params.tone > 100 ) )
         return fail();
       params.gated = gated != 0;
       params.polyphonic = polyphonic != 0;

@@ -803,6 +803,19 @@ int Application::run() {
         unlock();
       }
     }
+    if ( navigation.page() == Page::Soundmaker && editing && item == 7 ) {
+      const int delta = ramp.poll( SDL_GetTicks() );
+      if ( delta ) {
+        lock();
+        AudioSoundmaker * target = &edit_sound;
+        if ( multi_sampler )
+          if ( auto * pad = current.row_sampler().pad(
+                 current.row_sampler().active_pad() ) )
+            target = &pad->sound;
+        adjust_tone( current, *target, delta );
+        unlock();
+      }
+    }
     if ( event_drag && navigation.page() == Page::Sequencer &&
          menu == Menu::None ) {
       int delta = ramp.poll( SDL_GetTicks() );
