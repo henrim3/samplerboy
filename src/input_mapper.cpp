@@ -45,10 +45,14 @@ InputState InputMapper::map( const SDL_Event & event ) {
         event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
   }
   if ( event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP ) {
+    if ( event.key.keysym.sym == SDLK_J )
+      _keyboard_confirm = event.type == SDL_EVENT_KEY_DOWN;
     if ( event.key.keysym.sym == SDLK_SEMICOLON )
       _keyboard_y = event.type == SDL_EVENT_KEY_DOWN;
   } else if ( event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ||
               event.type == SDL_EVENT_GAMEPAD_BUTTON_UP ) {
+    if ( event.cbutton.button == SDL_GAMEPAD_BUTTON_SOUTH )
+      _gamepad_confirm = event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
     if ( event.cbutton.button == SDL_GAMEPAD_BUTTON_NORTH )
       _gamepad_y = event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
     if ( event.cbutton.button == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER )
@@ -129,6 +133,7 @@ InputState InputMapper::map( const SDL_Event & event ) {
     ( event.type == SDL_EVENT_KEY_UP && event.key.keysym.sym == SDLK_J ) ||
     ( event.type == SDL_EVENT_GAMEPAD_BUTTON_UP &&
       event.cbutton.button == SDL_GAMEPAD_BUTTON_SOUTH );
+  input.confirm_held = _keyboard_confirm || _gamepad_confirm;
   input.back = action( SDLK_K, SDL_GAMEPAD_BUTTON_EAST );
   input.trigger = action( SDLK_L, SDL_GAMEPAD_BUTTON_WEST );
   input.y = action( SDLK_SEMICOLON, SDL_GAMEPAD_BUTTON_NORTH );
@@ -156,12 +161,16 @@ InputState InputMapper::map( const SDL_Event & event ) {
   if ( event.type == SDL_EVENT_GAMEPAD_AXIS_MOTION &&
        event.caxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER )
     _gamepad_r2 = event.caxis.value > 16000;
-  if ( input.gamepad_removed )
+  if ( input.gamepad_removed ) {
+    _gamepad_confirm = false;
     _gamepad_y = false;
+  }
   if ( input.gamepad_removed || input.focus_lost )
     _keyboard_r2 = _gamepad_r2 = false;
-  if ( input.focus_lost )
+  if ( input.focus_lost ) {
+    _keyboard_confirm = _gamepad_confirm = false;
     _keyboard_y = _gamepad_y = false;
+  }
 
   input.r2 = _keyboard_r2 || _gamepad_r2;
   input.released =

@@ -126,7 +126,7 @@ private:
   InputMapper input_mapper;
 
   bool running = true, popup = false, editing = false;
-  bool effect_reorder_chord = false;
+  bool effect_reorder_chord = false, multisampler_reorder_chord = false;
   bool preview_full_playback = false;
   bool preview_one_shot = false;
   bool preview_gated = false, preview_gated_held = false;

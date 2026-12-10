@@ -7,22 +7,19 @@ void Application::handle_effects_input( const InputState & controls ) {
              back = controls.back, trigger = controls.trigger,
              repeat_up = controls.repeat_up, repeat_down = controls.repeat_down,
              repeat_left = controls.repeat_left,
-             repeat_right = controls.repeat_right, y = controls.y,
-             y_held = controls.y_held, y_up = controls.y_up;
+             repeat_right = controls.repeat_right, y_up = controls.y_up;
   auto & mixer = *tracks.tracks[0];
   if ( navigation.page() == Page::TrackEffects ) {
     if ( y_up ) {
-      if ( !effect_reorder_chord ) {
-        lock();
-        Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
-                        ? *tracks.tracks[mixer_item]
-                        : tracks.master;
-        const size_t slot = static_cast<size_t>( effect_slot );
-        bus.set_effect_enabled( slot, !bus.effect_enabled( slot ) );
-        unlock();
-      }
-      effect_reorder_chord = false;
-    } else if ( y_held && ( up || down || repeat_up || repeat_down ) ) {
+      lock();
+      Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
+                      ? *tracks.tracks[mixer_item]
+                      : tracks.master;
+      const size_t slot = static_cast<size_t>( effect_slot );
+      bus.set_effect_enabled( slot, !bus.effect_enabled( slot ) );
+      unlock();
+    } else if ( controls.confirm_held &&
+                ( up || down || repeat_up || repeat_down ) ) {
       effect_reorder_chord = true;
       const int next_slot = effect_slot + ( up || repeat_up ? -1 : 1 );
       if ( next_slot >= 0 && next_slot < 4 ) {
@@ -34,6 +31,22 @@ void Application::handle_effects_input( const InputState & controls ) {
                           static_cast<size_t>( next_slot ) );
         unlock();
         effect_slot = next_slot;
+      }
+    } else if ( controls.confirm_up ) {
+      const bool reordered = effect_reorder_chord;
+      effect_reorder_chord = false;
+      if ( !reordered ) {
+        lock();
+        const Effect current_effect =
+          mixer_item < static_cast<int>( tracks.tracks.size() )
+            ? tracks.tracks[mixer_item]->effect(
+                static_cast<size_t>( effect_slot ) )
+            : tracks.master.effect( static_cast<size_t>( effect_slot ) );
+        unlock();
+        effect_option = current_effect == Effect::None
+                          ? static_cast<int>( Effect::Limiter )
+                          : static_cast<int>( current_effect );
+        navigation.show( Page::EffectSelector );
       }
     } else if ( back )
       navigation.show( Page::EffectsMixer );
@@ -77,7 +90,7 @@ void Application::handle_effects_input( const InputState & controls ) {
         maximizer_editing = false;
         navigation.show( Page::Maximizer );
       }
-    } else if ( confirm ) {
+    } else if ( confirm && !controls.confirm_held ) {
       lock();
       const Effect current_effect =
         mixer_item < static_cast<int>( tracks.tracks.size() )

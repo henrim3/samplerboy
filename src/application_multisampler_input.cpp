@@ -3,11 +3,15 @@
 void Application::handle_multisampler_input( const InputState & controls,
                                              Soundmaker & current ) {
   const bool up = controls.up, down = controls.down, left = controls.left,
-             right = controls.right, confirm = controls.confirm,
-             r2 = controls.r2, back = controls.back, trigger = controls.trigger,
-             repeat_up = controls.repeat_up, repeat_down = controls.repeat_down,
+             right = controls.right, r2 = controls.r2, back = controls.back,
+             trigger = controls.trigger, repeat_up = controls.repeat_up,
+             repeat_down = controls.repeat_down,
              repeat_left = controls.repeat_left,
-             repeat_right = controls.repeat_right, y_held = controls.y_held;
+             repeat_right = controls.repeat_right;
+  const bool a_held = controls.confirm_held;
+  const bool confirm = controls.confirm_up && !multisampler_reorder_chord;
+  if ( controls.confirm_up )
+    multisampler_reorder_chord = false;
   const std::uint64_t input = controls.id;
   auto & multi = current.row_sampler();
   const int last_item = static_cast<int>( multi.pads().size() );
@@ -45,17 +49,19 @@ void Application::handle_multisampler_input( const InputState & controls,
   } else if ( back ) {
     multisampler_page = static_cast<int>( multi.active_pad() ) + 1;
     multisampler_item = 0;
-  } else if ( y_held && ( up || down || repeat_up || repeat_down ) &&
-              multisampler_item > 0 ) {
-    const int direction = up || repeat_up ? -1 : 1;
-    const int pad = multisampler_item - 1;
-    const int other = pad + direction;
-    if ( other >= 0 && other < static_cast<int>( multi.pads().size() ) ) {
-      lock();
-      multi.swap_pads( static_cast<size_t>( pad ),
-                       static_cast<size_t>( other ) );
-      unlock();
-      multisampler_item += direction;
+  } else if ( a_held && ( up || down || repeat_up || repeat_down ) ) {
+    multisampler_reorder_chord = true;
+    if ( multisampler_item > 0 ) {
+      const int direction = up || repeat_up ? -1 : 1;
+      const int pad = multisampler_item - 1;
+      const int other = pad + direction;
+      if ( other >= 0 && other < static_cast<int>( multi.pads().size() ) ) {
+        lock();
+        multi.swap_pads( static_cast<size_t>( pad ),
+                         static_cast<size_t>( other ) );
+        unlock();
+        multisampler_item += direction;
+      }
     }
   } else if ( up || repeat_up ) {
     multisampler_item = std::max( 0, multisampler_item - 1 );

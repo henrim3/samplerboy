@@ -8,7 +8,8 @@
 struct InputState {
   bool keydown = false, buttondown = false;
   bool up = false, down = false, left = false, right = false;
-  bool confirm = false, confirm_up = false, back = false, trigger = false;
+  bool confirm = false, confirm_held = false, confirm_up = false;
+  bool back = false, trigger = false;
   bool repeat_up = false, repeat_down = false, repeat_left = false,
        repeat_right = false;
   bool y = false, y_held = false, y_up = false;
@@ -28,6 +29,7 @@ public:
 
 private:
   bool _keyboard_r2 = false, _gamepad_r2 = false;
+  bool _keyboard_confirm = false, _gamepad_confirm = false;
   bool _keyboard_y = false, _gamepad_y = false;
   bool _keyboard_zoom_in = false, _keyboard_zoom_out = false;
   bool _gamepad_zoom_in = false, _gamepad_zoom_out = false;

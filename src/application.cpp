@@ -138,9 +138,15 @@ int Application::run() {
       const bool repeat_down = controls.repeat_down;
       const bool repeat_left = controls.repeat_left;
       const bool repeat_right = controls.repeat_right;
-      const bool y_held = controls.y_held, y_up = controls.y_up;
-      if ( y_up && navigation.page() != Page::TrackEffects )
+      if ( confirm_up && navigation.page() != Page::TrackEffects )
         effect_reorder_chord = false;
+      if ( controls.focus_lost || controls.gamepad_removed ) {
+        effect_reorder_chord = false;
+        multisampler_reorder_chord = false;
+      }
+      if ( confirm_up && ( navigation.page() != Page::Soundmaker ||
+                           !multi_sampler || multisampler_page != 0 ) )
+        multisampler_reorder_chord = false;
       if ( ( input && input == held_input &&
              ( event.type == SDL_EVENT_KEY_UP ||
                event.type == SDL_EVENT_GAMEPAD_BUTTON_UP ) ) ||
