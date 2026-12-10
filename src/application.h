@@ -125,6 +125,11 @@ private:
   bool running = true, popup = false, editing = false;
   bool effect_reorder_chord = false;
   bool preview_full_playback = false;
+  bool preview_one_shot = false;
+  bool preview_gated = false, preview_gated_held = false;
+  bool soundmaker_one_shot = false;
+  bool soundmaker_gated = false;
+  AudioSoundmaker * soundmaker_gated_target = nullptr;
   bool startup_file_browser = false;
   bool replace_sample_pending = false;
   int load_option = 0;
@@ -177,6 +182,7 @@ private:
   size_t snap_index = 2;
   size_t grid_snap_index = 2;
   bool gated_audition = false, audition_held = false;
+  bool sequencer_one_shot = false;
   bool follow_playhead = false;
   bool group_edit = false;
   bool menu_editing = false;

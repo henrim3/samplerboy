@@ -15,6 +15,7 @@ struct SequenceView {
   bool playing;
   bool sample_playing;
   bool gated_audition;
+  bool one_shot_audition = false;
   bool follow_playhead;
   int tempo, bars;
   size_t index, count, append_target;
@@ -132,6 +133,10 @@ struct ScreenState {
   size_t sequence_row_height = 14;
   bool autosave = true;
   bool startup_autosave_available = false;
+  bool preview_one_shot = false;
+  bool preview_gated = false;
+  bool soundmaker_one_shot = false;
+  bool soundmaker_gated = false;
 };
 
 class ScreenRenderer {

@@ -141,7 +141,7 @@ void Application::handle_sequencer_input( const InputState & controls,
   }
   if ( trigger && has_soundmaker && !audition_held && !r2 &&
        !sequence_marquee && !deleting_marquee && sequence_selection.empty() ) {
-    sound.audition( sequence_row, gated_audition );
+    sound.audition( sequence_row, gated_audition, sequencer_one_shot );
     audition_held = true;
   }
   if ( up || down ) {

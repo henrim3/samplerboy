@@ -251,12 +251,26 @@ int Application::run() {
       }
       const bool release = controls.released;
       if ( release ) {
+        if ( soundmaker_gated_target ) {
+          lock();
+          soundmaker_gated_target->stop_audition();
+          soundmaker_gated_target = nullptr;
+          unlock();
+        }
         if ( audition_held && gated_audition ) {
           lock();
           sound.stop_audition();
           unlock();
         }
         audition_held = false;
+        if ( preview_stream && preview_gated_held ) {
+          SDL_LockAudioDevice( preview_stream );
+          preview_seek_cursor = preview_sound.play_position();
+          preview_sound.stop();
+          SDL_UnlockAudioDevice( preview_stream );
+          preview_full_playback = false;
+          preview_gated_held = false;
+        }
         if ( preview_stream && ( navigation.page() != Page::FileExplorer ||
                                  sdl_window_focus_lost( event ) ||
                                  event.type == SDL_EVENT_GAMEPAD_REMOVED ) ) {
@@ -264,6 +278,7 @@ int Application::run() {
           preview_sound.stop();
           SDL_UnlockAudioDevice( preview_stream );
           preview_full_playback = false;
+          preview_gated_held = false;
         }
         lock();
         if ( sdl_window_focus_lost( event ) ||
@@ -770,6 +785,7 @@ int Application::run() {
       lock();
       sequence.playing = sound.transport_playing();
       sequence.gated_audition = gated_audition;
+      sequence.one_shot_audition = sequencer_one_shot;
       sequence.follow_playhead = follow_playhead;
       sequence.play_step = sound.play_step();
       sequence.tempo = sound.tempo();

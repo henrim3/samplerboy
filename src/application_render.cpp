@@ -44,6 +44,10 @@ void Application::draw_frame( SequenceView sequence ) {
   screen_state.autosave = settings.autosave;
   screen_state.startup_autosave_available = startup_autosave_available;
   screen_state.delete_prompt = delete_prompt;
+  screen_state.preview_one_shot = preview_one_shot;
+  screen_state.preview_gated = preview_gated;
+  screen_state.soundmaker_one_shot = soundmaker_one_shot;
+  screen_state.soundmaker_gated = soundmaker_gated;
   screen_state.sequence_row_height = sequence_row_height;
   screen_state.mixer_control = mixer_control;
   screen_state.mixer_editing = mixer_editing;

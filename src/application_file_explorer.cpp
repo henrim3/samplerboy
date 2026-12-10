@@ -188,10 +188,18 @@ void Application::handle_file_explorer_input( const InputState & controls,
             preview_sound.press();
             SDL_UnlockAudioDevice( preview_stream );
             preview_full_playback = true;
+            preview_gated_held = preview_gated;
           }
         } else {
           SDL_LockAudioDevice( preview_stream );
-          if ( preview_full_playback && preview_sound.sample_playing() ) {
+          if ( preview_one_shot || preview_gated ) {
+            preview_sound.seek( 0 );
+            preview_sound.press();
+            preview_seek_cursor = 0;
+            preview_full_playback = true;
+            preview_gated_held = preview_gated;
+          } else if ( preview_full_playback &&
+                      preview_sound.sample_playing() ) {
             preview_seek_cursor = preview_sound.play_position();
             preview_sound.toggle_preview();
             preview_full_playback = false;
@@ -340,6 +348,7 @@ void Application::handle_file_explorer_input( const InputState & controls,
             }
             mixer_item =
               std::min( mixer_item, static_cast<int>( track_count ) );
+            soundmaker_gated_target = nullptr;
             tracks.soundmakers.clear();
             for ( auto & maker : restored )
               tracks.soundmakers.push_back( std::move( maker ) );

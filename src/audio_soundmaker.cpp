@@ -259,11 +259,11 @@ void AudioSoundmaker::preview( size_t start, size_t end ) {
   _play_end = std::min( end, frames() );
   _playing = _position < _play_end;
 }
-void AudioSoundmaker::audition( size_t row, bool gated ) {
+void AudioSoundmaker::audition( size_t row, bool gated, bool one_shot ) {
   const auto range = sequence_range( row );
   if ( range.first >= range.second || range.second > frames() )
     return;
-  if ( !gated && range.first == _audition_start &&
+  if ( !gated && !one_shot && range.first == _audition_start &&
        range.second == _audition_end && _playing && _position >= range.first &&
        _position < range.second ) {
     _playing = false;

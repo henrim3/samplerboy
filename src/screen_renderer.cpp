@@ -476,7 +476,7 @@ void ScreenRenderer::draw(
       line( 30, "(empty)" );
     if ( file_preview_selected && preview_sound.frames() ) {
       if ( preview_playing )
-        preview_view.follow( preview_position );
+        preview_view.anchor( preview_position, 25 );
       if ( preview_path != _file_waveform_path ||
            preview_view.begin() != _file_waveform_begin ||
            preview_view.length() != _file_waveform_length ) {
@@ -715,6 +715,10 @@ void ScreenRenderer::draw(
             ( explorer.descending() ? "Descending" : "Ascending" ),
           explorer.is_favorite() ? "Remove current dir from favorites"
                                  : "Add current dir to favorites" };
+        options.push_back( std::string( "Audition: " ) +
+                           ( state.preview_gated      ? "Gated"
+                             : state.preview_one_shot ? "One shot"
+                                                      : "Play/Pause" ) );
         if ( selected_file )
           options.push_back( "Delete selected file" );
         if ( explorer.can_move_favorite( -1 ) )
@@ -732,8 +736,10 @@ void ScreenRenderer::draw(
             std::string( "Snap: " ) + snap_options[sequence_snap].label,
             "Length: " + std::to_string( sequence.bars ) +
               ( sequence.bars == 1 ? " bar" : " bars" ),
-            std::string( "X audition: " ) +
-              ( sequence.gated_audition ? "Gated" : "Play/Stop" ),
+            std::string( "X audition: " ) + ( sequence.gated_audition ? "Gated"
+                                              : sequence.one_shot_audition
+                                                ? "One shot"
+                                                : "Play/Stop" ),
             std::string( "Follow playhead: " ) +
               ( sequence.follow_playhead ? "On" : "Off" ),
             "Export sequence to WAV", "Bounce sequence to new soundmaker",
@@ -766,61 +772,60 @@ void ScreenRenderer::draw(
                          : "Delete track (select one)" ) );
       } else if ( navigation.page() == Page::Soundmaker && has_soundmaker ) {
         if ( state.multisampler ) {
-          line( state.chromatic ? 82 : 66,
-                std::string( menu_item == 0 ? ( menu_editing ? "* " : "> " )
-                                            : "  " ) +
-                  "Track: " + std::to_string( routed_track + 1 ) );
-          line( state.chromatic ? 98 : 80,
-                std::string( menu_item == 1 ? ( menu_editing ? "* " : "> " )
-                                            : "  " ) +
-                  ( state.multisampler_main ? "Across samples: "
-                    : state.multisampler && !state.chromatic ? "Within sample: "
-                                                             : "Voices: " ) +
-                  ( state.multisampler && !state.chromatic &&
-                        !state.multisampler_main
-                      ? state.sample_polyphonic ? "Poly" : "Mono"
-                    : state.multisampler_main
-                      ? state.multisampler_polyphonic ? "Poly" : "Mono"
-                    : sound.polyphonic() ? "Poly"
-                                         : "Mono" ) );
-          if ( !state.chromatic )
-            line( 94,
-                  std::string( menu_item == 2 ? "> " : "  " ) + "Add sample" );
-          const int duplicate_sample_item = state.chromatic ? -1 : 3;
-          if ( duplicate_sample_item >= 0 )
-            line( 108, std::string(
-                         menu_item == duplicate_sample_item ? "> " : "  " ) +
-                         "Duplicate sample" );
-          const int delete_sample_item = state.chromatic ? -1 : 4;
-          if ( delete_sample_item >= 0 )
-            line( 122,
-                  std::string( menu_item == delete_sample_item ? "> " : "  " ) +
-                    "Delete sample" );
+          std::vector<std::pair<int, std::string>> items{
+            { 0, "Track: " + std::to_string( routed_track + 1 ) },
+            { 1, std::string( state.multisampler_main ? "Across samples: "
+                              : !state.chromatic      ? "Within sample: "
+                                                      : "Voices: " ) +
+                   ( !state.chromatic && !state.multisampler_main
+                       ? state.sample_polyphonic ? "Poly" : "Mono"
+                     : state.multisampler_main
+                       ? state.multisampler_polyphonic ? "Poly" : "Mono"
+                     : sound.polyphonic() ? "Poly"
+                                          : "Mono" ) } };
+          if ( !state.chromatic ) {
+            items.emplace_back( 2, "Add sample" );
+            items.emplace_back( 3, "Duplicate sample" );
+            items.emplace_back( 4, "Delete sample" );
+          }
           const int replace_item = state.chromatic ? 2 : 5;
           const int stretch_item = state.chromatic ? 3 : 6;
           const int normalize_item = state.chromatic ? 4 : 7;
           const int bounce_item = state.chromatic ? 5 : 8;
           const int rename_item = bounce_item + 1;
-          const int delete_item = rename_item + 1;
-          line( state.chromatic ? 114 : 136,
-                std::string( menu_item == replace_item ? "> " : "  " ) +
-                  "Replace sample" );
-          line( state.chromatic ? 130 : 150,
-                std::string( menu_item == stretch_item ? "> " : "  " ) +
-                  "Time Stretch" );
-          line( state.chromatic ? 146 : 164,
-                std::string( menu_item == normalize_item ? "> " : "  " ) +
-                  ( state.multisampler_main ? "Normalize all samples"
-                                            : "Normalize sample" ) );
-          line( state.chromatic ? 162 : 178,
-                std::string( menu_item == bounce_item ? "> " : "  " ) +
-                  "Bounce to new soundmaker" );
-          line( state.chromatic ? 178 : 192,
-                std::string( menu_item == rename_item ? "> " : "  " ) +
-                  "Rename: " + soundmaker_name );
-          line( state.chromatic ? 194 : 206,
-                std::string( menu_item == delete_item ? "> " : "  " ) +
-                  "Delete soundmaker" );
+          const int audition_item = rename_item + 1;
+          const int delete_item = audition_item + 1;
+          items.emplace_back( replace_item, "Replace sample" );
+          items.emplace_back( stretch_item, "Time Stretch" );
+          items.emplace_back( normalize_item, state.multisampler_main
+                                                ? "Normalize all samples"
+                                                : "Normalize sample" );
+          items.emplace_back( bounce_item, "Bounce to new soundmaker" );
+          items.emplace_back( rename_item, "Rename: " + soundmaker_name );
+          items.emplace_back( audition_item,
+                              std::string( "Audition: " ) +
+                                ( state.soundmaker_gated      ? "Gated"
+                                  : state.soundmaker_one_shot ? "One shot"
+                                                              : "Play/Stop" ) );
+          items.emplace_back( delete_item, "Delete soundmaker" );
+          size_t selected_row = 0;
+          while ( selected_row < items.size() &&
+                  items[selected_row].first != menu_item )
+            ++selected_row;
+          constexpr size_t visible_rows = 8;
+          const size_t first_row = first_menu_row(
+            "soundmaker-menu", selected_row, items.size(), visible_rows );
+          for ( size_t row = first_row;
+                row < std::min( first_row + visible_rows, items.size() );
+                ++row ) {
+            const int id = items[row].first;
+            const bool editable = id == 0 || id == 1 || id == audition_item;
+            line( 80.0f + ( row - first_row ) * 16,
+                  std::string( menu_item == id
+                                 ? ( editable && menu_editing ? "* " : "> " )
+                                 : "  " ) +
+                    items[row].second );
+          }
         } else {
           const bool main_sampler = sampler && sampler->chop_index() == 0;
           const int menu_shift = main_sampler && sampler->chop_count() ? 1 : 0;
@@ -850,7 +855,8 @@ void ScreenRenderer::draw(
                                   ( delete_chop_item >= 0 ) +
                                   ( delete_all_chops_item >= 0 );
           const int rename_item = bounce_item + 1;
-          const int delete_item = rename_item + 1;
+          const int audition_item = rename_item + 1;
+          const int delete_item = audition_item + 1;
           std::vector<std::pair<int, std::string>> items;
           if ( select_chops_item >= 0 )
             items.emplace_back(
@@ -909,6 +915,11 @@ void ScreenRenderer::draw(
             items.emplace_back( delete_all_chops_item, "Delete all chops" );
           items.emplace_back( bounce_item, "Bounce to new soundmaker" );
           items.emplace_back( rename_item, "Rename: " + soundmaker_name );
+          items.emplace_back( audition_item,
+                              std::string( "Audition: " ) +
+                                ( state.soundmaker_gated      ? "Gated"
+                                  : state.soundmaker_one_shot ? "One shot"
+                                                              : "Play/Stop" ) );
           items.emplace_back( delete_item, "Delete soundmaker" );
           const size_t visible_rows = 7;
           size_t selected_row = 0;
@@ -923,10 +934,10 @@ void ScreenRenderer::draw(
             const int id = items[row].first;
             const bool disabled =
               sampler && group_edit && ( id == chop_item || id == link_item );
-            const bool editable = id == track_item ||
-                                  ( sampler && id == group_item ) ||
-                                  ( sampler && id == link_item ) ||
-                                  id == poly_item || id == sample_rate_item;
+            const bool editable =
+              id == track_item || ( sampler && id == group_item ) ||
+              ( sampler && id == link_item ) || id == poly_item ||
+              id == sample_rate_item || id == audition_item;
             if ( disabled )
               SDL_SetRenderDrawColor( renderer, 125, 130, 140, 255 );
             line( 96.0f + ( row - first_row ) * 16,
@@ -984,12 +995,6 @@ void ScreenRenderer::draw(
                                    : stretch_page_item + 1;
       const int select_chops_item = menu_shift ? 0 : -1;
       const int cherry_item = state.multisampler ? -1 : normalize_item + 1;
-      const bool soundmaker_edit_item =
-        navigation.page() == Page::Soundmaker &&
-        ( menu_item == track_item || ( sampler && menu_item == group_item ) ||
-          ( sampler && !group_edit && menu_item == link_item ) ||
-          ( sampler && menu_item == sample_rate_item ) ||
-          menu_item == poly_item );
       const int extract_chop_item =
         sampler && !main_sampler ? cherry_item + 1 : -1;
       const int duplicate_chop_item =
@@ -1008,7 +1013,14 @@ void ScreenRenderer::draw(
               ( duplicate_chop_item >= 0 ) + ( delete_chop_item >= 0 ) +
               ( delete_all_chops_item >= 0 );
       const int rename_soundmaker_item = bounce_soundmaker_item + 1;
-      const int delete_soundmaker_item = rename_soundmaker_item + 1;
+      const int audition_soundmaker_item = rename_soundmaker_item + 1;
+      const int delete_soundmaker_item = audition_soundmaker_item + 1;
+      const bool soundmaker_edit_item =
+        navigation.page() == Page::Soundmaker &&
+        ( menu_item == track_item || ( sampler && menu_item == group_item ) ||
+          ( sampler && !group_edit && menu_item == link_item ) ||
+          ( sampler && menu_item == sample_rate_item ) ||
+          menu_item == poly_item || menu_item == audition_soundmaker_item );
       line( soundmaker_menu        ? 220
             : menu == Menu::Global ? 176
                                    : 184,

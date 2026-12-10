@@ -220,6 +220,9 @@ void Application::handle_menu_input( const InputState & controls,
           message = "At least one track is required";
       } else if ( delete_target == DeleteTarget::Soundmaker ) {
         lock();
+        if ( soundmaker_gated_target ==
+             &tracks.soundmakers[tracks.selected]->edit_sound() )
+          soundmaker_gated_target = nullptr;
         const bool deleted = tracks.delete_selected_soundmaker();
         has_soundmaker = !tracks.soundmakers.empty();
         if ( has_soundmaker ) {

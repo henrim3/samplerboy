@@ -17,7 +17,7 @@ public:
     return _pads.size();
   }
   std::pair<size_t, size_t> sequence_range( size_t row ) const override;
-  void audition( size_t row, bool gated ) override;
+  void audition( size_t row, bool gated, bool one_shot = false ) override;
   void stop_audition() override;
   void release() override;
   void render( float * output, size_t frames, int output_rate = 0 ) override;

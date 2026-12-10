@@ -9,6 +9,7 @@ void Application::reset_project() {
     clear_autosave();
 
   lock();
+  soundmaker_gated_target = nullptr;
   tracks.soundmakers.clear();
   tracks.tracks.clear();
   tracks.add_track();
@@ -37,6 +38,7 @@ void Application::reset_project() {
   chop_markers.clear();
   cherry_menu = cherry_menu_editing = false;
   chop_edit = group_edit = gated_audition = audition_held = false;
+  sequencer_one_shot = false;
   event_drag = false;
   sequence_marquee = false;
   sequence_move_held = false;

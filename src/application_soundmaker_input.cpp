@@ -282,7 +282,13 @@ bool Application::handle_soundmaker_input( const InputState & controls,
     view.zoom( zoom_in, item == 1 ? edit_sound.end() : edit_sound.start() );
   if ( trigger && edit_sound.frames() ) {
     lock();
-    edit_sound.toggle_playback();
+    if ( soundmaker_gated ) {
+      edit_sound.press();
+      soundmaker_gated_target = &edit_sound;
+    } else if ( soundmaker_one_shot )
+      edit_sound.press();
+    else
+      edit_sound.toggle_playback();
     unlock();
   }
   if ( !editing && !edit_sound.frames() ) {

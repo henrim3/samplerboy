@@ -61,14 +61,14 @@ MultiSamplerSoundmaker::sequence_range( size_t row ) const {
                : std::make_pair( size_t( 0 ), size_t( 0 ) );
 }
 
-void MultiSamplerSoundmaker::audition( size_t row, bool gated ) {
+void MultiSamplerSoundmaker::audition( size_t row, bool gated, bool one_shot ) {
   auto * entry = pad( row );
   if ( !entry )
     return;
   for ( size_t other = 0; other < _pads.size(); ++other )
     if ( other != row )
       _pads[other].sound.stop_audition();
-  if ( !gated && entry->sound.sample_playing() )
+  if ( !gated && !one_shot && entry->sound.sample_playing() )
     entry->sound.stop_audition();
   else {
     entry->sound.set_gate( gated );

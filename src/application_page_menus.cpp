@@ -42,8 +42,8 @@ void Application::handle_page_menu_input( const InputState & controls,
       !explorer.entries().empty() &&
       explorer.entries()[explorer.selected()].is_regular_file( entry_error ) &&
       !entry_error;
-    const int delete_item = selected_file ? 3 : -1;
-    int next_item = selected_file ? 4 : 3;
+    const int delete_item = selected_file ? 4 : -1;
+    int next_item = selected_file ? 5 : 4;
     const int move_up_item =
       explorer.can_move_favorite( -1 ) ? next_item++ : -1;
     const int move_down_item =
@@ -85,14 +85,21 @@ void Application::handle_page_menu_input( const InputState & controls,
       if ( menu_editing &&
            ( ( menu_item == 0 &&
                ( left || right || repeat_left || repeat_right ) ) ||
-             ( menu_item == 1 && ( left || right ) ) ) ) {
+             ( menu_item == 1 && ( left || right ) ) ||
+             ( menu_item == 3 && ( left || right ) ) ) ) {
         if ( menu_item == 0 ) {
           int sort = static_cast<int>( explorer.sort() );
           sort = ( sort + ( left || repeat_left ? 3 : 1 ) ) % 4;
           explorer.set_sort( static_cast<FileSort>( sort ),
                              explorer.descending() );
-        } else
+        } else if ( menu_item == 1 )
           explorer.set_sort( explorer.sort(), !explorer.descending() );
+        else {
+          const int mode = preview_gated ? 2 : preview_one_shot ? 1 : 0;
+          const int next = ( mode + ( right ? 1 : 2 ) ) % 3;
+          preview_one_shot = next == 1;
+          preview_gated = next == 2;
+        }
       }
     }
   } else if ( navigation.page() == Page::Sequencer ) {
@@ -229,7 +236,10 @@ void Application::handle_page_menu_input( const InputState & controls,
       sequence_column = sequence_column / snap_options[snap_index].ticks *
                         snap_options[snap_index].ticks;
     } else if ( menu_editing && ( left || right ) && menu_item == 3 ) {
-      gated_audition = !gated_audition;
+      const int mode = gated_audition ? 2 : sequencer_one_shot ? 1 : 0;
+      const int next = ( mode + ( right ? 1 : 2 ) ) % 3;
+      sequencer_one_shot = next == 1;
+      gated_audition = next == 2;
     } else if ( menu_editing && ( left || right ) && menu_item == 4 ) {
       follow_playhead = !follow_playhead;
     } else if ( menu_editing &&
@@ -365,7 +375,8 @@ void Application::handle_page_menu_input( const InputState & controls,
                                     ( delete_chop_item >= 0 ) +
                                     ( delete_all_chops_item >= 0 );
       const int rename_item = bounce_item + 1;
-      const int delete_item = rename_item + 1;
+      const int audition_item = rename_item + 1;
+      const int delete_item = audition_item + 1;
       const int last_item = delete_item;
       if ( !menu_editing && ( up || repeat_up ) && menu_item > 0 )
         --menu_item;
@@ -375,8 +386,15 @@ void Application::handle_page_menu_input( const InputState & controls,
                         ( sampler && menu_item == group_item ) ||
                         ( sampler && !group_edit && menu_item == link_item ) ||
                         ( menu_item == poly_item ) ||
-                        ( sampler && menu_item == sample_rate_item ) ) )
+                        ( sampler && menu_item == sample_rate_item ) ||
+                        menu_item == audition_item ) )
         menu_editing = !menu_editing;
+      if ( menu_editing && menu_item == audition_item && ( left || right ) ) {
+        const int mode = soundmaker_gated ? 2 : soundmaker_one_shot ? 1 : 0;
+        const int next = ( mode + ( right ? 1 : 2 ) ) % 3;
+        soundmaker_one_shot = next == 1;
+        soundmaker_gated = next == 2;
+      }
       if ( menu_item == track_item && menu_editing &&
            ( left || right || repeat_left || repeat_right ) ) {
         lock();

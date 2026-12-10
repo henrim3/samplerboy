@@ -152,7 +152,7 @@ public:
   void press( bool preview_end = false );
   void seek( size_t frame );
   void preview( size_t start, size_t end );
-  virtual void audition( size_t row, bool gated );
+  virtual void audition( size_t row, bool gated, bool one_shot = false );
   virtual void stop_audition() {
     fade_out();
   }
