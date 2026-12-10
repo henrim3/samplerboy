@@ -320,7 +320,8 @@ void Application::handle_menu_input( const InputState & controls,
         menu_editing = false;
       else {
         menu = Menu::Page;
-        menu_item = 14;
+        sequencer_menu_section = 0;
+        menu_item = 9;
       }
     } else {
       select_menu_item( menu_item, menu_editing, 1, up || repeat_up,
@@ -356,7 +357,11 @@ void Application::handle_menu_input( const InputState & controls,
     menu_editing = false;
   } else if ( back ) {
     menu_editing = false;
-    if ( menu == Menu::Settings ) {
+    if ( menu == Menu::Page && navigation.page() == Page::Sequencer &&
+         sequencer_menu_section != 0 ) {
+      sequencer_menu_section = 0;
+      menu_item = 5;
+    } else if ( menu == Menu::Settings ) {
       menu = Menu::Global;
       menu_item = 0;
     } else

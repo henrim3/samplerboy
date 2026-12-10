@@ -42,6 +42,7 @@ void Application::draw_frame( SequenceView sequence ) {
                             effect_option,
                             mixer_levels };
   screen_state.autosave = settings.autosave;
+  screen_state.sequencer_menu_section = sequencer_menu_section;
   screen_state.startup_autosave_available = startup_autosave_available;
   screen_state.delete_prompt = delete_prompt;
   screen_state.preview_one_shot = preview_one_shot;

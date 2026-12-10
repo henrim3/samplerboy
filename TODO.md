@@ -18,5 +18,5 @@
 - select row with r1 + a
 - default sequencer zoom to fit whole sequence
 - organize sequencer menu into submenus
-- make sure every soundmaker shares sequence
 - per chop mute group
+- save non-global settings per project

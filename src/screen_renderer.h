@@ -142,6 +142,7 @@ struct ScreenState {
   bool preview_gated = false;
   bool soundmaker_one_shot = false;
   bool soundmaker_gated = false;
+  int sequencer_menu_section = 0;
 };
 
 class ScreenRenderer {

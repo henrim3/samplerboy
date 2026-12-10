@@ -161,10 +161,11 @@ static void settings_menu( SDL_Renderer * renderer,
                            const std::vector<std::string> & items, int selected,
                            int first, bool editing, bool show_controls,
                            bool coarse_edit = false,
-                           const char * controls_hint = nullptr ) {
+                           const char * controls_hint = nullptr,
+                           int visible_rows = 4, int controls_y = 164 ) {
   int index = 0;
   for ( const auto & item : items ) {
-    if ( index >= first && index < first + 4 ) {
+    if ( index >= first && index < first + visible_rows ) {
       const std::string text =
         std::string( index == selected ? ( editing ? "* " : "> " ) : "  " ) +
         item;
@@ -174,7 +175,7 @@ static void settings_menu( SDL_Renderer * renderer,
     ++index;
   }
   if ( show_controls )
-    SDL_RenderDebugText( renderer, 4, 164,
+    SDL_RenderDebugText( renderer, 4, controls_y,
                          controls_hint ? controls_hint
                          : editing
                            ? ( coarse_edit ? "A/B: Done  L/R: Fine  U/D: +/-10"
@@ -319,7 +320,8 @@ void ScreenRenderer::draw(
                 maximizer_meters, sequence_row_height, autosave,
                 startup_autosave_available, chop_grid_cursor,
                 multisampler_grid_cursor, preview_one_shot, preview_gated,
-                soundmaker_one_shot, soundmaker_gated] = state;
+                soundmaker_one_shot, soundmaker_gated, sequencer_menu_section] =
+    state;
   if ( navigation.page() == Page::Chop && sampler &&
        chop_mode != ChopMode::Lazy && !lazy_chop_edit ) {
     if ( _preview_sampler != sampler ||
@@ -643,10 +645,13 @@ void ScreenRenderer::draw(
     const bool soundmaker_menu = menu == Menu::Page &&
                                  navigation.page() == Page::Soundmaker &&
                                  has_soundmaker;
+    const bool sequencer_menu =
+      menu == Menu::Page && navigation.page() == Page::Sequencer;
     menu_box( renderer, 50,
               menu == Menu::Global ? 150
               : name_keyboard_menu ? 190
               : soundmaker_menu    ? 190
+              : sequencer_menu     ? 190
                                    : 150 );
     if ( menu == Menu::ConfirmDelete ) {
       line( 70, "Confirm deletion" );
@@ -761,42 +766,63 @@ void ScreenRenderer::draw(
                          "file-explorer-menu", menu_item, options.size(), 4 ) ),
                        menu_editing, show_controls );
       } else if ( navigation.page() == Page::Sequencer ) {
-        settings_menu(
-          renderer,
-          { "Tempo: " + std::to_string( sequence.tempo ) + " BPM",
+        const int section = state.sequencer_menu_section;
+        std::vector<std::string> options;
+        std::string title = "Sequencer menu";
+        if ( section == 0 ) {
+          options = {
+            "Tempo: " + std::to_string( sequence.tempo ) + " BPM",
+            "Tap tempo",
             std::string( "Snap: " ) + snap_options[sequence_snap].label,
             "Length: " + std::to_string( sequence.bars ) +
               ( sequence.bars == 1 ? " bar" : " bars" ),
+            std::string( "Metronome: " ) +
+              ( sequence.metronome == MetronomeMode::Off   ? "Off"
+                : sequence.metronome == MetronomeMode::Rec ? "Rec"
+                                                           : "Play & Rec" ) +
+              " >",
+            "Sequences >",
+            "Length actions >",
+            "Export >",
             std::string( "X audition: " ) + ( sequence.gated_audition ? "Gated"
                                               : sequence.one_shot_audition
                                                 ? "One shot"
                                                 : "Play/Stop" ),
             std::string( "Follow playhead: " ) +
-              ( sequence.follow_playhead ? "On" : "Off" ),
-            "Export sequence to WAV", "Bounce sequence to new soundmaker",
-            "New sequence",
-            sequence.count > 1
-              ? "Delete sequence " + std::to_string( sequence.index + 1 )
-              : "Delete sequence (keep one)",
-            "Double length (duplicate events)", "Half length",
-            "Duplicate sequence",
-            menu_editing && menu_item == 12
-              ? "Append to sequence " +
-                  std::to_string( sequence.append_target + 1 )
-              : "Append to sequence...",
-            "Tap tempo",
-            std::string( "Metronome: " ) +
-              ( sequence.metronome == MetronomeMode::Off   ? "Off"
-                : sequence.metronome == MetronomeMode::Rec ? "Rec"
-                                                           : "Play & Rec" ) +
-              " >" },
-          menu_item,
+              ( sequence.follow_playhead ? "On" : "Off" ) };
+        } else if ( section == 1 ) {
+          title = "Sequences";
+          options = { "New sequence",
+                      sequence.count > 1
+                        ? "Delete sequence " +
+                            std::to_string( sequence.index + 1 )
+                        : "Delete sequence (keep one)",
+                      "Duplicate sequence",
+                      menu_editing && menu_item == 3
+                        ? "Append to sequence " +
+                            std::to_string( sequence.append_target + 1 )
+                        : "Append to sequence..." };
+        } else if ( section == 2 ) {
+          title = "Length actions";
+          options = { "Double length (duplicate events)", "Half length" };
+        } else {
+          title = "Export";
+          options = { "Export sequence to WAV", "Bounce to new soundmaker" };
+        }
+        line( 70, title );
+        const std::string context =
+          "sequencer-menu-" + std::to_string( section );
+        settings_menu(
+          renderer, options, menu_item,
           static_cast<int>(
-            first_menu_row( "sequencer-menu", menu_item, 15, 4 ) ),
-          menu_editing, show_controls, true,
-          menu_item == 13   ? "A: Tap  Up/Down: Select"
-          : menu_item == 14 ? "A: Open  Up/Down: Select"
-                            : nullptr );
+            first_menu_row( context, menu_item, options.size(), 8 ) ),
+          menu_editing, show_controls, section == 0,
+          section == 0 && menu_item == 1   ? "A: Tap  Up/Down: Select"
+          : section == 0 && menu_item == 4 ? "A: Open  Up/Down: Select"
+          : section == 1 && menu_item == 3 && menu_editing
+            ? "A: Apply  Left/Right: Choose"
+            : nullptr,
+          8, 224 );
       } else if ( navigation.page() == Page::EffectsMixer ) {
         line( 96, std::string( menu_item == 0 ? "> " : "  " ) +
                     ( track_gains.size() < 64

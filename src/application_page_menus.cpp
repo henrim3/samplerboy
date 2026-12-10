@@ -113,21 +113,17 @@ void Application::handle_page_menu_input( const InputState & controls,
       }
     }
   } else if ( navigation.page() == Page::Sequencer ) {
-    if ( menu_item == 14 ) {
-      if ( confirm ) {
-        menu = Menu::SequencerMetronome;
-        menu_item = 0;
-        menu_editing = false;
-      } else if ( !menu_editing && ( up || repeat_up ) )
-        --menu_item;
-      return;
-    }
-    if ( menu_item >= 5 ) {
+    if ( sequencer_menu_section == 0 ) {
+      menu_item = std::clamp( menu_item, 0, 9 );
       if ( !menu_editing && ( up || repeat_up ) && menu_item > 0 )
         --menu_item;
-      if ( !menu_editing && ( down || repeat_down ) && menu_item < 14 )
+      if ( !menu_editing && ( down || repeat_down ) && menu_item < 9 )
         ++menu_item;
-      if ( confirm && !menu_editing && menu_item == 13 && has_soundmaker ) {
+      if ( confirm && !menu_editing && menu_item >= 5 && menu_item <= 7 ) {
+        sequencer_menu_section = menu_item == 5 ? 1 : menu_item == 6 ? 2 : 3;
+        menu_item = 0;
+      } else if ( confirm && !menu_editing && menu_item == 1 &&
+                  has_soundmaker ) {
         const Uint32 now = SDL_GetTicks();
         if ( tap_tempo_started ) {
           const Uint32 interval = now - tap_tempo_last;
@@ -152,49 +148,134 @@ void Application::handle_page_menu_input( const InputState & controls,
         }
         tap_tempo_last = now;
         tap_tempo_started = true;
-      } else if ( confirm && !menu_editing && menu_item == 5 &&
-                  has_soundmaker ) {
-        menu = Menu::None;
-        if ( export_sequence_wav( tracks, project_name,
-                                  std::filesystem::current_path() / "exports",
-                                  stream, message ) )
-          popup = true;
-      } else if ( confirm && !menu_editing && menu_item == 6 &&
-                  has_soundmaker ) {
-        bounce_sequence = true;
-        bounce_row = 0;
+      } else if ( confirm && !menu_editing && menu_item == 4 ) {
+        menu = Menu::SequencerMetronome;
+        menu_item = 0;
         menu_editing = false;
-        menu = Menu::None;
-        navigation.show( Page::Bounce );
-      } else if ( confirm && !menu_editing && menu_item == 7 &&
-                  has_soundmaker ) {
-        lock();
-        tracks.create_sequence();
-        unlock();
-        sequence_row = sequence_column = 0;
-        event_drag = false;
-        sequence_selection.clear();
-      } else if ( confirm && !menu_editing && menu_item == 8 &&
-                  has_soundmaker ) {
-        if ( timeline.sequence_count() > 1 ) {
-          delete_target = DeleteTarget::Sequence;
-          delete_index = timeline.sequence_index();
-          delete_prompt =
-            "Delete sequence " + std::to_string( delete_index + 1 ) + "?";
-          menu = Menu::ConfirmDelete;
-        } else
-          message = "At least one sequence is required";
-      } else if ( confirm && !menu_editing && has_soundmaker &&
-                  menu_item == 12 ) {
-        if ( timeline.sequence_count() < 2 ) {
-          message = "Create another sequence first";
-        } else {
-          sequence_append_target =
-            ( timeline.sequence_index() + 1 ) % timeline.sequence_count();
-          menu_editing = true;
+      } else if ( menu_item == 0 || menu_item == 2 || menu_item == 3 ||
+                  menu_item == 8 || menu_item == 9 ) {
+        if ( confirm )
+          menu_editing = !menu_editing;
+        if ( menu_editing && ( left || right || up || down ) &&
+             ( menu_item == 0 || menu_item == 3 ) ) {
+          const int direction = ( right || up ) ? 1 : -1;
+          const bool coarse = up || down;
+          ramp.press( direction, coarse, SDL_GetTicks() );
+          held_input = input;
+          lock();
+          if ( menu_item == 0 )
+            tracks.adjust_tempo( ramp.initial() );
+          else
+            tracks.adjust_sequence_bars( ramp.initial() );
+          unlock();
+        } else if ( menu_editing &&
+                    ( left || right || repeat_left || repeat_right ) &&
+                    menu_item == 2 ) {
+          if ( ( right || repeat_right ) &&
+               snap_index + 1 < snap_options.size() )
+            ++snap_index;
+          if ( ( left || repeat_left ) && snap_index > 0 )
+            --snap_index;
+          if ( snap_index != 0 )
+            grid_snap_index = snap_index;
+          sequence_column = sequence_column / snap_options[snap_index].ticks *
+                            snap_options[snap_index].ticks;
+        } else if ( menu_editing && ( left || right ) && menu_item == 8 ) {
+          const int mode = gated_audition ? 2 : sequencer_one_shot ? 1 : 0;
+          const int next = ( mode + ( right ? 1 : 2 ) ) % 3;
+          sequencer_one_shot = next == 1;
+          gated_audition = next == 2;
+        } else if ( menu_editing && ( left || right ) && menu_item == 9 ) {
+          follow_playhead = !follow_playhead;
         }
-      } else if ( confirm && menu_editing && has_soundmaker &&
-                  menu_item == 12 ) {
+      }
+    } else {
+      const int last_item = sequencer_menu_section == 1   ? 3
+                            : sequencer_menu_section == 2 ? 1
+                                                          : 1;
+      menu_item = std::clamp( menu_item, 0, last_item );
+      if ( !menu_editing && ( up || repeat_up ) && menu_item > 0 )
+        --menu_item;
+      if ( !menu_editing && ( down || repeat_down ) && menu_item < last_item )
+        ++menu_item;
+
+      if ( sequencer_menu_section == 1 && menu_item == 3 && menu_editing &&
+           ( left || right || repeat_left || repeat_right ) &&
+           timeline.sequence_count() > 1 ) {
+        const size_t count = timeline.sequence_count();
+        size_t relative =
+          ( sequence_append_target + count - timeline.sequence_index() ) %
+          count;
+        relative = right || repeat_right
+                     ? relative % ( count - 1 ) + 1
+                     : ( relative <= 1 ? count - 1 : relative - 1 );
+        sequence_append_target =
+          ( timeline.sequence_index() + relative ) % count;
+      }
+      if ( confirm && !menu_editing && has_soundmaker ) {
+        if ( sequencer_menu_section == 1 && menu_item == 0 ) {
+          lock();
+          tracks.create_sequence();
+          unlock();
+          sequence_row = sequence_column = 0;
+          event_drag = false;
+          sequence_selection.clear();
+        } else if ( sequencer_menu_section == 1 && menu_item == 1 ) {
+          if ( timeline.sequence_count() > 1 ) {
+            delete_target = DeleteTarget::Sequence;
+            delete_index = timeline.sequence_index();
+            delete_prompt =
+              "Delete sequence " + std::to_string( delete_index + 1 ) + "?";
+            menu = Menu::ConfirmDelete;
+          } else
+            message = "At least one sequence is required";
+        } else if ( sequencer_menu_section == 1 && menu_item == 2 ) {
+          lock();
+          const bool changed = tracks.duplicate_sequence();
+          unlock();
+          message = changed ? "Sequence duplicated" : "Maximum 64 sequences";
+          if ( changed ) {
+            sequence_row = sequence_column = 0;
+            event_drag = false;
+            sequence_selection.clear();
+          }
+        } else if ( sequencer_menu_section == 1 && menu_item == 3 ) {
+          if ( timeline.sequence_count() < 2 )
+            message = "Create another sequence first";
+          else {
+            sequence_append_target =
+              ( timeline.sequence_index() + 1 ) % timeline.sequence_count();
+            menu_editing = true;
+          }
+        } else if ( sequencer_menu_section == 2 ) {
+          lock();
+          const bool changed = menu_item == 0 ? tracks.double_sequence_length()
+                                              : tracks.half_sequence_length();
+          unlock();
+          message = changed ? ( menu_item == 0 ? "Sequence doubled"
+                                               : "Sequence halved" )
+                            : ( menu_item == 0 ? "Cannot double sequence"
+                                               : "Cannot halve sequence" );
+          if ( changed ) {
+            sequence_row = sequence_column = 0;
+            event_drag = false;
+            sequence_selection.clear();
+          }
+        } else if ( sequencer_menu_section == 3 && menu_item == 0 ) {
+          menu = Menu::None;
+          if ( export_sequence_wav( tracks, project_name,
+                                    std::filesystem::current_path() / "exports",
+                                    stream, message ) )
+            popup = true;
+        } else if ( sequencer_menu_section == 3 && menu_item == 1 ) {
+          bounce_sequence = true;
+          bounce_row = 0;
+          menu_editing = false;
+          menu = Menu::None;
+          navigation.show( Page::Bounce );
+        }
+      } else if ( confirm && menu_editing && sequencer_menu_section == 1 &&
+                  menu_item == 3 && has_soundmaker ) {
         lock();
         const bool changed =
           tracks.append_sequence_to( sequence_append_target );
@@ -209,68 +290,7 @@ void Application::handle_page_menu_input( const InputState & controls,
           event_drag = false;
           sequence_selection.clear();
         }
-      } else if ( confirm && !menu_editing && has_soundmaker &&
-                  menu_item >= 9 && menu_item <= 11 ) {
-        lock();
-        const bool changed = menu_item == 9    ? tracks.double_sequence_length()
-                             : menu_item == 10 ? tracks.half_sequence_length()
-                                               : tracks.duplicate_sequence();
-        unlock();
-        message = changed ? ( menu_item == 9    ? "Sequence doubled"
-                              : menu_item == 10 ? "Sequence halved"
-                                                : "Sequence duplicated" )
-                          : ( menu_item == 9    ? "Cannot double sequence"
-                              : menu_item == 10 ? "Cannot halve sequence"
-                                                : "Maximum 64 sequences" );
-        if ( changed ) {
-          sequence_row = sequence_column = 0;
-          event_drag = false;
-          sequence_selection.clear();
-        }
       }
-    } else
-      select_menu_item( menu_item, menu_editing, 7, up || repeat_up,
-                        down || repeat_down, confirm );
-    if ( menu_editing && ( left || right || up || down ) &&
-         ( menu_item == 0 || menu_item == 2 ) ) {
-      const int direction = ( right || up ) ? 1 : -1;
-      const bool coarse = up || down;
-      ramp.press( direction, coarse, SDL_GetTicks() );
-      held_input = input;
-      lock();
-      if ( menu_item == 0 )
-        tracks.adjust_tempo( ramp.initial() );
-      else
-        tracks.adjust_sequence_bars( ramp.initial() );
-      unlock();
-    } else if ( menu_editing &&
-                ( left || right || repeat_left || repeat_right ) &&
-                menu_item == 1 ) {
-      if ( ( right || repeat_right ) && snap_index + 1 < snap_options.size() )
-        ++snap_index;
-      if ( ( left || repeat_left ) && snap_index > 0 )
-        --snap_index;
-      if ( snap_index != 0 )
-        grid_snap_index = snap_index;
-      sequence_column = sequence_column / snap_options[snap_index].ticks *
-                        snap_options[snap_index].ticks;
-    } else if ( menu_editing && ( left || right ) && menu_item == 3 ) {
-      const int mode = gated_audition ? 2 : sequencer_one_shot ? 1 : 0;
-      const int next = ( mode + ( right ? 1 : 2 ) ) % 3;
-      sequencer_one_shot = next == 1;
-      gated_audition = next == 2;
-    } else if ( menu_editing && ( left || right ) && menu_item == 4 ) {
-      follow_playhead = !follow_playhead;
-    } else if ( menu_editing &&
-                ( left || right || repeat_left || repeat_right ) &&
-                menu_item == 12 && timeline.sequence_count() > 1 ) {
-      const size_t count = timeline.sequence_count();
-      size_t relative =
-        ( sequence_append_target + count - timeline.sequence_index() ) % count;
-      relative = right || repeat_right
-                   ? relative % ( count - 1 ) + 1
-                   : ( relative <= 1 ? count - 1 : relative - 1 );
-      sequence_append_target = ( timeline.sequence_index() + relative ) % count;
     }
   } else if ( navigation.page() == Page::EffectsMixer ) {
     if ( !menu_editing && ( up || repeat_up ) && menu_item > 0 )
