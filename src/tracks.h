@@ -79,12 +79,19 @@ public:
     return _metronome_volume;
   }
   void toggle_transport();
+  bool create_sequence();
+  bool duplicate_sequence();
+  bool append_sequence_to( size_t target );
+  bool delete_sequence();
+  bool change_sequence( int delta );
+  void synchronize_sequences();
   void adjust_tempo( int delta );
   void adjust_sequence_bars( int delta );
   bool double_sequence_length();
   bool half_sequence_length();
 
 private:
+  void synchronize_sequences( size_t active );
   std::array<std::array<float, 1024>, 64> _sidechain_buses{};
   MetronomeMode _metronome_mode = MetronomeMode::Off;
   int _metronome_volume = 100;

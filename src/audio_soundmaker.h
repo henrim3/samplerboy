@@ -204,8 +204,10 @@ public:
   bool half_sequence_length();
   bool duplicate_sequence();
   bool append_sequence_to( size_t target );
+  bool can_append_sequence_to( size_t target ) const;
   bool delete_sequence();
   bool change_sequence( int delta );
+  void align_sequences( size_t count, size_t active );
   size_t sequence_index() const {
     return _active_sequence;
   }

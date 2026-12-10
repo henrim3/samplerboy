@@ -465,7 +465,7 @@ int Application::run() {
            menu == Menu::None && !select_control.held() ) {
         lock();
         const bool changed =
-          timeline.change_sequence( right || repeat_right ? 1 : -1 );
+          tracks.change_sequence( right || repeat_right ? 1 : -1 );
         unlock();
         if ( changed ) {
           event_drag = false;

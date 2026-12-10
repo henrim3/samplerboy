@@ -252,7 +252,7 @@ void Application::handle_menu_input( const InputState & controls,
         message = deleted ? "Soundmaker deleted" : "No soundmaker";
       } else if ( delete_target == DeleteTarget::Sequence ) {
         lock();
-        const bool deleted = timeline.delete_sequence();
+        const bool deleted = tracks.delete_sequence();
         sequence_row = std::min( sequence_row, timeline.sequence_rows() - 1 );
         unlock();
         sequence_column = 0;

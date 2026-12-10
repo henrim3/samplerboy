@@ -59,15 +59,38 @@ bool Tracks::delete_selected_soundmaker() {
 }
 
 void Tracks::add_soundmaker( std::unique_ptr<Soundmaker> soundmaker ) {
-  if ( !soundmakers.empty() )
+  const size_t active = soundmakers.empty()
+                          ? soundmaker->sound().sequence_index()
+                          : soundmakers[selected]->sound().sequence_index();
+  if ( !soundmakers.empty() ) {
     soundmaker->sound().sync_transport( soundmakers.front()->sound() );
-  else
+  } else
     soundmaker->sound().set_metronome( _metronome_mode ==
                                        MetronomeMode::PlayAndRec );
   if ( soundmakers.empty() )
     soundmaker->sound().set_metronome_volume( _metronome_volume );
   soundmakers.push_back( std::move( soundmaker ) );
   selected = soundmakers.size() - 1;
+  synchronize_sequences( active );
+}
+
+void Tracks::synchronize_sequences() {
+  if ( soundmakers.empty() || selected >= soundmakers.size() )
+    return;
+  synchronize_sequences( soundmakers[selected]->sound().sequence_index() );
+}
+
+void Tracks::synchronize_sequences( size_t active ) {
+  const size_t count = std::max_element( soundmakers.begin(), soundmakers.end(),
+                                         []( const auto & a, const auto & b ) {
+                                           return a->sound().sequence_count() <
+                                                  b->sound().sequence_count();
+                                         } )
+                         ->get()
+                         ->sound()
+                         .sequence_count();
+  for ( auto & maker : soundmakers )
+    maker->sound().align_sequences( count, active );
 }
 
 void Tracks::set_metronome_mode( MetronomeMode mode ) {
@@ -139,6 +162,66 @@ void Tracks::toggle_transport() {
       sound.toggle_transport();
     sound.toggle_transport();
   }
+}
+
+bool Tracks::create_sequence() {
+  if ( soundmakers.empty() ||
+       std::any_of( soundmakers.begin(), soundmakers.end(),
+                    []( const auto & maker ) {
+                      return maker->sound().sequence_count() >= 64;
+                    } ) )
+    return false;
+  for ( auto & maker : soundmakers )
+    maker->sound().create_sequence();
+  return true;
+}
+
+bool Tracks::duplicate_sequence() {
+  if ( soundmakers.empty() ||
+       std::any_of( soundmakers.begin(), soundmakers.end(),
+                    []( const auto & maker ) {
+                      return maker->sound().sequence_count() >= 64;
+                    } ) )
+    return false;
+  for ( auto & maker : soundmakers )
+    maker->sound().duplicate_sequence();
+  return true;
+}
+
+bool Tracks::append_sequence_to( size_t target ) {
+  if ( soundmakers.empty() ||
+       std::any_of( soundmakers.begin(), soundmakers.end(),
+                    [target]( const auto & maker ) {
+                      return !maker->sound().can_append_sequence_to( target );
+                    } ) )
+    return false;
+  for ( auto & maker : soundmakers )
+    maker->sound().append_sequence_to( target );
+  return true;
+}
+
+bool Tracks::delete_sequence() {
+  if ( soundmakers.empty() ||
+       std::any_of( soundmakers.begin(), soundmakers.end(),
+                    []( const auto & maker ) {
+                      return maker->sound().sequence_count() < 2;
+                    } ) )
+    return false;
+  for ( auto & maker : soundmakers )
+    maker->sound().delete_sequence();
+  return true;
+}
+
+bool Tracks::change_sequence( int delta ) {
+  if ( soundmakers.empty() || !delta ||
+       std::any_of( soundmakers.begin(), soundmakers.end(),
+                    []( const auto & maker ) {
+                      return maker->sound().sequence_count() < 2;
+                    } ) )
+    return false;
+  for ( auto & maker : soundmakers )
+    maker->sound().change_sequence( delta );
+  return true;
 }
 
 void Tracks::adjust_tempo( int delta ) {

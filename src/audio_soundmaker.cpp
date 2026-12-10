@@ -533,8 +533,7 @@ bool AudioSoundmaker::duplicate_sequence() {
   return true;
 }
 bool AudioSoundmaker::append_sequence_to( size_t target ) {
-  if ( _sequences.size() < 2 || target >= _sequences.size() ||
-       target == _active_sequence || _sequence_bars > 64 )
+  if ( !can_append_sequence_to( target ) )
     return false;
   const size_t length = static_cast<size_t>( _sequence_bars ) * ticks_per_bar;
   auto appended = _sequences[target];
@@ -559,6 +558,27 @@ bool AudioSoundmaker::append_sequence_to( size_t target ) {
   _sequence_step = _phase = _event_ticks = 0;
   _trigger_step = _playing = false;
   clear_voices();
+  return true;
+}
+bool AudioSoundmaker::can_append_sequence_to( size_t target ) const {
+  if ( _sequences.size() < 2 || target >= _sequences.size() ||
+       target == _active_sequence || _sequence_bars > 64 )
+    return false;
+  const size_t length = static_cast<size_t>( _sequence_bars ) * ticks_per_bar;
+  for ( size_t row = 0; row < sequence_rows(); ++row ) {
+    const auto & source = _sequences[_active_sequence][row];
+    const auto & destination = _sequences[target][row];
+    for ( size_t step = 0; step < length && step < source.size(); ++step )
+      if ( source[step] ) {
+        const size_t end = step + source[step];
+        if ( end > length || length + end > sequence_length )
+          return false;
+        for ( size_t existing = 0; existing < destination.size(); ++existing )
+          if ( destination[existing] && existing < length + end &&
+               existing + destination[existing] > length + step )
+            return false;
+      }
+  }
   return true;
 }
 bool AudioSoundmaker::delete_sequence() {
@@ -586,6 +606,11 @@ bool AudioSoundmaker::change_sequence( int delta ) {
   _trigger_step = _playing = false;
   clear_voices();
   return true;
+}
+void AudioSoundmaker::align_sequences( size_t count, size_t active ) {
+  while ( _sequences.size() < count )
+    _sequences.emplace_back();
+  _active_sequence = std::min( active, _sequences.size() - 1 );
 }
 void AudioSoundmaker::adjust_tempo( int delta ) {
   _tempo = std::clamp( _tempo + delta, 40, 240 );

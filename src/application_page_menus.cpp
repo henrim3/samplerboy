@@ -169,7 +169,7 @@ void Application::handle_page_menu_input( const InputState & controls,
       } else if ( confirm && !menu_editing && menu_item == 7 &&
                   has_soundmaker ) {
         lock();
-        timeline.create_sequence();
+        tracks.create_sequence();
         unlock();
         sequence_row = sequence_column = 0;
         event_drag = false;
@@ -197,7 +197,7 @@ void Application::handle_page_menu_input( const InputState & controls,
                   menu_item == 12 ) {
         lock();
         const bool changed =
-          timeline.append_sequence_to( sequence_append_target );
+          tracks.append_sequence_to( sequence_append_target );
         const size_t destination = sequence_append_target;
         unlock();
         menu_editing = false;
@@ -214,7 +214,7 @@ void Application::handle_page_menu_input( const InputState & controls,
         lock();
         const bool changed = menu_item == 9    ? tracks.double_sequence_length()
                              : menu_item == 10 ? tracks.half_sequence_length()
-                                               : timeline.duplicate_sequence();
+                                               : tracks.duplicate_sequence();
         unlock();
         message = changed ? ( menu_item == 9    ? "Sequence doubled"
                               : menu_item == 10 ? "Sequence halved"

@@ -20,4 +20,3 @@
 - organize sequencer menu into submenus
 - make sure every soundmaker shares sequence
 - per chop mute group
-- unify sampler and multisampler
