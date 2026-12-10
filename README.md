@@ -74,6 +74,9 @@ task test
 
 ## Build and install on the TrimUI Brick
 
+For first-time setup of the Ubuntu ARM64 root filesystem and chroot, see the
+[Brick chroot guide](docs/brick-chroot.md).
+
 The verified build uses the Ubuntu ARM64 chroot under WSL. From WSL, enter the project directory and run the helper. It binds the project into the chroot and opens a shell at `/mnt/samplerboy`:
 
 ```sh

@@ -139,10 +139,12 @@ public:
   void reset() {
     _peak_length = 0;
     _peak_samples = nullptr;
+    _peak_index.reset();
     _preview_sampler = nullptr;
     _file_first = 0;
     _file_waveform_path.clear();
     _file_peaks.clear();
+    _file_peak_index.reset();
     _menu_scroll_context.clear();
     _menu_scroll_first = _menu_scroll_selected = _menu_scroll_count = 0;
     _sequence_scroll_soundmaker = nullptr;
@@ -159,18 +161,30 @@ public:
   void draw_loading( SDL_Renderer * renderer, const std::string & filename );
 
 private:
+  struct PeakIndex {
+    void reset();
+    void prepare( const std::vector<float> & samples );
+    float range_max( size_t begin, size_t end ) const;
+
+    const float * samples = nullptr;
+    size_t frames = 0, leaf_count = 0;
+    std::vector<float> tree;
+  };
+
   size_t first_menu_row( const std::string & context, size_t selected,
                          size_t item_count, size_t visible_rows );
   size_t first_sequence_row( const AudioSoundmaker & soundmaker,
                              size_t selected, size_t row_count,
                              size_t visible_rows );
   std::vector<float> _peaks;
+  PeakIndex _peak_index;
   const float * _peak_samples = nullptr;
   size_t _peak_begin = 0, _peak_length = 0;
   size_t _file_first = 0;
   std::string _file_waveform_path;
   size_t _file_waveform_begin = 0, _file_waveform_length = 0;
   std::vector<float> _file_peaks;
+  PeakIndex _file_peak_index;
   std::string _menu_scroll_context;
   size_t _menu_scroll_first = 0, _menu_scroll_selected = 0,
          _menu_scroll_count = 0;

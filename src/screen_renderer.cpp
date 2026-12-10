@@ -15,6 +15,66 @@
 #include <sstream>
 #endif
 
+void ScreenRenderer::PeakIndex::reset() {
+  samples = nullptr;
+  frames = leaf_count = 0;
+  tree.clear();
+}
+
+void ScreenRenderer::PeakIndex::prepare( const std::vector<float> & audio ) {
+  if ( samples == audio.data() && frames == audio.size() / 2 )
+    return;
+  samples = audio.data();
+  frames = audio.size() / 2;
+  constexpr size_t block_frames = 256;
+  const size_t blocks = ( frames + block_frames - 1 ) / block_frames;
+  leaf_count = 1;
+  while ( leaf_count < blocks )
+    leaf_count *= 2;
+  tree.assign( leaf_count * 2, 0 );
+  for ( size_t block = 0; block < blocks; ++block ) {
+    const size_t begin = block * block_frames;
+    const size_t end = std::min( frames, begin + block_frames );
+    float peak = 0;
+    for ( size_t frame = begin; frame < end; ++frame )
+      peak = std::max( peak, std::max( std::abs( audio[2 * frame] ),
+                                       std::abs( audio[2 * frame + 1] ) ) );
+    tree[leaf_count + block] = peak;
+  }
+  for ( size_t node = leaf_count; node-- > 1; )
+    tree[node] = std::max( tree[2 * node], tree[2 * node + 1] );
+}
+
+float ScreenRenderer::PeakIndex::range_max( size_t begin, size_t end ) const {
+  constexpr size_t block_frames = 256;
+  begin = std::min( begin, frames );
+  end = std::clamp( end, begin, frames );
+  auto scan = [&]( size_t first, size_t last ) {
+    float peak = 0;
+    for ( size_t frame = first; frame < last; ++frame )
+      peak = std::max( peak, std::max( std::abs( samples[2 * frame] ),
+                                       std::abs( samples[2 * frame + 1] ) ) );
+    return peak;
+  };
+  const size_t first_block =
+    begin / block_frames + ( begin % block_frames != 0 );
+  const size_t last_block = end / block_frames;
+  if ( first_block >= last_block )
+    return scan( begin, end );
+
+  float peak = scan( begin, first_block * block_frames );
+  size_t first = first_block + leaf_count, last = last_block + leaf_count;
+  while ( first < last ) {
+    if ( first & 1 )
+      peak = std::max( peak, tree[first++] );
+    if ( last & 1 )
+      peak = std::max( peak, tree[--last] );
+    first /= 2;
+    last /= 2;
+  }
+  return std::max( peak, scan( last_block * block_frames, end ) );
+}
+
 static std::string system_usage() {
   static Uint64 last_update = 0;
   static std::uint64_t previous_total = 0, previous_idle = 0;
@@ -331,11 +391,12 @@ void ScreenRenderer::draw(
       display_view.anchor( chop_cursor, 25 );
     if ( item >= 2 && !state.cherry_pick && !state.sequence.sample_playing )
       display_view.fit( sound.start(), sound.end() );
+    const auto & samples = sound.samples();
+    _peak_index.prepare( samples );
     if ( sound.samples().data() != _peak_samples ||
          display_view.begin() != _peak_begin ||
          display_view.length() != _peak_length ) {
       _peaks.assign( 312, 0 );
-      const auto & samples = sound.samples();
       for ( size_t x = 0; x < _peaks.size(); ++x ) {
         size_t a =
           display_view.begin() + x * display_view.length() / _peaks.size();
@@ -343,10 +404,7 @@ void ScreenRenderer::draw(
           display_view.begin() +
           std::max( ( x * display_view.length() / _peaks.size() ) + 1,
                     ( x + 1 ) * display_view.length() / _peaks.size() );
-        for ( size_t i = a; i < b && i < sound.frames(); ++i )
-          _peaks[x] =
-            std::max( _peaks[x], std::max( std::abs( samples[2 * i] ),
-                                           std::abs( samples[2 * i + 1] ) ) );
+        _peaks[x] = _peak_index.range_max( a, b );
       }
       _peak_begin = display_view.begin();
       _peak_length = display_view.length();
@@ -422,11 +480,15 @@ void ScreenRenderer::draw(
       if ( preview_path != _file_waveform_path ||
            preview_view.begin() != _file_waveform_begin ||
            preview_view.length() != _file_waveform_length ) {
+        const bool new_file = preview_path != _file_waveform_path;
         _file_waveform_path = preview_path;
         _file_waveform_begin = preview_view.begin();
         _file_waveform_length = preview_view.length();
+        if ( new_file )
+          _file_peak_index.reset();
         _file_peaks.assign( 312, 0 );
         const auto & samples = preview_sound.samples();
+        _file_peak_index.prepare( samples );
         for ( size_t x = 0; x < _file_peaks.size(); ++x ) {
           const size_t begin = preview_view.begin() +
                                x * preview_view.length() / _file_peaks.size();
@@ -436,10 +498,7 @@ void ScreenRenderer::draw(
               std::max( ( x * preview_view.length() / _file_peaks.size() ) + 1,
                         ( x + 1 ) * preview_view.length() /
                           _file_peaks.size() ) );
-          for ( size_t i = begin; i < end && i < preview_sound.frames(); ++i )
-            _file_peaks[x] = std::max(
-              _file_peaks[x], std::max( std::abs( samples[2 * i] ),
-                                        std::abs( samples[2 * i + 1] ) ) );
+          _file_peaks[x] = _file_peak_index.range_max( begin, end );
         }
       }
       line( 148,
