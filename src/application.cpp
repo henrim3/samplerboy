@@ -42,7 +42,9 @@ void Application::show_soundmaker_page() {
     return;
   }
   const auto & selected = *tracks.soundmakers[tracks.selected];
-  if ( selected.is_sampler && selected.sampler.chop_count() ) {
+  if ( selected.is_multisampler && !selected.multisampler.pads().empty() )
+    navigation.show( Page::MultiSamplerGrid );
+  else if ( selected.is_sampler && selected.sampler.chop_count() ) {
     chop_grid_cursor =
       selected.sampler.chop_index() ? selected.sampler.chop_index() - 1 : 0;
     chop_grid_cursor =

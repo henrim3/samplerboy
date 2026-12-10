@@ -11,11 +11,11 @@ void Application::handle_chop_grid_input( const InputState & controls,
     return;
   }
   auto & sampler_sound = current.sampler;
+  if ( controls.back )
+    return;
   const size_t count = sampler_sound.chop_count();
   chop_grid_cursor = std::min( chop_grid_cursor, count - 1 );
-  if ( controls.back ) {
-    show_sampler_main_page( current );
-  } else if ( ( controls.left || controls.repeat_left ) && chop_grid_cursor )
+  if ( ( controls.left || controls.repeat_left ) && chop_grid_cursor )
     --chop_grid_cursor;
   else if ( ( controls.right || controls.repeat_right ) &&
             chop_grid_cursor + 1 < count )

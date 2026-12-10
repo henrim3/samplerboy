@@ -426,7 +426,7 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
                                         state.item == 6 )
                        ? "A/B: Done  L/R: Fine  U/D: Coarse"
                      : state.multisampler && !state.multisampler_main
-                       ? "A: Edit  X: Play  B: Grid"
+                       ? "A: Edit  X: Play  Y: Grid"
                      : sampler ? sampler->chop_count()
                                    ? "A: Edit  X: Play  Y: Chop Grid"
                                    : "A: Edit  X: Play  Y: Group"
@@ -455,9 +455,8 @@ void draw_chop_grid_screen( SDL_Renderer * renderer,
   const size_t top = 38 + ( 168 - grid_height ) / 2;
   SDL_RenderDebugText( renderer, 4, 4,
                        ( "Chop Grid  " + state.soundmaker_name ).c_str() );
-  SDL_RenderDebugText(
-    renderer, 4, 18,
-    ( std::to_string( count ) + " chops  8 columns" ).c_str() );
+  SDL_RenderDebugText( renderer, 4, 18,
+                       ( std::to_string( count ) + " chops" ).c_str() );
 
   const auto & positions = state.sequence.sample_positions;
   for ( size_t row = 0; row < total_rows; ++row ) {
@@ -506,7 +505,7 @@ void draw_multisampler_grid_screen( SDL_Renderer * renderer,
     renderer, 4, 4, ( "Multisampler Grid  " + state.soundmaker_name ).c_str() );
   SDL_RenderDebugText(
     renderer, 4, 18,
-    ( std::to_string( count ) + " pads  8 columns  " +
+    ( std::to_string( count ) + " pads  " +
       ( count ? state.multisampler_names[state.multisampler_grid_cursor]
               : std::string{} ) )
       .c_str() );
@@ -530,6 +529,6 @@ void draw_multisampler_grid_screen( SDL_Renderer * renderer,
   }
   if ( state.show_controls ) {
     SDL_RenderDebugText( renderer, 4, 216, "D-pad: Select  A: Open  X: Play" );
-    SDL_RenderDebugText( renderer, 4, 230, "B/Y: Main Page" );
+    SDL_RenderDebugText( renderer, 4, 230, "Y: Main Page" );
   }
 }

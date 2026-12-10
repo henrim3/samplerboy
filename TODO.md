@@ -16,6 +16,6 @@
 - reuse thing for parameter (fix theme)
 - add reverse
 - better soundmaker, sequence switchers
-- sound cuts out when moving cursor on chops grid page
+- sound cuts out when moving cursor on chops grid page and switching soundmakers
 - get rid of columns count on chops grid page
 - remove b binding from soundmakers for navigation (keep deselect parameter)

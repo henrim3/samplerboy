@@ -238,16 +238,6 @@ bool Application::handle_soundmaker_input( const InputState & controls,
     return true;
   }
   int last_item = 6;
-  if ( back && current.is_multisampler && multisampler_page && !editing ) {
-    navigation.show( Page::MultiSamplerGrid );
-    return true;
-  }
-  if ( back && sampler && sampler_sound.chop_count() && !editing ) {
-    chop_grid_cursor =
-      sampler_sound.chop_index() ? sampler_sound.chop_index() - 1 : 0;
-    navigation.show( Page::ChopGrid );
-    return true;
-  }
   if ( ( sampler || multi_sampler ) && r2 ) {
     if ( left || right || repeat_left || repeat_right ) {
       lock();

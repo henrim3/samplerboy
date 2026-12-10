@@ -47,8 +47,6 @@ void Application::handle_multisampler_input( const InputState & controls,
         pad.sound.adjust_pitch( multisampler_pitch - pad.sound.pitch() );
       unlock();
     }
-  } else if ( back ) {
-    navigation.show( Page::MultiSamplerGrid );
   } else if ( a_held && ( up || down || repeat_up || repeat_down ) ) {
     multisampler_reorder_chord = true;
     if ( multisampler_item > 0 ) {
@@ -95,13 +93,9 @@ void Application::handle_multisampler_grid_input( const InputState & controls,
     navigation.show( Page::Soundmaker );
     return;
   }
-  size_t cursor = std::min( multi.active_pad(), count - 1 );
-  if ( controls.back ) {
-    multisampler_page = 0;
-    multisampler_item = static_cast<int>( multi.active_pad() ) + 1;
-    navigation.show( Page::Soundmaker );
+  if ( controls.back )
     return;
-  }
+  size_t cursor = std::min( multi.active_pad(), count - 1 );
   if ( ( controls.left || controls.repeat_left ) && cursor )
     --cursor;
   else if ( ( controls.right || controls.repeat_right ) && cursor + 1 < count )

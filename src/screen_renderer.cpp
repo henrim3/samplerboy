@@ -589,7 +589,7 @@ void ScreenRenderer::draw(
         line( 190, "L/R: Pitch  U/D: +/-10  A/B: Done" );
       else {
         line( 190, "R2+L/R: Pages  U/D: Select" );
-        line( 206, "A: Edit/Pad  X: Play  Y/B: Grid" );
+        line( 206, "A: Edit/Pad  X: Play  Y: Grid" );
         line( 222, "Y+U/D: Move" );
       }
     }
