@@ -4,19 +4,24 @@ dotenv: ['.env']
 
 vars:
   CONFIG: '{{.CONFIG | default "Debug"}}'
-  BUILD_DIR: '{{.BUILD_DIR | default .ENV.BUILD_DIR | default "build"}}'
+  BUILD_DIR: '{{if .BUILD_DIR}}{{.BUILD_DIR}}{{else if .ENV.BUILD_DIR}}{{.ENV.BUILD_DIR}}{{else if eq OS "linux"}}build{{else}}build/windows{{end}}'
+  BRICK_BUILD_DIR: '{{if .BRICK_BUILD_DIR}}{{.BRICK_BUILD_DIR}}{{else if .ENV.BRICK_BUILD_DIR}}{{.ENV.BRICK_BUILD_DIR}}{{else}}build/brick{{end}}'
+  BRICK_ARM64_BUILD_DIR: '{{if .BRICK_ARM64_BUILD_DIR}}{{.BRICK_ARM64_BUILD_DIR}}{{else if .ENV.BRICK_ARM64_BUILD_DIR}}{{.ENV.BRICK_ARM64_BUILD_DIR}}{{else}}build/brick-arm64-sdl2{{end}}'
   VCPKG_ROOT: '{{.VCPKG_ROOT | default .ENV.VCPKG_ROOT}}'
 
 tasks:
   default:
     desc: List available tasks
     cmds:
-      - task --list
+      - '{{.TASK_EXE}} --list'
 
   configure:
     desc: Configure the desktop build
     cmds:
-      - 'cmake -S . -B "{{.BUILD_DIR}}"{{if .VCPKG_ROOT}} -DCMAKE_TOOLCHAIN_FILE="{{.VCPKG_ROOT}}/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows-static{{end}}'
+      - >-
+        cmake -S . -B "{{.BUILD_DIR}}"
+        {{if eq OS "windows"}}{{if .VCPKG_ROOT}}-DCMAKE_TOOLCHAIN_FILE="{{.VCPKG_ROOT}}/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows-static{{end}}
+        {{else}}-DCMAKE_BUILD_TYPE={{.CONFIG}}{{end}}
 
   build:
     desc: Configure and build the application and tests
@@ -29,21 +34,21 @@ tasks:
     requires:
       vars: [BRICK_TOOLCHAIN]
     cmds:
-      - 'cmake -S . -B build/brick -G Ninja -DCMAKE_TOOLCHAIN_FILE="{{.BRICK_TOOLCHAIN}}" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF'
-      - cmake --build build/brick --target samplerboy
+      - 'cmake -S . -B "{{.BRICK_BUILD_DIR}}" -G Ninja -DCMAKE_TOOLCHAIN_FILE="{{.BRICK_TOOLCHAIN}}" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF'
+      - 'cmake --build "{{.BRICK_BUILD_DIR}}" --target samplerboy'
 
   build-brick-arm64:
     desc: Build for Knulli from an ARM64 Linux environment
     cmds:
-      - 'cmake -S . -B build/brick-arm64-sdl2 -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF'
-      - cmake --build build/brick-arm64-sdl2 --target samplerboy
+      - 'cmake -S . -B "{{.BRICK_ARM64_BUILD_DIR}}" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF'
+      - 'cmake --build "{{.BRICK_ARM64_BUILD_DIR}}" --target samplerboy'
 
   deploy-brick:
     desc: Copy the ARM64 build to the Brick and check its libraries
     requires:
       vars: [BRICK_IP]
     cmds:
-      - 'scp ./build/brick-arm64-sdl2/samplerboy root@{{.BRICK_IP}}:/userdata/roms/ports/samplerboy/samplerboy'
+      - 'scp "{{.BRICK_ARM64_BUILD_DIR}}/samplerboy" root@{{.BRICK_IP}}:/userdata/roms/ports/samplerboy/samplerboy'
       - 'scp -r ./words root@{{.BRICK_IP}}:/userdata/roms/ports/samplerboy/'
       - 'ssh root@{{.BRICK_IP}} "chmod +x /userdata/roms/ports/samplerboy/samplerboy && ldd /userdata/roms/ports/samplerboy/samplerboy"'
 
@@ -57,13 +62,14 @@ tasks:
     desc: Format C and C++ source files
     cmds:
       - >-
-        powershell -NoProfile -Command '$ErrorActionPreference = "Stop"; Get-ChildItem src, tests -Recurse -File -Include *.c, *.cc, *.cpp, *.cxx, *.h, *.hpp | ForEach-Object { & clang-format -i --style=file $_.FullName; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }'
+        {{if eq OS "windows"}}powershell -NoProfile -Command '$ErrorActionPreference = "Stop"; Get-ChildItem src, tests -Recurse -File -Include *.c, *.cc, *.cpp, *.cxx, *.h, *.hpp | ForEach-Object { & clang-format -i --style=file $_.FullName; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }'
+        {{else}}find src tests -type f \( -name '*.c' -o -name '*.cc' -o -name '*.cpp' -o -name '*.cxx' -o -name '*.h' -o -name '*.hpp' \) -exec clang-format -i --style=file {} +{{end}}
 
   run:
-    desc: Build and run the Windows desktop simulator
+    desc: Build and run the desktop simulator
     cmds:
       - task: build
-      - '"{{.BUILD_DIR}}/{{.CONFIG}}/samplerboy.exe"'
+      - '{{if eq OS "windows"}}"{{.BUILD_DIR}}/{{.CONFIG}}/samplerboy.exe"{{else}}"{{.BUILD_DIR}}/samplerboy"{{end}}'
 
   clean:
     desc: Remove generated build outputs through CMake

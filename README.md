@@ -68,7 +68,7 @@ Hold Select and choose Save project in the global menu. New projects start with 
 
 Run the headless simulator tests with:
 
-```powershell
+```sh
 task test
 ```
 
@@ -122,6 +122,18 @@ The task uses `scp` and `ssh`, so those commands must be available on Windows. I
 
 ## Development tasks
 
-With [Task](https://taskfile.dev/) installed, run `task` to list the available commands. Task loads local settings from the ignored `.env` file; `.env.example` shows the expected `VCPKG_ROOT` and `BUILD_DIR` values. Use `task build`, `task test`, or `task run` to configure and build as needed; `task clean` removes generated build outputs through CMake, and `task rebuild` cleans and builds again. The tasks default to the Windows Visual Studio Debug configuration; pass `CONFIG=Release` (for example, `task test CONFIG=Release`) to use another configuration. The run task uses the Visual Studio build output layout. `task deploy-brick BRICK_IP=192.168.1.42` deploys the ARM64 build to a TrimUI Brick and checks its linked libraries.
+With [Task](https://taskfile.dev/) installed, run `task` to list the available commands. Task loads optional local settings from the ignored `.env` file; copy `.env.example` for the Windows vcpkg path. Linux desktop builds use `build/`; Windows desktop builds use `build/windows`. Set `BUILD_DIR` to choose another path. Brick builds use `build/brick` and `build/brick-arm64-sdl2`, and accept `BRICK_BUILD_DIR` or `BRICK_ARM64_BUILD_DIR` overrides.
 
-Install clang-format and run `task format` to format the C and C++ files in `src` and `tests` using the root `.clang-format` configuration.
+On Linux, install CMake, a C++ compiler, SDL2, SDL2_gfx, and clang-format. On Arch Linux:
+
+```sh
+sudo pacman -S --needed base-devel cmake ninja sdl2-compat sdl2_gfx clang
+```
+
+On Ubuntu or Debian:
+
+```sh
+sudo apt install cmake g++ libsdl2-dev libsdl2-gfx-dev clang-format
+```
+
+Run `task build`, `task test`, or `task run` to configure and build; `task clean` removes generated outputs through CMake, and `task rebuild` cleans and builds again. The default configuration is Debug; pass `CONFIG=Release` (for example, `task test CONFIG=Release`) to use another configuration. `task format` formats C and C++ files in `src` and `tests` using the root `.clang-format` configuration. On Linux, `task build-brick-arm64` builds the Brick executable, while `task deploy-brick BRICK_IP=192.168.1.42` copies it to the device and checks its linked libraries.

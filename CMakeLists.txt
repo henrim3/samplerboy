@@ -3,6 +3,8 @@ if(POLICY CMP0091)
     cmake_policy(SET CMP0091 NEW)
 endif()
 project(samplerboy LANGUAGES C CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 file(COPY words DESTINATION "${CMAKE_BINARY_DIR}")
 
@@ -57,6 +59,7 @@ add_executable(samplerboy
     src/audio_output.cpp
     src/screen_renderer.cpp
     src/screen_renderer_soundmaker.cpp
+    src/screen_renderer_waveform.cpp
     src/screen_renderer_sequencer.cpp
     src/screen_renderer_mixer.cpp
     src/input_mapper.cpp
