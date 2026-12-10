@@ -152,9 +152,9 @@ static int battery_percent() {
 
 static void menu_box( SDL_Renderer * renderer, float y, float height ) {
   SDL_FRect box{ 0, y, 320, height };
-  SDL_SetRenderDrawColor( renderer, 50, 60, 75, 255 );
+  draw_color( renderer, ThemeColor::Surface );
   SDL_RenderFillRect( renderer, &box );
-  SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+  draw_color( renderer, ThemeColor::Text );
 }
 
 static void settings_menu( SDL_Renderer * renderer,
@@ -240,9 +240,9 @@ void ScreenRenderer::draw_loading( SDL_Renderer * renderer,
   if ( output_width > 0 && output_height > 0 )
     SDL_SetRenderScale( renderer, output_width / 320.0f,
                         output_height / 240.0f );
-  SDL_SetRenderDrawColor( renderer, 0, 0, 0, 255 );
+  draw_color( renderer, ThemeColor::Background );
   SDL_RenderClear( renderer );
-  SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+  draw_color( renderer, ThemeColor::Text );
   constexpr int logical_width = 320;
   constexpr int character_width = 6;
   constexpr char title[] = "Loading project";
@@ -254,12 +254,12 @@ void ScreenRenderer::draw_loading( SDL_Renderer * renderer,
                        ( logical_width - label.size() * character_width ) / 2,
                        116, label.c_str() );
   SDL_FRect bar{ 40, 132, 240, 12 };
-  SDL_SetRenderDrawColor( renderer, 50, 60, 75, 255 );
+  draw_color( renderer, ThemeColor::Surface );
   SDL_RenderFillRect( renderer, &bar );
   const int step = static_cast<int>( ( SDL_GetTicks() / 8 ) % 360 );
   bar.x += step <= 180 ? step : 360 - step;
   bar.w = 60;
-  SDL_SetRenderDrawColor( renderer, 125, 190, 255, 255 );
+  draw_color( renderer, ThemeColor::Accent );
   SDL_RenderFillRect( renderer, &bar );
   SDL_SetRenderScale( renderer, 1, 1 );
   SDL_RenderPresent( renderer );
@@ -412,9 +412,9 @@ void ScreenRenderer::draw(
       _peak_samples = samples.data();
     }
   }
-  SDL_SetRenderDrawColor( renderer, 0, 0, 0, 255 );
+  draw_color( renderer, ThemeColor::Background );
   SDL_RenderClear( renderer );
-  SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+  draw_color( renderer, ThemeColor::Text );
   int output_width = 0, output_height = 0;
   SDL_GetRendererOutputSize( renderer, &output_width, &output_height );
   if ( output_width > 0 && output_height > 0 )
@@ -463,15 +463,15 @@ void ScreenRenderer::draw(
                         return static_cast<char>( std::tolower( c ) );
                       } );
       const bool project_file = extension == ".samplerboy";
-      SDL_SetRenderDrawColor( renderer, 255, project_file ? 205 : 255,
-                              project_file ? 110 : 255, 255 );
+      draw_color( renderer,
+                  project_file ? ThemeColor::Highlight : ThemeColor::Text );
       line( 30.0f + static_cast<float>( i - _file_first ) * 12,
             std::string( i == explorer.selected() ? "> " : "  " ) +
               ( entries[i].is_directory( error ) ? "[D] "
                 : project_file                   ? "[P] "
                                                  : "    " ) +
               entries[i].path().filename().u8string() );
-      SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+      draw_color( renderer, ThemeColor::Text );
     }
     if ( entries.empty() )
       line( 30, "(empty)" );
@@ -504,7 +504,7 @@ void ScreenRenderer::draw(
       }
       line( 148,
             std::filesystem::u8path( preview_path ).filename().u8string() );
-      SDL_SetRenderDrawColor( renderer, 90, 170, 230, 255 );
+      draw_color( renderer, ThemeColor::AccentMuted );
       for ( size_t x = 0; x < _file_peaks.size(); ++x ) {
         const float height = std::clamp( _file_peaks[x], 0.0f, 1.0f ) * 30;
         SDL_RenderLine( renderer, static_cast<float>( x + 4 ), 180 - height,
@@ -516,9 +516,9 @@ void ScreenRenderer::draw(
                             preview_view.begin() + preview_view.length() ) -
                 preview_view.begin() ) /
               preview_view.length() );
-      SDL_SetRenderDrawColor( renderer, 255, 220, 90, 255 );
+      draw_color( renderer, ThemeColor::Highlight );
       SDL_RenderLine( renderer, playhead, 160, playhead, 200 );
-      SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+      draw_color( renderer, ThemeColor::Text );
       line( 204, std::string( preview_playing ? "Playing" : "Paused" ) +
                    ( show_controls ? "  U/I: Zoom" : "" ) );
     }
@@ -640,7 +640,7 @@ void ScreenRenderer::draw(
                                  navigation.page() == Page::Soundmaker &&
                                  has_soundmaker;
     menu_box( renderer, 50,
-              menu == Menu::Global ? 128
+              menu == Menu::Global ? 150
               : name_keyboard_menu ? 190
               : soundmaker_menu    ? 190
                                    : 150 );
@@ -661,6 +661,10 @@ void ScreenRenderer::draw(
       for ( int i = 0; i < 5; ++i )
         line( 100.0f + i * 16,
               std::string( menu_item == i ? "> " : "  " ) + items[i] );
+      line( 180, std::string( menu_item == 5 ? "> " : "  " ) +
+                   "Theme: " + theme_name( active_theme_id() ) );
+      if ( show_controls )
+        line( 194, "Left/Right: Theme  A: Change  B: Close" );
     } else if ( menu == Menu::Settings ) {
       line( 70, "Settings" );
       settings_menu(
@@ -942,14 +946,14 @@ void ScreenRenderer::draw(
               ( sampler && id == link_item ) || id == poly_item ||
               id == sample_rate_item || id == audition_item;
             if ( disabled )
-              SDL_SetRenderDrawColor( renderer, 125, 130, 140, 255 );
+              draw_color( renderer, ThemeColor::Muted );
             line( 96.0f + ( row - first_row ) * 16,
                   std::string( !disabled && menu_item == id
                                  ? ( editable && menu_editing ? "* " : "> " )
                                  : "  " ) +
                     items[row].second );
             if ( disabled )
-              SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+              draw_color( renderer, ThemeColor::Text );
           }
         }
       } else if ( navigation.page() == Page::Chop && has_soundmaker &&
@@ -1079,9 +1083,9 @@ void ScreenRenderer::draw(
     line( 231, "Keys: WASD J/K/L/; U/I/O/P ,/." );
   if ( battery >= 0 && battery <= 10 ) {
     SDL_FRect warning{ 0, 208, 320, 16 };
-    SDL_SetRenderDrawColor( renderer, 130, 20, 20, 255 );
+    draw_color( renderer, ThemeColor::Error );
     SDL_RenderFillRect( renderer, &warning );
-    SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+    draw_color( renderer, ThemeColor::Text );
     line( 212,
           "LOW BATTERY " + std::to_string( battery ) + "% - Connect charger" );
   }

@@ -1,5 +1,6 @@
 #pragma once
 #include "sdl2_compat.h"
+#include "theme.h"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -18,6 +19,7 @@ enum class Menu {
 struct Settings {
   bool show_controls = false;
   bool autosave = true;
+  ThemeId theme = ThemeId::RetroGreenLcd;
 };
 
 inline void select_menu_item( int & item, bool & editing, int last, bool up,

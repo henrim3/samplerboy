@@ -13,6 +13,14 @@ std::filesystem::path Application::autosave_path() const {
          "Autosave.samplerboy";
 }
 
+void Application::save_settings() const {
+  std::ofstream saved_settings(
+    std::filesystem::current_path() / ".samplerboy_settings", std::ios::trunc );
+  if ( saved_settings )
+    saved_settings << settings.autosave << '\n'
+                   << static_cast<int>( settings.theme ) << '\n';
+}
+
 bool Application::playback_active() const {
   bool active = false;
   lock();
@@ -101,6 +109,10 @@ int Application::run() {
   int autosave_enabled = 1;
   if ( saved_settings >> autosave_enabled )
     settings.autosave = autosave_enabled != 0;
+  int theme_id = -1;
+  if ( saved_settings >> theme_id && theme_id >= 0 && theme_id <= 1 )
+    settings.theme = static_cast<ThemeId>( theme_id );
+  set_active_theme( settings.theme );
   std::error_code autosave_error;
   startup_autosave_available =
     std::filesystem::exists( autosave_path(), autosave_error ) &&

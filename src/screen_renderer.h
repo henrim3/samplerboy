@@ -7,6 +7,7 @@
 #include "sampler_soundmaker.h"
 #include "sdl2_compat.h"
 #include "sequence_onion.h"
+#include "theme.h"
 #include "waveform_view.h"
 #include <string>
 #include <vector>

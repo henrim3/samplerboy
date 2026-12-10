@@ -45,6 +45,7 @@ private:
   Project snapshot_project();
   bool playback_active() const;
   std::filesystem::path autosave_path() const;
+  void save_settings() const;
   void clear_autosave();
   void handle_startup_input( const InputState & controls );
   void handle_multisampler_input( const InputState & controls,

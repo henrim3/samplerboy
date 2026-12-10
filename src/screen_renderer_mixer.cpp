@@ -50,30 +50,25 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
                          const MixerLevels & meter_levels,
                          const EffectMeters & effect_meter ) {
   auto line = [&]( float y, const std::string & text ) {
-    SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+    draw_color( renderer, ThemeColor::Text );
     SDL_RenderDebugText( renderer, 4, y, text.substr( 0, 39 ).c_str() );
   };
   if ( navigation.page() == Page::EffectsMixer ) {
-    SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+    draw_color( renderer, ThemeColor::Text );
     line( 4,
           state.has_soundmaker ? "Mixer: " + state.soundmaker_name : "Mixer" );
     auto draw_meter = [&]( float x, float value ) {
       float db = value > 0 ? 20.0f * std::log10( value ) : -60.0f;
       float level = std::clamp( ( db + 60.0f ) / 60.0f, 0.0f, 1.0f );
       SDL_FRect background{ x, 55, 16, 120 };
-      SDL_SetRenderDrawColor( renderer, 45, 50, 58, 255 );
+      draw_color( renderer, ThemeColor::SurfaceDark );
       SDL_RenderFillRect( renderer, &background );
       for ( int segment = 0; segment < 20; ++segment ) {
         if ( level * 20 <= segment )
           break;
-        SDL_SetRenderDrawColor( renderer,
-                                segment >= 18   ? 235
-                                : segment >= 15 ? 230
-                                                : 70,
-                                segment >= 18   ? 80
-                                : segment >= 15 ? 200
-                                                : 195,
-                                65, 255 );
+        draw_color( renderer, segment >= 18   ? ThemeColor::PeakStrong
+                              : segment >= 15 ? ThemeColor::PeakSoft
+                                              : ThemeColor::SuccessMuted );
         SDL_FRect block{ x + 2, 169.0f - segment * 6, 12, 4 };
         SDL_RenderFillRect( renderer, &block );
       }
@@ -94,17 +89,17 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
       std::string label =
         std::string( state.mixer_item == static_cast<int>( i ) ? ">" : " " ) +
         "T" + std::to_string( i + 1 );
-      SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+      draw_color( renderer, ThemeColor::Text );
       SDL_RenderDebugText( renderer, x, 24, label.c_str() );
       if ( state.has_soundmaker && state.routed_track == i ) {
-        SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+        draw_color( renderer, ThemeColor::Text );
         SDL_RenderDebugText( renderer, x, 38, "ROUTE" );
       }
       draw_meter( x, state.track_levels[i].track_left );
       draw_meter( x + 19, state.track_levels[i].track_right );
     }
     float master_x = 4.0f + static_cast<float>( last_track - first_track ) * 61;
-    SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+    draw_color( renderer, ThemeColor::Text );
     SDL_RenderDebugText(
       renderer, master_x, 24,
       state.mixer_item == static_cast<int>( state.track_gains.size() ) ? ">M"
@@ -185,14 +180,14 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
                 " dB" );
     auto meter = [&]( float x, const char * label, float value, float max_value,
                       const std::string & reading ) {
-      SDL_SetRenderDrawColor( renderer, 45, 50, 58, 255 );
+      draw_color( renderer, ThemeColor::SurfaceDark );
       SDL_FRect background{ x, 82, 64, 104 };
       SDL_RenderFillRect( renderer, &background );
       const float height = std::clamp( value / max_value, 0.0f, 1.0f ) * 100;
-      SDL_SetRenderDrawColor( renderer, 80, 220, 125, 255 );
+      draw_color( renderer, ThemeColor::Success );
       SDL_FRect fill{ x + 3, 183 - height, 58, height };
       SDL_RenderFillRect( renderer, &fill );
-      SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+      draw_color( renderer, ThemeColor::Text );
       SDL_RenderDebugText( renderer, x, 66, label );
       SDL_RenderDebugText( renderer, x, 194, reading.c_str() );
     };
@@ -243,10 +238,10 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
       static_cast<int>( output_db ) };
     for ( size_t i = 0; i < labels.size(); ++i ) {
       const float y = 122.0f + i * 24;
-      SDL_SetRenderDrawColor( renderer, 45, 50, 58, 255 );
+      draw_color( renderer, ThemeColor::SurfaceDark );
       SDL_FRect background{ 86, y, 150, 10 };
       SDL_RenderFillRect( renderer, &background );
-      SDL_SetRenderDrawColor( renderer, 80, 220, 125, 255 );
+      draw_color( renderer, ThemeColor::Success );
       SDL_FRect fill{ 86, y, 150 * meter_values[i], 10 };
       SDL_RenderFillRect( renderer, &fill );
       if ( i == 0 ) {
@@ -255,10 +250,10 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
           std::clamp( ( state.compressor_settings.threshold_db + 60 ) / 66.0f,
                       0.0f, 1.0f ) *
             150;
-        SDL_SetRenderDrawColor( renderer, 255, 210, 70, 255 );
+        draw_color( renderer, ThemeColor::Warning );
         SDL_RenderLine( renderer, threshold_x, y - 2, threshold_x, y + 12 );
       }
-      SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+      draw_color( renderer, ThemeColor::Text );
       SDL_RenderDebugText( renderer, 4, y, labels[i].c_str() );
       SDL_RenderDebugText( renderer, 246, y,
                            ( std::to_string( meter_db[i] ) + " dB" ).c_str() );
@@ -289,25 +284,25 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
     };
     SDL_FRect graph{ graph_left, graph_top, graph_right - graph_left,
                      graph_bottom - graph_top };
-    SDL_SetRenderDrawColor( renderer, 190, 195, 205, 255 );
+    draw_color( renderer, ThemeColor::TextMuted );
     SDL_RenderDebugText( renderer, graph_left, graph_top - 9, "LIVE SPECTRUM" );
-    SDL_SetRenderDrawColor( renderer, 25, 30, 38, 255 );
+    draw_color( renderer, ThemeColor::BackgroundRaised );
     SDL_RenderFillRect( renderer, &graph );
     for ( int db : { -12, 0, 12 } ) {
       const float y =
         graph_bottom - ( db + 18 ) * ( graph_bottom - graph_top ) / 36.0f;
-      SDL_SetRenderDrawColor( renderer, db == 0 ? 100 : 55, db == 0 ? 110 : 60,
-                              db == 0 ? 125 : 68, 255 );
+      draw_color( renderer,
+                  db == 0 ? ThemeColor::MeterZero : ThemeColor::MeterOther );
       SDL_RenderLine( renderer, graph_left, y, graph_right, y );
     }
-    SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+    draw_color( renderer, ThemeColor::Text );
     SDL_RenderDebugText( renderer, 1, graph_top - 2, "+18" );
     SDL_RenderDebugText( renderer, 1, graph_bottom - 7, "-18" );
     for ( int frequency : { 20, 1000, 20000 } ) {
       const float x = frequency_x( frequency );
-      SDL_SetRenderDrawColor( renderer, 75, 82, 94, 255 );
+      draw_color( renderer, ThemeColor::GridStrong );
       SDL_RenderLine( renderer, x, graph_top, x, graph_bottom );
-      SDL_SetRenderDrawColor( renderer, 190, 195, 205, 255 );
+      draw_color( renderer, ThemeColor::TextMuted );
       const std::string label = frequency >= 1000
                                   ? std::to_string( frequency / 1000 ) + "k"
                                   : std::to_string( frequency );
@@ -322,10 +317,10 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
         displayed_spectrum[band] * ( graph_bottom - graph_top - 2 );
       SDL_FRect bar{ graph_left + band * width + 1, graph_bottom - height,
                      std::max( 1.0f, width - 2 ), height };
-      SDL_SetRenderDrawColor( renderer, 45, 115, 145, 255 );
+      draw_color( renderer, ThemeColor::AccentStrong );
       SDL_RenderFillRect( renderer, &bar );
     }
-    SDL_SetRenderDrawColor( renderer, 100, 200, 255, 255 );
+    draw_color( renderer, ThemeColor::Accent );
     float previous_x = graph_left;
     float previous_y =
       graph_bottom -
@@ -349,24 +344,23 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
     const float band_centers[]{ 55, 160, 265 };
     for ( int band = 0; band < 3; ++band ) {
       const float center = band_centers[band];
-      SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+      draw_color( renderer, ThemeColor::Text );
       SDL_RenderDebugText( renderer, center - 20, 94,
                            ( std::string( values[band] > 0 ? "+" : "" ) +
                              std::to_string( values[band] ) + " dB" )
                              .c_str() );
-      SDL_SetRenderDrawColor( renderer, 45, 50, 58, 255 );
+      draw_color( renderer, ThemeColor::SurfaceDark );
       SDL_FRect background{ center - 4, 108, 8, 54 };
       SDL_RenderFillRect( renderer, &background );
-      SDL_SetRenderDrawColor( renderer, 100, 110, 125, 255 );
+      draw_color( renderer, ThemeColor::Muted );
       SDL_RenderLine( renderer, center - 12, 135, center + 12, 135 );
-      SDL_SetRenderDrawColor( renderer, values[band] < 0 ? 95 : 80,
-                              values[band] < 0 ? 160 : 220,
-                              values[band] < 0 ? 245 : 125, 255 );
+      draw_color( renderer, values[band] < 0 ? ThemeColor::EqNegative
+                                             : ThemeColor::EqPositive );
       const float height = std::abs( values[band] ) * 2;
       SDL_FRect fill{ center - 4, values[band] < 0 ? 135.0f : 135.0f - height,
                       8, height };
       SDL_RenderFillRect( renderer, &fill );
-      SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+      draw_color( renderer, ThemeColor::Text );
       SDL_RenderDebugText(
         renderer, center - 20, 170,
         ( std::string( state.equalizer_band == band
@@ -386,7 +380,7 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
       SDL_RenderDebugText( renderer, center - 28, 188,
                            ( frequency + " " + type ).c_str() );
       const float x = frequency_x( frequencies[band] );
-      SDL_SetRenderDrawColor( renderer, 100, 200, 255, 255 );
+      draw_color( renderer, ThemeColor::Accent );
       SDL_RenderLine( renderer, x, graph_bottom - 1, x, graph_bottom + 2 );
     }
     if ( state.show_controls )
@@ -425,10 +419,10 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
       static_cast<int>( output_db ) };
     for ( size_t i = 0; i < labels.size(); ++i ) {
       const float y = 112.0f + i * 27;
-      SDL_SetRenderDrawColor( renderer, 45, 50, 58, 255 );
+      draw_color( renderer, ThemeColor::SurfaceDark );
       SDL_FRect background{ 86, y, 150, 10 };
       SDL_RenderFillRect( renderer, &background );
-      SDL_SetRenderDrawColor( renderer, 80, 220, 125, 255 );
+      draw_color( renderer, ThemeColor::Success );
       SDL_FRect fill{ 86, y, 150 * values[i], 10 };
       SDL_RenderFillRect( renderer, &fill );
       if ( i == 0 ) {
@@ -437,10 +431,10 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
           std::clamp( ( state.sidechain_settings.threshold_db + 60 ) / 66.0f,
                       0.0f, 1.0f ) *
             150;
-        SDL_SetRenderDrawColor( renderer, 255, 210, 70, 255 );
+        draw_color( renderer, ThemeColor::Warning );
         SDL_RenderLine( renderer, threshold_x, y - 2, threshold_x, y + 12 );
       }
-      SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+      draw_color( renderer, ThemeColor::Text );
       SDL_RenderDebugText( renderer, 4, y, labels[i].c_str() );
       SDL_RenderDebugText( renderer, 246, y,
                            ( std::to_string( readings[i] ) + " dB" ).c_str() );
@@ -493,13 +487,13 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
       static_cast<int>( output_db ) };
     for ( size_t i = 0; i < labels.size(); ++i ) {
       const float y = 100.0f + i * 27;
-      SDL_SetRenderDrawColor( renderer, 45, 50, 58, 255 );
+      draw_color( renderer, ThemeColor::SurfaceDark );
       SDL_FRect background{ 86, y, 150, 10 };
       SDL_RenderFillRect( renderer, &background );
-      SDL_SetRenderDrawColor( renderer, 80, 220, 125, 255 );
+      draw_color( renderer, ThemeColor::Success );
       SDL_FRect fill{ 86, y, 150 * values[i], 10 };
       SDL_RenderFillRect( renderer, &fill );
-      SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+      draw_color( renderer, ThemeColor::Text );
       SDL_RenderDebugText( renderer, 4, y, labels[i].c_str() );
       SDL_RenderDebugText( renderer, 246, y,
                            ( std::to_string( readings[i] ) + " dB" ).c_str() );
@@ -540,13 +534,13 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
       static_cast<int>( output_db ) };
     for ( size_t i = 0; i < labels.size(); ++i ) {
       const float y = 112.0f + i * 27;
-      SDL_SetRenderDrawColor( renderer, 45, 50, 58, 255 );
+      draw_color( renderer, ThemeColor::SurfaceDark );
       SDL_FRect background{ 86, y, 150, 10 };
       SDL_RenderFillRect( renderer, &background );
-      SDL_SetRenderDrawColor( renderer, 80, 220, 125, 255 );
+      draw_color( renderer, ThemeColor::Success );
       SDL_FRect fill{ 86, y, 150 * values[i], 10 };
       SDL_RenderFillRect( renderer, &fill );
-      SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+      draw_color( renderer, ThemeColor::Text );
       SDL_RenderDebugText( renderer, 4, y, labels[i].c_str() );
       SDL_RenderDebugText( renderer, 246, y,
                            ( std::to_string( readings[i] ) + " dB" ).c_str() );

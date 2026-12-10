@@ -47,7 +47,7 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
   const size_t first_beat =
     ( first_col + AudioSoundmaker::ticks_per_beat - 1 ) /
     AudioSoundmaker::ticks_per_beat * AudioSoundmaker::ticks_per_beat;
-  SDL_SetRenderDrawColor( renderer, 190, 195, 205, 255 );
+  draw_color( renderer, ThemeColor::TextMuted );
   for ( size_t col = first_beat; col < first_col + state.sequence_zoom;
         col += AudioSoundmaker::ticks_per_beat ) {
     const size_t beat = col / AudioSoundmaker::ticks_per_beat;
@@ -60,7 +60,7 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
       SDL_RenderDebugText( renderer, x, 20, label.c_str() );
     }
   }
-  SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+  draw_color( renderer, ThemeColor::Text );
   size_t loop_end = sequence_end;
   if ( loop_end < first_col + state.sequence_zoom ) {
     size_t muted_begin = std::max( loop_end, first_col );
@@ -69,7 +69,7 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
       static_cast<float>( first_col + state.sequence_zoom - muted_begin ) *
         cell,
       grid_bottom - 30.0f };
-    SDL_SetRenderDrawColor( renderer, 15, 18, 24, 255 );
+    draw_color( renderer, ThemeColor::BackgroundRaised );
     SDL_RenderFillRect( renderer, &outside );
   }
   const size_t ticks_per_sixteenth = AudioSoundmaker::ticks_per_beat / 4;
@@ -83,27 +83,17 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
          ( col % snap != 0 || snap * cell < 4 ) )
       continue;
     bool measure = col % AudioSoundmaker::ticks_per_bar == 0;
-    SDL_SetRenderDrawColor( renderer,
-                            measure               ? 160
-                            : beat                ? 75
-                            : emphasize_sixteenth ? 65
-                                                  : 45,
-                            measure               ? 160
-                            : beat                ? 85
-                            : emphasize_sixteenth ? 75
-                                                  : 50,
-                            measure               ? 170
-                            : beat                ? 100
-                            : emphasize_sixteenth ? 90
-                                                  : 60,
-                            255 );
+    draw_color( renderer, measure               ? ThemeColor::BeatMeasure
+                          : beat                ? ThemeColor::Beat
+                          : emphasize_sixteenth ? ThemeColor::BeatSixteenth
+                                                : ThemeColor::BeatMinor );
     float x = 36.0f + static_cast<float>( col - first_col ) * cell;
     SDL_RenderLine( renderer, x, 30, x, grid_bottom );
   }
   const size_t visible_rows =
     std::min( visible, state.sequence.rows > first ? state.sequence.rows - first
                                                    : size_t( 0 ) );
-  SDL_SetRenderDrawColor( renderer, 38, 44, 52, 255 );
+  draw_color( renderer, ThemeColor::SurfaceAlt );
   for ( size_t row_line = 0; row_line <= visible_rows; ++row_line ) {
     const float y = 30.0f + static_cast<float>( row_line ) * row_height;
     SDL_RenderLine( renderer, 36, y, 316, y );
@@ -122,10 +112,10 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
       35.0f + static_cast<float>( row - first ) * row_height,
       std::max( 1.0f, static_cast<float>( end - begin ) * cell - 1 ),
       event_height };
-    SDL_SetRenderDrawColor( renderer, 75, 80, 88, 255 );
+    draw_color( renderer, ThemeColor::Grid );
     SDL_RenderFillRect( renderer, &event );
   }
-  SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+  draw_color( renderer, ThemeColor::Text );
   for ( size_t row = first; row < state.sequence.rows && row < first + visible;
         ++row ) {
     std::string label = ( row == state.sequence_row ? ">" : " " );
@@ -154,11 +144,11 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
                    state.sequence.selected_events.end(),
                    std::pair<size_t, size_t>{ row, col } ) !=
         state.sequence.selected_events.end();
-      SDL_SetRenderDrawColor( renderer, selected ? 245 : 100,
-                              selected ? 205 : 190, selected ? 75 : 120, 255 );
+      draw_color( renderer, selected ? ThemeColor::Selection
+                                     : ThemeColor::SelectionMuted );
       SDL_RenderFillRect( renderer, &event );
     }
-    SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+    draw_color( renderer, ThemeColor::Text );
   }
   if ( !state.sequence.rows )
     line( 55, "No soundmakers - load a WAV" );
@@ -166,10 +156,10 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
        state.sequence.play_step < first_col + state.sequence_zoom ) {
     float x =
       36.0f + static_cast<float>( state.sequence.play_step - first_col ) * cell;
-    SDL_SetRenderDrawColor( renderer, 100, 200, 255, 255 );
+    draw_color( renderer, ThemeColor::Accent );
     SDL_RenderLine( renderer, x, 30, x, grid_bottom );
   }
-  SDL_SetRenderDrawColor( renderer, 255, 210, 70, 255 );
+  draw_color( renderer, ThemeColor::Warning );
   const bool cursor_visible =
     state.sequence.rows && state.sequence_column >= first_col &&
     state.sequence_column < first_col + state.sequence_zoom;
@@ -201,11 +191,11 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
         34.0f + static_cast<float>( first_row - first ) * row_height,
         static_cast<float>( last_column - first_column ) * cell,
         static_cast<float>( last_row - first_row + 1 ) * row_height };
-      SDL_SetRenderDrawColor( renderer, 255, 210, 70, 255 );
+      draw_color( renderer, ThemeColor::Warning );
       SDL_RenderRect( renderer, &box );
     }
   }
-  SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+  draw_color( renderer, ThemeColor::Text );
   if ( state.show_controls ) {
     line( 190, state.sequence.marquee ? "D-pad: Select  Hold A+D-pad: Move"
                : state.sequence.selected_events.empty()

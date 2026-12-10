@@ -15,9 +15,9 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
   };
   auto menu_box = [&]( float y, float height ) {
     SDL_FRect box{ 0, y, 320, height };
-    SDL_SetRenderDrawColor( renderer, 50, 60, 75, 255 );
+    draw_color( renderer, ThemeColor::Surface );
     SDL_RenderFillRect( renderer, &box );
-    SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+    draw_color( renderer, ThemeColor::Text );
   };
   auto chop_selection_lines = [&] {
     std::vector<std::string> lines;
@@ -94,7 +94,7 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
     draw_waveform_body( renderer, navigation, sound, display_view, sampler,
                         state, peaks, chop_preview );
     if ( state.cherry_pick ) {
-      SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+      draw_color( renderer, ThemeColor::Text );
       if ( state.cherry_menu ) {
         menu_box( 96, 136 );
         line( 102, "Cherry Pick" );
@@ -156,7 +156,7 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
       }
     }
     draw_waveform_playheads( renderer, display_view, state );
-    SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+    draw_color( renderer, ThemeColor::Text );
     if ( !state.cherry_pick ) {
       if ( chop_selection_page ) {
         const size_t index = state.chop_selection_index;
@@ -354,7 +354,7 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
         line( 122, state.sample_filename.empty() ? "Embedded audio"
                                                  : state.sample_filename );
         if ( range_locked )
-          SDL_SetRenderDrawColor( renderer, 125, 130, 140, 255 );
+          draw_color( renderer, ThemeColor::Muted );
         auto row = [&]( int index, const std::string & value ) {
           line( 134 + index * 12,
                 std::string( state.item == index
@@ -367,7 +367,7 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
         row( 1, "End: " + std::to_string( sound.end() ) +
                   ( range_locked ? " (single only)" : "" ) );
         if ( range_locked )
-          SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+          draw_color( renderer, ThemeColor::Text );
         row( 2,
              std::string( "Mode: " ) +
                ( state.selected_chop_settings && state.selected_chop_gate_mixed
@@ -472,15 +472,16 @@ void draw_chop_grid_screen( SDL_Renderer * renderer,
                       static_cast<float>( top + row * ( cell + gap ) ),
                       static_cast<float>( cell ), static_cast<float>( cell ) };
       if ( playing )
-        SDL_SetRenderDrawColor( renderer, 60, 145, 195, 255 );
+        draw_color( renderer, ThemeColor::AccentStrong );
       else
-        SDL_SetRenderDrawColor( renderer, 38, 48, 62, 255 );
+        draw_color( renderer, ThemeColor::SurfaceAlt );
       SDL_RenderFillRect( renderer, &tile );
       if ( state.chop_grid_cursor == index ) {
-        SDL_SetRenderDrawColor( renderer, 255, 220, 90, 255 );
+        draw_color( renderer, ThemeColor::Highlight );
         SDL_RenderRect( renderer, &tile );
       }
-      SDL_SetRenderDrawColor( renderer, 255, 255, 255, 255 );
+      draw_color( renderer,
+                  playing ? ThemeColor::Background : ThemeColor::Text );
       const std::string label = std::to_string( index + 1 );
       SDL_RenderDebugText( renderer, tile.x + 1, tile.y + 5, label.c_str() );
     }

@@ -329,13 +329,18 @@ void Application::handle_menu_input( const InputState & controls,
     } else
       menu = Menu::None;
   } else if ( menu == Menu::Global ) {
-    if ( menu_item > 4 )
+    if ( menu_item > 5 )
       menu_item = 0;
     if ( ( up || repeat_up ) && menu_item > 0 )
       --menu_item;
-    if ( ( down || repeat_down ) && menu_item < 4 )
+    if ( ( down || repeat_down ) && menu_item < 5 )
       ++menu_item;
-    if ( confirm ) {
+    if ( menu_item == 5 &&
+         ( left || right || repeat_left || repeat_right || confirm ) ) {
+      settings.theme = next_theme( settings.theme );
+      set_active_theme( settings.theme );
+      save_settings();
+    } else if ( confirm ) {
       if ( menu_item == 1 ) {
         menu = Menu::SaveProject;
         quit_after_save = false;
@@ -389,11 +394,7 @@ void Application::handle_menu_input( const InputState & controls,
         settings.show_controls = !settings.show_controls;
       else {
         settings.autosave = !settings.autosave;
-        std::ofstream saved_settings( std::filesystem::current_path() /
-                                        ".samplerboy_settings",
-                                      std::ios::trunc );
-        if ( saved_settings )
-          saved_settings << settings.autosave << '\n';
+        save_settings();
         if ( !settings.autosave ) {
           autosave_dirty = false;
           autosave_clear_pending = true;
