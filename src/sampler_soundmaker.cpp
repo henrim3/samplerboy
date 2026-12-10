@@ -641,5 +641,4 @@ void SamplerSoundmaker::select_chop( int direction ) {
     AudioSoundmaker::set_attack_ms( _chop_parameters[next - 1].attack_ms );
     AudioSoundmaker::set_release_ms( _chop_parameters[next - 1].release_ms );
   }
-  _playing = false;
 }
