@@ -61,7 +61,7 @@ void Application::handle_file_explorer_input( const InputState & controls,
           message = path.filename().u8string();
           replace_sample_pending = false;
           popup = false;
-          navigation.show_soundmaker();
+          show_soundmaker_page();
         }
       } else {
         const bool append = can_append && load_option == 0;
@@ -134,7 +134,7 @@ void Application::handle_file_explorer_input( const InputState & controls,
             popup = false;
             editing = false;
             startup_file_browser = false;
-            navigation.show_soundmaker();
+            show_soundmaker_page();
           }
         } else if ( load_option == new_sampler_option ) {
           auto added = std::make_unique<Soundmaker>();
@@ -164,7 +164,7 @@ void Application::handle_file_explorer_input( const InputState & controls,
             popup = false;
             editing = false;
             startup_file_browser = false;
-            navigation.show_soundmaker();
+            show_soundmaker_page();
           }
         }
       }
@@ -510,7 +510,7 @@ void Application::handle_file_explorer_input( const InputState & controls,
             screens.reset();
             startup_file_browser = false;
             replace_sample_pending = false;
-            navigation.show_soundmaker();
+            show_soundmaker_page();
           }
         } else if ( ext == ".wav" || ext == ".mp3" || ext == ".mp4" ||
                     ext == ".m4a" || ext == ".webm" ) {

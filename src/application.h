@@ -29,8 +29,11 @@ public:
 
 private:
   void draw_frame( SequenceView sequence );
+  void show_soundmaker_page();
   void handle_file_explorer_input( const InputState & controls,
                                    Soundmaker & current );
+  void handle_chop_grid_input( const InputState & controls,
+                               Soundmaker & current );
   void handle_bounce_input( const InputState & controls );
   void handle_effects_input( const InputState & controls );
   void handle_sequencer_input( const InputState & controls,
@@ -185,6 +188,7 @@ private:
   bool sequencer_one_shot = false;
   bool follow_playhead = false;
   bool group_edit = false;
+  size_t chop_grid_cursor = 0, chop_grid_zoom = 3;
   bool menu_editing = false;
   std::vector<bool> chop_selection;
   size_t chop_selection_index = 0;

@@ -23,9 +23,9 @@ void Application::handle_stretch_input( const InputState & controls,
       sampler_sound.apply_state( batch_original_state );
       unlock();
       batch_chop_stretch = false;
-      navigation.show( Page::Soundmaker );
+      show_soundmaker_page();
     } else {
-      navigation.show( Page::Soundmaker );
+      show_soundmaker_page();
     }
     menu_item = 0;
     menu_editing = false;
@@ -36,7 +36,7 @@ void Application::handle_stretch_input( const InputState & controls,
                 ( batch_stretch_mode == StretchMode::Beats ? 4 : 3 ) &&
               confirm ) {
     batch_chop_stretch = false;
-    navigation.show( Page::Soundmaker );
+    show_soundmaker_page();
     menu_item = 0;
     message = "Applied to selected chops";
   } else if ( confirm ) {

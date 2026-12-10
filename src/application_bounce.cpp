@@ -142,7 +142,7 @@ void Application::handle_bounce_input( const InputState & controls ) {
                 ( bounce_target == 0   ? "Sampler"
                   : bounce_target == 1 ? "Multisampler"
                                        : "Chromatic" );
-      navigation.show_soundmaker();
+      show_soundmaker_page();
     }
     menu_editing = false;
     bounce_sequence = false;

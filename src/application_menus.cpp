@@ -244,6 +244,7 @@ void Application::handle_menu_input( const InputState & controls,
           view.reset( 0 );
         }
         unlock();
+        show_soundmaker_page();
         item = 0;
         sequence_row = sequence_column = 0;
         group_edit = false;
@@ -283,6 +284,7 @@ void Application::handle_menu_input( const InputState & controls,
         view.fit( sampler_sound.start(), sampler_sound.end() );
         chop_markers.clear();
         message = "Chops deleted";
+        show_soundmaker_page();
       } else if ( delete_target == DeleteTarget::Chop ) {
         lock();
         const bool deleted =
@@ -297,6 +299,7 @@ void Application::handle_menu_input( const InputState & controls,
           chop_markers.clear();
         }
         message = deleted ? "Chop deleted" : "Chop not found";
+        show_soundmaker_page();
       } else if ( delete_target == DeleteTarget::File ) {
         explorer.delete_selected_file();
         message = explorer.message();

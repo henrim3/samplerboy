@@ -5,6 +5,7 @@
 enum class Page {
   Startup,
   Soundmaker,
+  ChopGrid,
   Chop,
   ChopSelection,
   TimeStretch,

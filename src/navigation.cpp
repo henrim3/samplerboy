@@ -46,6 +46,8 @@ const char * page_title( Page page ) {
       return "Welcome";
     case Page::Soundmaker:
       return "Soundmaker";
+    case Page::ChopGrid:
+      return "Chop Grid";
     case Page::Chop:
       return "Chop";
     case Page::TimeStretch:

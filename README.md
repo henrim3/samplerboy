@@ -38,7 +38,7 @@ In the soundmaker menu, set Voices to Mono or Poly. Poly is the default and lets
 
 In the Sampler soundmaker menu, set Sample rate to Original, 24, 12, 8, 6, 4, or 2 kHz (choices above the source rate are hidden). Lower rates hold each sample value for longer, adding the stepped, lo-fi character of older samplers while keeping pitch and playback length unchanged. The setting is saved with the project.
 
-Sampler pitch is adjustable in semitones from -24 to +24 and changes playback speed as well as pitch. On the main range, Pitch transposes all chops together. On a chop, Pitch offset adjusts that chop relative to the main pitch; new chops start at a 0-semitone offset. Press X to start the selected range from its beginning, then press X again to stop. The blue waveform playhead follows the active sample voice while it plays.
+Sampler pitch is adjustable in semitones from -24 to +24 and changes playback speed as well as pitch. On the main range, Pitch transposes all chops together. On a chop, Pitch offset adjusts that chop relative to the main pitch; new chops start at a 0-semitone offset. Press X to start the selected range from its beginning, then press X again to stop. The blue waveform playhead follows the active sample voice while it plays. Samplers with chops open on the Chop Grid: use the D-pad to choose a chop, A to open its Chop page, X to audition it, and L1/L2 to zoom the grid. Open Select and choose Main soundmaker page to return to the main range.
 
 Each soundmaker has a Gain parameter from -60 to +12 dB. Sampler ranges and individual chops, plus each multisampler or chromatic pad, keep their own gain. Edit Gain with Left/Right for 1 dB steps or Up/Down for 10 dB steps; older projects load at 0 dB.
 

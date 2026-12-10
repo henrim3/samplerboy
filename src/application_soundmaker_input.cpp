@@ -85,6 +85,7 @@ bool Application::handle_soundmaker_input( const InputState & controls,
             chop_selection.clear();
             cherry_pick = cherry_menu = cherry_menu_editing = false;
             group_edit = false;
+            show_soundmaker_page();
             item = 0;
             view.reset( current.sound().frames() );
             view.fit( current.sound().start(), current.sound().end() );

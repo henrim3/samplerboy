@@ -28,6 +28,22 @@ bool Application::playback_active() const {
   return active;
 }
 
+void Application::show_soundmaker_page() {
+  if ( tracks.soundmakers.empty() ) {
+    navigation.show( Page::Soundmaker );
+    return;
+  }
+  const auto & selected = *tracks.soundmakers[tracks.selected];
+  if ( selected.is_sampler && selected.sampler.chop_count() ) {
+    if ( selected.sampler.chop_index() )
+      chop_grid_cursor = selected.sampler.chop_index() - 1;
+    chop_grid_cursor =
+      std::min( chop_grid_cursor, selected.sampler.chop_count() - 1 );
+    navigation.show( Page::ChopGrid );
+  } else
+    navigation.show( Page::Soundmaker );
+}
+
 void Application::clear_autosave() {
   auto path = autosave_path();
   for ( const auto * suffix : { "", ".bak", ".tmp" } ) {
@@ -284,6 +300,7 @@ int Application::run() {
         if ( sdl_window_focus_lost( event ) ||
              event.type == SDL_EVENT_GAMEPAD_REMOVED ||
              ( navigation.page() != Page::Soundmaker &&
+               navigation.page() != Page::ChopGrid &&
                navigation.page() != Page::Sequencer && !lazy_chop_edit ) )
           for ( auto & maker : tracks.soundmakers )
             maker->sound().release();
@@ -313,6 +330,9 @@ int Application::run() {
           sequence_note_moved = false;
           sequence_selection.clear();
           sequence_clipboard.clear();
+          if ( navigation.page() == Page::Soundmaker ||
+               navigation.page() == Page::ChopGrid )
+            show_soundmaker_page();
           view.reset( selected.edit_sound().frames() );
           if ( sampler )
             view.fit( selected.edit_sound().start(),
@@ -325,16 +345,23 @@ int Application::run() {
         continue;
       }
       if ( !popup && !editing && menu == Menu::None && !select_control.held() &&
-           !lazy_chop_edit )
+           !lazy_chop_edit ) {
+        const Page previous_page = navigation.page();
         navigation.handle( event );
-      else if ( event.type == SDL_EVENT_KEY_UP ||
-                event.type == SDL_EVENT_GAMEPAD_BUTTON_UP ||
-                sdl_window_focus_lost( event ) ||
-                event.type == SDL_EVENT_GAMEPAD_REMOVED )
+        if ( previous_page != Page::Soundmaker &&
+             navigation.page() == Page::Soundmaker )
+          show_soundmaker_page();
+      } else if ( event.type == SDL_EVENT_KEY_UP ||
+                  event.type == SDL_EVENT_GAMEPAD_BUTTON_UP ||
+                  sdl_window_focus_lost( event ) ||
+                  event.type == SDL_EVENT_GAMEPAD_REMOVED )
         navigation.handle( event );
-      if ( navigation.page() != Page::Soundmaker )
+      if ( navigation.page() != Page::Soundmaker &&
+           navigation.page() != Page::ChopGrid )
         group_edit = false;
-      if ( cancel_save && navigation.page() == Page::Soundmaker &&
+      if ( cancel_save &&
+           ( navigation.page() == Page::Soundmaker ||
+             navigation.page() == Page::ChopGrid ) &&
            menu == Menu::None && !cherry_pick && !lazy_chop_edit &&
            has_soundmaker ) {
         if ( current.is_sampler &&
@@ -411,10 +438,12 @@ int Application::run() {
         handle_file_explorer_input( controls, current );
       } else if ( navigation.page() == Page::Chop ) {
         handle_chop_input( controls, current );
+      } else if ( navigation.page() == Page::ChopGrid ) {
+        handle_chop_grid_input( controls, current );
       } else if ( navigation.page() == Page::ChopSelection ) {
         if ( back ) {
           batch_chop_stretch = false;
-          navigation.show( Page::Soundmaker );
+          show_soundmaker_page();
           message = "Chop selection kept";
         } else if ( ( left || repeat_left ) && chop_selection_index > 0 ) {
           --chop_selection_index;
@@ -753,6 +782,7 @@ int Application::run() {
     }
     SequenceView sequence{};
     if ( navigation.page() == Page::Soundmaker ||
+         navigation.page() == Page::ChopGrid ||
          navigation.page() == Page::TimeStretch ||
          ( navigation.page() == Page::Chop && lazy_chop_edit ) ) {
       lock();

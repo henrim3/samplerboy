@@ -1,7 +1,66 @@
 #include "application.h"
+#include "chop_grid_layout.h"
 #include "sample_seeking.h"
 
 #include <algorithm>
+
+void Application::handle_chop_grid_input( const InputState & controls,
+                                          Soundmaker & current ) {
+  if ( !current.is_sampler || !current.sampler.chop_count() ) {
+    navigation.show( Page::Soundmaker );
+    return;
+  }
+  auto & sampler_sound = current.sampler;
+  const size_t count = sampler_sound.chop_count();
+  chop_grid_cursor = std::min( chop_grid_cursor, count - 1 );
+  if ( controls.back ) {
+    show_soundmaker_page();
+  } else if ( controls.zoom_in )
+    chop_grid_zoom = std::min<size_t>( 6, chop_grid_zoom + 1 );
+  else if ( controls.zoom_out && chop_grid_zoom )
+    --chop_grid_zoom;
+  else if ( ( controls.left || controls.repeat_left ) && chop_grid_cursor )
+    --chop_grid_cursor;
+  else if ( ( controls.right || controls.repeat_right ) &&
+            chop_grid_cursor + 1 < count )
+    ++chop_grid_cursor;
+  else if ( controls.up || controls.repeat_up ) {
+    const size_t columns = chop_grid_columns( chop_grid_zoom );
+    if ( chop_grid_cursor >= columns )
+      chop_grid_cursor -= columns;
+  } else if ( controls.down || controls.repeat_down ) {
+    const size_t columns = chop_grid_columns( chop_grid_zoom );
+    if ( chop_grid_cursor + columns < count )
+      chop_grid_cursor += columns;
+  }
+  if ( controls.confirm || controls.trigger ) {
+    lock();
+    const size_t target = chop_grid_cursor + 1;
+    while ( sampler_sound.chop_index() != target )
+      sampler_sound.select_chop( sampler_sound.chop_index() < target ? 1 : -1 );
+    view.reset( sampler_sound.frames() );
+    view.fit( sampler_sound.start(), sampler_sound.end() );
+    if ( controls.trigger ) {
+      const auto & region = sampler_sound.chops()[chop_grid_cursor];
+      const auto positions = sampler_sound.play_positions();
+      const bool playing_selected = std::any_of(
+        positions.begin(), positions.end(), [&]( size_t position ) {
+          return position >= region.first && position < region.second;
+        } );
+      if ( soundmaker_gated ) {
+        sampler_sound.press();
+        soundmaker_gated_target = &sampler_sound;
+      } else if ( soundmaker_one_shot || !playing_selected )
+        sampler_sound.press();
+      else
+        sampler_sound.stop_audition();
+    } else {
+      item = 0;
+      navigation.show( Page::Chop );
+    }
+    unlock();
+  }
+}
 
 void Application::handle_chop_input( const InputState & controls,
                                      Soundmaker & current ) {
@@ -91,7 +150,7 @@ void Application::handle_chop_input( const InputState & controls,
           menu_editing = chop_edit = false;
           ramp.release();
         } else {
-          navigation.show( Page::Soundmaker );
+          show_soundmaker_page();
           menu_item = 0;
           chop_markers.clear();
         }
@@ -130,6 +189,7 @@ void Application::handle_chop_input( const InputState & controls,
             chop_markers.clear();
             message = std::string( "Applied: " ) +
                       ( chop_mode == ChopMode::Equal ? "Equal" : "Transient" );
+            show_soundmaker_page();
           }
         }
       } else if ( menu_editing && menu_item == 0 &&

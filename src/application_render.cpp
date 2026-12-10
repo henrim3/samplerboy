@@ -49,6 +49,8 @@ void Application::draw_frame( SequenceView sequence ) {
   screen_state.soundmaker_one_shot = soundmaker_one_shot;
   screen_state.soundmaker_gated = soundmaker_gated;
   screen_state.sequence_row_height = sequence_row_height;
+  screen_state.chop_grid_cursor = chop_grid_cursor;
+  screen_state.chop_grid_zoom = chop_grid_zoom;
   screen_state.mixer_control = mixer_control;
   screen_state.mixer_editing = mixer_editing;
   for ( auto & bus : tracks.tracks ) {

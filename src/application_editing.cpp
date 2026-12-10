@@ -209,6 +209,7 @@ void Application::apply_lazy_chop( SamplerSoundmaker & target ) {
   chop_markers.clear();
   menu_item = 1;
   message = "Applied " + std::to_string( chop_count ) + " Lazy chops";
+  show_soundmaker_page();
 }
 
 void Application::mark_lazy_chop( SamplerSoundmaker & target ) {
