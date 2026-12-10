@@ -73,14 +73,14 @@ Project Application::snapshot_project() {
     saved.filename = maker->filename;
     saved.sound = maker->sound().state();
     saved.sample_rate = maker->sound().sample_rate();
-    saved.audio = maker->sound().samples();
+    saved.shared_audio = maker->sound().shared_samples();
     if ( maker->is_multisampler && !maker->is_chromatic )
       for ( const auto & pad : maker->multisampler.pads() ) {
         Project saved_pad;
         saved_pad.name = pad.name;
         saved_pad.sound = pad.sound.state();
         saved_pad.sample_rate = pad.sound.sample_rate();
-        saved_pad.audio = pad.sound.samples();
+        saved_pad.shared_audio = pad.sound.shared_samples();
         saved.pads.push_back( std::move( saved_pad ) );
       }
     project.soundmakers.push_back( std::move( saved ) );
@@ -164,6 +164,15 @@ void Application::handle_menu_input( const InputState & controls,
       if ( !valid_project_name( save_name ) )
         save_error = "Invalid project name";
       else {
+        const bool resume_stream =
+          stream && SDL_GetAudioDeviceStatus( stream ) == SDL_AUDIO_PLAYING;
+        const bool resume_preview_stream =
+          preview_stream &&
+          SDL_GetAudioDeviceStatus( preview_stream ) == SDL_AUDIO_PLAYING;
+        if ( resume_stream )
+          SDL_PauseAudioDevice( stream, 1 );
+        if ( resume_preview_stream )
+          SDL_PauseAudioDevice( preview_stream, 1 );
         Project project = snapshot_project();
         auto path = std::filesystem::current_path() / "projects" /
                     ( save_name + ".samplerboy" );
@@ -185,6 +194,10 @@ void Application::handle_menu_input( const InputState & controls,
             running = false;
           }
         }
+        if ( resume_preview_stream )
+          SDL_PauseAudioDevice( preview_stream, 0 );
+        if ( resume_stream )
+          SDL_PauseAudioDevice( stream, 0 );
       }
     }
     return;

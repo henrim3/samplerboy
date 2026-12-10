@@ -136,11 +136,12 @@ static void write_single( std::ostream & out, const Project & project ) {
     out << data.size() << '\n';
     out.write( data.data(), static_cast<std::streamsize>( data.size() ) );
   }
-  out << "AUDIO " << project.sample_rate << ' ' << project.audio.size() << '\n';
+  const auto & audio = project.audio_samples();
+  out << "AUDIO " << project.sample_rate << ' ' << audio.size() << '\n';
   static_assert( sizeof( float ) == 4, "Project audio requires 32-bit floats" );
   std::array<char, 64 * 1024> audio_bytes{};
   size_t bytes_used = 0;
-  for ( float value : project.audio ) {
+  for ( float value : audio ) {
     std::uint32_t bits;
     std::memcpy( &bits, &value, sizeof bits );
     for ( int i = 0; i < 4; ++i )
@@ -338,29 +339,30 @@ bool save_project( const std::filesystem::path & path, const Project & project,
                  : ( maker.pads.empty() || maker.pads.size() > 64 ) ) ) ||
            ( maker.chromatic && !maker.multisampler ) ||
            ( !maker.multisampler && !maker.pads.empty() ) ||
-           maker.audio.size() > max_samples - total ) {
+           maker.audio_samples().size() > max_samples - total ) {
         error = "Invalid soundmaker";
         return false;
       }
-      total += maker.audio.size();
+      total += maker.audio_samples().size();
       for ( const auto & pad : maker.pads ) {
         if ( pad.sampler || pad.multisampler ||
-             pad.audio.size() > max_samples - total ) {
+             pad.audio_samples().size() > max_samples - total ) {
           error = "Invalid multisampler pad";
           return false;
         }
-        total += pad.audio.size();
+        total += pad.audio_samples().size();
       }
     }
   }
-  if ( project.audio.size() > max_samples || project.audio.size() % 2 ||
+  const auto & audio = project.audio_samples();
+  if ( audio.size() > max_samples || audio.size() % 2 ||
        project.sample_rate < 1 || project.sample_rate > 384000 ||
        project.track_db < -60 || project.track_db > 12 ||
        project.master_db < -60 || project.master_db > 12 ) {
     error = "Invalid audio or audio exceeds 1 GiB";
     return false;
   }
-  for ( float sample : project.audio )
+  for ( float sample : audio )
     if ( !std::isfinite( sample ) ) {
       error = "Audio contains non-finite samples";
       return false;

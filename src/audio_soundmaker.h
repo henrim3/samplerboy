@@ -246,6 +246,9 @@ public:
   const std::vector<float> & samples() const {
     return *_samples;
   }
+  std::shared_ptr<const std::vector<float>> shared_samples() const {
+    return _samples;
+  }
   const std::vector<SampleRegion> & cherry_regions() const {
     return _cherry_regions;
   }

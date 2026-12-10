@@ -8,3 +8,4 @@
 - add sound pool
 - add reverb
 - add clock
+- add pad mixer page

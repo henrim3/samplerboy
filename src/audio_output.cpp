@@ -67,7 +67,7 @@ bool load_project_sound( const Project & project, AudioSoundmaker & sound,
   SDL_AudioSpec format{};
   std::vector<float> samples;
   if ( project.embedded ) {
-    samples = project.audio;
+    samples = project.audio_samples();
     format.freq = project.sample_rate;
     format.format = AUDIO_F32SYS;
     format.channels = 2;

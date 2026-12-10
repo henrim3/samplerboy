@@ -13,6 +13,21 @@ std::filesystem::path Application::autosave_path() const {
          "Autosave.samplerboy";
 }
 
+bool Application::playback_active() const {
+  bool active = false;
+  lock();
+  for ( const auto & maker : tracks.soundmakers )
+    active |=
+      maker->sound().transport_playing() || maker->sound().sample_playing();
+  unlock();
+  if ( preview_stream ) {
+    SDL_LockAudioDevice( preview_stream );
+    active |= preview_sound.sample_playing();
+    SDL_UnlockAudioDevice( preview_stream );
+  }
+  return active;
+}
+
 void Application::clear_autosave() {
   auto path = autosave_path();
   for ( const auto * suffix : { "", ".bak", ".tmp" } ) {
@@ -799,16 +814,21 @@ int Application::run() {
     }
     if ( settings.autosave && autosave_dirty && !autosave_job.valid() &&
          now - autosave_last_change >= 15000 &&
-         now - autosave_last_write >= 60000 ) {
-      Project snapshot = snapshot_project();
-      const auto path = autosave_path();
-      autosave_job_revision = autosave_revision;
-      autosave_job = std::async(
-        std::launch::async, [snapshot = std::move( snapshot ), path]() mutable {
-          std::string error;
-          save_project( path, snapshot, error );
-          return error;
-        } );
+         now - autosave_last_write >= 60000 &&
+         now - autosave_last_playback_check >= 250 ) {
+      autosave_last_playback_check = now;
+      if ( !playback_active() ) {
+        Project snapshot = snapshot_project();
+        const auto path = autosave_path();
+        autosave_job_revision = autosave_revision;
+        autosave_job =
+          std::async( std::launch::async,
+                      [snapshot = std::move( snapshot ), path]() mutable {
+                        std::string error;
+                        save_project( path, snapshot, error );
+                        return error;
+                      } );
+      }
     }
   }
   if ( autosave_job.valid() ) {

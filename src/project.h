@@ -3,6 +3,7 @@
 #include "mixer.h"
 #include <array>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -15,6 +16,7 @@ struct Project {
   bool embedded = true;
   int sample_rate = 48000;
   std::vector<float> audio;
+  std::shared_ptr<const std::vector<float>> shared_audio;
   int track_db = 0, master_db = 0;
   bool multi = false;
   size_t selected = 0, route = 0, group = 0;
@@ -43,6 +45,10 @@ struct Project {
   std::vector<Project> pads;
   std::string name;
   std::string filename;
+
+  const std::vector<float> & audio_samples() const {
+    return shared_audio ? *shared_audio : audio;
+  }
 };
 
 bool save_project( const std::filesystem::path & path, const Project & project,

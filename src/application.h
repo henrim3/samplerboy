@@ -39,6 +39,7 @@ private:
                            const SequenceEvents & before );
   void reset_project();
   Project snapshot_project();
+  bool playback_active() const;
   std::filesystem::path autosave_path() const;
   void clear_autosave();
   void handle_startup_input( const InputState & controls );
@@ -216,7 +217,8 @@ private:
   Settings settings;
   std::future<std::string> autosave_job;
   std::uint64_t autosave_revision = 0, autosave_job_revision = 0;
-  Uint32 autosave_last_change = 0, autosave_last_write = 0;
+  Uint32 autosave_last_change = 0, autosave_last_write = 0,
+         autosave_last_playback_check = 0;
   bool autosave_dirty = false, autosave_clear_pending = false;
   bool startup_autosave_available = false;
   int menu_item = 0;
