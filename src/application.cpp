@@ -261,8 +261,6 @@ int Application::run() {
       } else if ( select_up && navigation.page() != Page::Startup &&
                   !lazy_chop_edit && navigation.page() != Page::TimeStretch &&
                   select_control.release( SDL_GetTicks(), menu ) ) {
-        if ( navigation.page() == Page::ChopGrid && menu == Menu::Page )
-          menu = Menu::None;
         if ( chop_edit )
           chop_count = previous_chop_count;
         chop_edit = false;

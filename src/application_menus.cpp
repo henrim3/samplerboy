@@ -329,18 +329,13 @@ void Application::handle_menu_input( const InputState & controls,
     } else
       menu = Menu::None;
   } else if ( menu == Menu::Global ) {
-    if ( menu_item > 5 )
+    if ( menu_item > 4 )
       menu_item = 0;
     if ( ( up || repeat_up ) && menu_item > 0 )
       --menu_item;
-    if ( ( down || repeat_down ) && menu_item < 5 )
+    if ( ( down || repeat_down ) && menu_item < 4 )
       ++menu_item;
-    if ( menu_item == 5 &&
-         ( left || right || repeat_left || repeat_right || confirm ) ) {
-      settings.theme = next_theme( settings.theme );
-      set_active_theme( settings.theme );
-      save_settings();
-    } else if ( confirm ) {
+    if ( confirm ) {
       if ( menu_item == 1 ) {
         menu = Menu::SaveProject;
         quit_after_save = false;
@@ -387,9 +382,14 @@ void Application::handle_menu_input( const InputState & controls,
       }
     }
   } else if ( menu == Menu::Settings ) {
-    select_menu_item( menu_item, menu_editing, 1, up || repeat_up,
+    select_menu_item( menu_item, menu_editing, 2, up || repeat_up,
                       down || repeat_down, confirm );
-    if ( menu_editing && ( left || right ) ) {
+    if ( menu_editing && menu_item == 2 &&
+         ( left || right || repeat_left || repeat_right ) ) {
+      settings.theme = next_theme( settings.theme );
+      set_active_theme( settings.theme );
+      save_settings();
+    } else if ( menu_editing && ( left || right ) ) {
       if ( menu_item == 0 )
         settings.show_controls = !settings.show_controls;
       else {

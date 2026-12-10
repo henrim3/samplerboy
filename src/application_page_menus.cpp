@@ -21,7 +21,17 @@ void Application::handle_page_menu_input( const InputState & controls,
   auto & mixer = *tracks.tracks[0];
   AudioSoundmaker & sound = timeline;
   AudioSoundmaker & edit_sound = current.edit_sound();
-  if ( navigation.page() == Page::ChopSelection ) {
+  if ( navigation.page() == Page::ChopGrid ||
+       navigation.page() == Page::MultiSamplerGrid ) {
+    const int mode = soundmaker_gated ? 2 : soundmaker_one_shot ? 1 : 0;
+    select_menu_item( menu_item, menu_editing, 0, up || repeat_up,
+                      down || repeat_down, confirm );
+    if ( menu_editing && ( left || right || repeat_left || repeat_right ) ) {
+      const int next = ( mode + ( right || repeat_right ? 1 : 2 ) ) % 3;
+      soundmaker_one_shot = next == 1;
+      soundmaker_gated = next == 2;
+    }
+  } else if ( navigation.page() == Page::ChopSelection ) {
     menu_item = std::min( menu_item, 2 );
     if ( !menu_editing && ( up || repeat_up ) && menu_item > 0 )
       --menu_item;

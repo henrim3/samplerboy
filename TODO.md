@@ -16,4 +16,3 @@
 - reuse thing for parameter (fix theme)
 - add reverse
 - better soundmaker, sequence switchers
-- sound cuts out when moving cursor on chops grid page and switching soundmakers

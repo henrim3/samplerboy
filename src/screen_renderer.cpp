@@ -665,16 +665,15 @@ void ScreenRenderer::draw(
       for ( int i = 0; i < 5; ++i )
         line( 100.0f + i * 16,
               std::string( menu_item == i ? "> " : "  " ) + items[i] );
-      line( 180, std::string( menu_item == 5 ? "> " : "  " ) +
-                   "Theme: " + theme_name( active_theme_id() ) );
       if ( show_controls )
-        line( 194, "Left/Right: Theme  A: Change  B: Close" );
+        line( 180, "A: Select  B: Close" );
     } else if ( menu == Menu::Settings ) {
       line( 70, "Settings" );
       settings_menu(
         renderer,
         { std::string( "Show controls: " ) + ( show_controls ? "On" : "Off" ),
-          std::string( "Autosave: " ) + ( state.autosave ? "On" : "Off" ) },
+          std::string( "Autosave: " ) + ( state.autosave ? "On" : "Off" ),
+          std::string( "Theme: " ) + theme_name( active_theme_id() ) },
         menu_item, 0, menu_editing, show_controls );
     } else if ( name_keyboard_menu ) {
       line( 56,
@@ -711,6 +710,14 @@ void ScreenRenderer::draw(
       line( 70, std::string( navigation.title() ) + " menu" );
       if ( navigation.page() == Page::ChopSelection ) {
         settings_menu( renderer, { "Select all", "Clear selection", "Done" },
+                       menu_item, 0, menu_editing, show_controls );
+      } else if ( navigation.page() == Page::ChopGrid ||
+                  navigation.page() == Page::MultiSamplerGrid ) {
+        settings_menu( renderer,
+                       { std::string( "Audition: " ) +
+                         ( state.soundmaker_gated      ? "Gated"
+                           : state.soundmaker_one_shot ? "One shot"
+                                                       : "Play/Pause" ) },
                        menu_item, 0, menu_editing, show_controls );
       } else if ( navigation.page() == Page::FileExplorer ) {
         const char * names[] = { "Alphabetical", "Created", "Updated",
