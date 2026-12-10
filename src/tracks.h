@@ -70,6 +70,14 @@ public:
   size_t next_sampler_group() const;
   size_t sampler_group_size( size_t group ) const;
   void render( float * output, size_t frames, int rate );
+  void set_metronome_mode( MetronomeMode mode );
+  MetronomeMode metronome_mode() const {
+    return _metronome_mode;
+  }
+  void set_metronome_volume( int volume );
+  int metronome_volume() const {
+    return _metronome_volume;
+  }
   void toggle_transport();
   void adjust_tempo( int delta );
   void adjust_sequence_bars( int delta );
@@ -78,4 +86,6 @@ public:
 
 private:
   std::array<std::array<float, 1024>, 64> _sidechain_buses{};
+  MetronomeMode _metronome_mode = MetronomeMode::Off;
+  int _metronome_volume = 100;
 };

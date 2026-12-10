@@ -603,11 +603,34 @@ void AudioSoundmaker::adjust_sequence_bars( int delta ) {
     _event_ticks = 0;
   }
 }
+
+void AudioSoundmaker::render_metronome( float * output, int output_rate ) {
+  if ( !_transport )
+    return;
+  if ( _metronome && ( _phase == 0 || _trigger_step ) &&
+       _sequence_step % ticks_per_beat == 0 ) {
+    _click_elapsed = 0;
+    _click_remaining = static_cast<size_t>( output_rate * 0.012 );
+    _click_downbeat = _sequence_step == 0;
+  }
+  if ( !_click_remaining )
+    return;
+  const double elapsed = static_cast<double>( _click_elapsed++ ) / output_rate;
+  const double frequency = _click_downbeat ? 1760.0 : 1320.0;
+  const float click = static_cast<float>(
+    std::sin( 2.0 * 3.141592653589793 * frequency * elapsed ) *
+    std::exp( -elapsed * 320.0 ) * 0.24 * _metronome_volume / 100.0 );
+  output[0] += click;
+  output[1] += click;
+  --_click_remaining;
+}
+
 void AudioSoundmaker::render( float * output, size_t count, int output_rate ) {
   if ( output_rate <= 0 )
     output_rate = _sample_rate;
   std::fill_n( output, count * 2, 0.0f );
   for ( size_t i = 0; i < count; ++i ) {
+    render_metronome( output + 2 * i, output_rate );
     if ( _transport && ( _phase == 0 || _trigger_step ) ) {
       _trigger_step = false;
       if ( _event_ticks && --_event_ticks == 0 ) {

@@ -8,6 +8,8 @@
 #include <utility>
 #include <vector>
 
+enum class MetronomeMode { Off, Rec, PlayAndRec };
+
 using SampleRegion = std::pair<size_t, size_t>;
 inline constexpr size_t max_sequence_rows = 128;
 using SequenceEvents =
@@ -164,6 +166,12 @@ public:
   virtual void toggle_transport();
   void stop_transport_preserving_voices();
   void sync_transport( const AudioSoundmaker & other );
+  void set_metronome( bool enabled ) {
+    _metronome = enabled;
+  }
+  void set_metronome_volume( int volume ) {
+    _metronome_volume = std::clamp( volume, 0, 100 );
+  }
   virtual void stop() {
     _playing = _transport = _trigger_step = false;
     _event_ticks = 0;
@@ -262,6 +270,7 @@ public:
   }
 
 protected:
+  void render_metronome( float * output, int output_rate );
   struct Voice {
     double position = 0, pitch_rate = 1, playback_rate = 1;
     double elapsed = 0;
@@ -329,7 +338,11 @@ protected:
   std::vector<SequenceEvents> _sequences{ 1 };
   size_t _active_sequence = 0;
   std::vector<SampleRegion> _cherry_regions;
-  bool _transport = false, _trigger_step = false;
+  bool _transport = false, _trigger_step = false, _metronome = false;
+  int _metronome_volume = 100;
+  bool _click_downbeat = false;
+  size_t _click_elapsed = 0;
+  size_t _click_remaining = 0;
   size_t _sequence_step = 0;
   size_t _event_ticks = 0;
   unsigned long long _phase = 0;

@@ -14,6 +14,8 @@
 
 struct SequenceView {
   bool playing;
+  MetronomeMode metronome = MetronomeMode::Off;
+  int metronome_volume = 100;
   bool sample_playing;
   bool gated_audition;
   bool one_shot_audition = false;

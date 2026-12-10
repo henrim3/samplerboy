@@ -884,6 +884,8 @@ int Application::run() {
     if ( navigation.page() == Page::Sequencer ) {
       lock();
       sequence.playing = sound.transport_playing();
+      sequence.metronome = tracks.metronome_mode();
+      sequence.metronome_volume = tracks.metronome_volume();
       sequence.gated_audition = gated_audition;
       sequence.one_shot_audition = sequencer_one_shot;
       sequence.follow_playhead = follow_playhead;

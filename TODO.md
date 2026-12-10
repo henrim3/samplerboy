@@ -9,10 +9,15 @@
 - add reverb
 - add clock
 - add pad mixer page (grid)
-- add metronome
 - add chop note labelling
 - switch track solo/mute to r1 + a/b shortcuts
 - add sample finder
-- reuse thing for parameter (fix theme)
 - add reverse
 - better soundmaker, sequence switchers
+- add live sequence
+- select row with r1 + a
+- default sequencer zoom to fit whole sequence
+- organize sequencer menu into submenus
+- make sure every soundmaker shares sequence
+- per chop mute group
+- unify sampler and multisampler

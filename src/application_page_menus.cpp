@@ -113,10 +113,19 @@ void Application::handle_page_menu_input( const InputState & controls,
       }
     }
   } else if ( navigation.page() == Page::Sequencer ) {
+    if ( menu_item == 14 ) {
+      if ( confirm ) {
+        menu = Menu::SequencerMetronome;
+        menu_item = 0;
+        menu_editing = false;
+      } else if ( !menu_editing && ( up || repeat_up ) )
+        --menu_item;
+      return;
+    }
     if ( menu_item >= 5 ) {
       if ( !menu_editing && ( up || repeat_up ) && menu_item > 0 )
         --menu_item;
-      if ( !menu_editing && ( down || repeat_down ) && menu_item < 13 )
+      if ( !menu_editing && ( down || repeat_down ) && menu_item < 14 )
         ++menu_item;
       if ( confirm && !menu_editing && menu_item == 13 && has_soundmaker ) {
         const Uint32 now = SDL_GetTicks();

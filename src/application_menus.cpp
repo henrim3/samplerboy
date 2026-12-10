@@ -314,6 +314,39 @@ void Application::handle_menu_input( const InputState & controls,
     }
     return;
   }
+  if ( menu == Menu::SequencerMetronome ) {
+    if ( back ) {
+      if ( menu_editing )
+        menu_editing = false;
+      else {
+        menu = Menu::Page;
+        menu_item = 14;
+      }
+    } else {
+      select_menu_item( menu_item, menu_editing, 1, up || repeat_up,
+                        down || repeat_down, confirm );
+      if ( menu_editing && menu_item == 0 &&
+           ( left || right || repeat_left || repeat_right ) ) {
+        lock();
+        const int mode = static_cast<int>( tracks.metronome_mode() );
+        tracks.set_metronome_mode( static_cast<MetronomeMode>(
+          ( mode + ( right || repeat_right ? 1 : 2 ) ) % 3 ) );
+        unlock();
+      } else if ( menu_editing && menu_item == 1 ) {
+        const int delta = right || repeat_right ? 5
+                          : left || repeat_left ? -5
+                          : up || repeat_up     ? 10
+                          : down || repeat_down ? -10
+                                                : 0;
+        if ( delta ) {
+          lock();
+          tracks.set_metronome_volume( tracks.metronome_volume() + delta );
+          unlock();
+        }
+      }
+    }
+    return;
+  }
   if ( back && chop_edit ) {
     chop_count = previous_chop_count;
     chop_edit = false;

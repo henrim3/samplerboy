@@ -48,6 +48,11 @@ bool Tracks::delete_selected_soundmaker() {
   soundmakers[selected]->sound().stop();
   soundmakers.erase( soundmakers.begin() +
                      static_cast<std::ptrdiff_t>( selected ) );
+  if ( selected == 0 && !soundmakers.empty() )
+    soundmakers.front()->sound().set_metronome( _metronome_mode ==
+                                                MetronomeMode::PlayAndRec );
+  if ( selected == 0 && !soundmakers.empty() )
+    soundmakers.front()->sound().set_metronome_volume( _metronome_volume );
   if ( selected >= soundmakers.size() && !soundmakers.empty() )
     --selected;
   return true;
@@ -56,8 +61,26 @@ bool Tracks::delete_selected_soundmaker() {
 void Tracks::add_soundmaker( std::unique_ptr<Soundmaker> soundmaker ) {
   if ( !soundmakers.empty() )
     soundmaker->sound().sync_transport( soundmakers.front()->sound() );
+  else
+    soundmaker->sound().set_metronome( _metronome_mode ==
+                                       MetronomeMode::PlayAndRec );
+  if ( soundmakers.empty() )
+    soundmaker->sound().set_metronome_volume( _metronome_volume );
   soundmakers.push_back( std::move( soundmaker ) );
   selected = soundmakers.size() - 1;
+}
+
+void Tracks::set_metronome_mode( MetronomeMode mode ) {
+  _metronome_mode = mode;
+  if ( !soundmakers.empty() )
+    soundmakers.front()->sound().set_metronome( mode ==
+                                                MetronomeMode::PlayAndRec );
+}
+
+void Tracks::set_metronome_volume( int volume ) {
+  _metronome_volume = std::clamp( volume, 0, 100 );
+  if ( !soundmakers.empty() )
+    soundmakers.front()->sound().set_metronome_volume( _metronome_volume );
 }
 
 bool Tracks::select_soundmaker( int direction ) {

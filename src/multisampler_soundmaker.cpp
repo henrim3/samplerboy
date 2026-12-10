@@ -96,6 +96,7 @@ void MultiSamplerSoundmaker::render( float * output, size_t count,
     entry.sound.set_tempo( _tempo );
   float sample[2];
   for ( size_t i = 0; i < count; ++i ) {
+    render_metronome( output + 2 * i, output_rate );
     if ( _transport && ( _phase == 0 || _trigger_step ) ) {
       _trigger_step = false;
       for ( size_t row = 0; row < _pads.size(); ++row ) {

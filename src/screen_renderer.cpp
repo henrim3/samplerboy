@@ -675,6 +675,19 @@ void ScreenRenderer::draw(
           std::string( "Autosave: " ) + ( state.autosave ? "On" : "Off" ),
           std::string( "Theme: " ) + theme_name( active_theme_id() ) },
         menu_item, 0, menu_editing, show_controls );
+    } else if ( menu == Menu::SequencerMetronome ) {
+      line( 70, "Metronome" );
+      const std::string mode = sequence.metronome == MetronomeMode::Off ? "Off"
+                               : sequence.metronome == MetronomeMode::Rec
+                                 ? "Rec"
+                                 : "Play & Rec";
+      settings_menu(
+        renderer,
+        { "Mode: " + mode,
+          "Volume: " + std::to_string( sequence.metronome_volume ) + "%" },
+        menu_item, 0, menu_editing, show_controls, true,
+        menu_item == 0 && menu_editing ? "A/B: Done  Left/Right: Change"
+                                       : nullptr );
     } else if ( name_keyboard_menu ) {
       line( 56,
             menu == Menu::SaveProject ? "Save project" : "Rename soundmaker" );
@@ -771,12 +784,19 @@ void ScreenRenderer::draw(
               ? "Append to sequence " +
                   std::to_string( sequence.append_target + 1 )
               : "Append to sequence...",
-            "Tap tempo" },
+            "Tap tempo",
+            std::string( "Metronome: " ) +
+              ( sequence.metronome == MetronomeMode::Off   ? "Off"
+                : sequence.metronome == MetronomeMode::Rec ? "Rec"
+                                                           : "Play & Rec" ) +
+              " >" },
           menu_item,
           static_cast<int>(
-            first_menu_row( "sequencer-menu", menu_item, 14, 4 ) ),
+            first_menu_row( "sequencer-menu", menu_item, 15, 4 ) ),
           menu_editing, show_controls, true,
-          menu_item == 13 ? "A: Tap  Up/Down: Select" : nullptr );
+          menu_item == 13   ? "A: Tap  Up/Down: Select"
+          : menu_item == 14 ? "A: Open  Up/Down: Select"
+                            : nullptr );
       } else if ( navigation.page() == Page::EffectsMixer ) {
         line( 96, std::string( menu_item == 0 ? "> " : "  " ) +
                     ( track_gains.size() < 64

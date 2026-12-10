@@ -10,6 +10,7 @@ enum class Menu {
   Page,
   Global,
   Settings,
+  SequencerMetronome,
   SaveProject,
   RenameSoundmaker,
   QuitProject,
