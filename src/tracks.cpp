@@ -62,6 +62,9 @@ void Tracks::add_soundmaker( std::unique_ptr<Soundmaker> soundmaker ) {
   const size_t active = soundmakers.empty()
                           ? soundmaker->sound().sequence_index()
                           : soundmakers[selected]->sound().sequence_index();
+  const bool needs_active_sequence =
+    active >= soundmaker->sound().sequence_count();
+  const SequenceEvents initial_sequence = soundmaker->sound().sequence_state();
   if ( !soundmakers.empty() ) {
     soundmaker->sound().sync_transport( soundmakers.front()->sound() );
   } else
@@ -72,6 +75,8 @@ void Tracks::add_soundmaker( std::unique_ptr<Soundmaker> soundmaker ) {
   soundmakers.push_back( std::move( soundmaker ) );
   selected = soundmakers.size() - 1;
   synchronize_sequences( active );
+  if ( needs_active_sequence )
+    soundmakers.back()->sound().set_sequence_state( initial_sequence );
 }
 
 void Tracks::synchronize_sequences() {

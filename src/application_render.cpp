@@ -3,6 +3,10 @@
 #include <array>
 
 void Application::draw_frame( SequenceView sequence ) {
+  sequence.step_edit = sequence_step_edit;
+  sequence.step_edit_column = sequence_step_edit_column;
+  sequence.step_edit_cursor = sequence_step_edit_cursor;
+  sequence.step_edit_chops = sequence_step_edit_chops;
   Soundmaker & current = tracks.soundmakers.empty()
                            ? empty_soundmaker
                            : *tracks.soundmakers[tracks.selected];

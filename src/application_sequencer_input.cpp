@@ -1,4 +1,5 @@
 #include "application.h"
+#include "chop_grid_layout.h"
 #include "sequencer_controls.h"
 #include <algorithm>
 #include <cmath>
@@ -15,6 +16,73 @@ void Application::save_sequence_undo( AudioSoundmaker & sound,
   sequence_undo_available = true;
 }
 
+void Application::handle_sequence_step_edit_input( const InputState & controls,
+                                                   Soundmaker & current ) {
+  if ( !current.is_sampler || !current.sampler.chop_count() ) {
+    sequence_step_edit = false;
+    return;
+  }
+  auto & sound = current.sound();
+  const size_t count = current.sampler.chop_count();
+  sequence_step_edit_cursor = std::min( sequence_step_edit_cursor, count - 1 );
+  if ( controls.back || controls.f2 ) {
+    lock();
+    bool overlap = false;
+    for ( size_t row = 0; row < count; ++row ) {
+      if ( sound.event_length( row, sequence_step_edit_column ) )
+        sound.remove_event( row, sequence_step_edit_column );
+      if ( !sequence_step_edit_chops[row] )
+        continue;
+      const size_t old_length =
+        row < sequence_step_edit_before.size() &&
+            sequence_step_edit_column < sequence_step_edit_before[row].size()
+          ? sequence_step_edit_before[row][sequence_step_edit_column]
+          : 0;
+      const size_t length =
+        old_length ? old_length : snap_options[snap_index].ticks;
+      if ( !sound.place_event( row, sequence_step_edit_column ) ) {
+        overlap = true;
+        continue;
+      }
+      sound.resize_event( row, sequence_step_edit_column, length );
+    }
+    save_sequence_undo( sound, sequence_step_edit_before );
+    unlock();
+    sequence_step_edit = false;
+    if ( overlap )
+      message = "Overlapping chops were skipped";
+    return;
+  }
+  if ( ( controls.left || controls.repeat_left ) && sequence_step_edit_cursor )
+    --sequence_step_edit_cursor;
+  else if ( ( controls.right || controls.repeat_right ) &&
+            sequence_step_edit_cursor + 1 < count )
+    ++sequence_step_edit_cursor;
+  else if ( ( controls.up || controls.repeat_up ) &&
+            sequence_step_edit_cursor >= chop_grid_columns )
+    sequence_step_edit_cursor -= chop_grid_columns;
+  else if ( ( controls.down || controls.repeat_down ) &&
+            sequence_step_edit_cursor + chop_grid_columns < count )
+    sequence_step_edit_cursor += chop_grid_columns;
+  else if ( controls.confirm )
+    sequence_step_edit_chops[sequence_step_edit_cursor] =
+      !sequence_step_edit_chops[sequence_step_edit_cursor];
+  else if ( controls.y ) {
+    const bool select_all =
+      std::find( sequence_step_edit_chops.begin(),
+                 sequence_step_edit_chops.end(),
+                 false ) != sequence_step_edit_chops.end();
+    std::fill( sequence_step_edit_chops.begin(), sequence_step_edit_chops.end(),
+               select_all );
+  } else if ( controls.trigger ) {
+    lock();
+    sound.audition( sequence_step_edit_cursor, gated_audition,
+                    sequencer_one_shot );
+    audition_held = true;
+    unlock();
+  }
+}
+
 void Application::handle_sequencer_input( const InputState & controls,
                                           Soundmaker & current ) {
   const bool up = controls.up, down = controls.down, left = controls.left,
@@ -24,6 +92,44 @@ void Application::handle_sequencer_input( const InputState & controls,
              zoom_in = controls.zoom_in, zoom_out = controls.zoom_out;
   const std::uint64_t input = controls.id;
   AudioSoundmaker & sound = current.sound();
+  if ( ( controls.focus_lost || controls.gamepad_removed ||
+         controls.confirm_up ) &&
+       sequence_hold_undo_active ) {
+    lock();
+    sequence_hold_undo_active = false;
+    if ( sequence_hold_sound == &sound &&
+         sequence_hold_index == sound.sequence_index() )
+      save_sequence_undo( sound, sequence_hold_before );
+    unlock();
+  }
+  if ( sequence_step_edit ) {
+    handle_sequence_step_edit_input( controls, current );
+    return;
+  }
+  if ( controls.f2 ) {
+    if ( current.is_sampler && current.sampler.chop_count() ) {
+      lock();
+      const auto event = sequence_event_at(
+        sound, sequence_row, sequence_column, snap_options[snap_index].ticks );
+      if ( event.first < sound.sequence_rows() )
+        sequence_column = event.second;
+      sequence_step_edit_column = sequence_column;
+      sequence_step_edit_before = sound.sequence_state();
+      sequence_step_edit_chops.assign( current.sampler.chop_count(), false );
+      for ( size_t row = 0; row < sequence_step_edit_chops.size(); ++row )
+        sequence_step_edit_chops[row] =
+          sound.event_length( row, sequence_step_edit_column ) != 0;
+      sequence_step_edit_cursor =
+        sequence_row < sequence_step_edit_chops.size() ? sequence_row : 0;
+      sequence_marquee = sequence_move_held = sequence_note_move = false;
+      sequence_note_moved = event_drag = false;
+      sequence_selection.clear();
+      sequence_step_edit = true;
+      unlock();
+    } else
+      message = "Step edit needs sampler chops";
+    return;
+  }
   if ( ( controls.focus_lost || controls.gamepad_removed ) &&
        sequence_hold_undo_active ) {
     lock();

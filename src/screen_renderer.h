@@ -30,6 +30,9 @@ struct SequenceView {
   std::vector<std::pair<size_t, size_t>> selected_events;
   bool marquee = false;
   size_t marquee_row = 0, marquee_column = 0;
+  bool step_edit = false;
+  size_t step_edit_column = 0, step_edit_cursor = 0;
+  std::vector<bool> step_edit_chops;
 };
 
 struct ScreenState {

@@ -143,6 +143,10 @@ InputState InputMapper::map( const SDL_Event & event ) {
                ( event.type == SDL_EVENT_GAMEPAD_BUTTON_UP &&
                  event.cbutton.button == SDL_GAMEPAD_BUTTON_NORTH );
   input.cancel_save = input.y;
+  input.f1 = action( SDLK_N, SDL_GAMEPAD_BUTTON_MISC1 ) ||
+             ( input.keydown && event.key.keysym.sym == SDLK_F1 );
+  input.f2 = action( SDLK_M, SDL_GAMEPAD_BUTTON_PADDLE1 ) ||
+             ( input.keydown && event.key.keysym.sym == SDLK_F2 );
   input.start = action( SDLK_UNKNOWN, SDL_GAMEPAD_BUTTON_START );
   input.select = action( SDLK_UNKNOWN, SDL_GAMEPAD_BUTTON_BACK );
   input.select_up =

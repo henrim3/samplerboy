@@ -247,7 +247,8 @@ int Application::run() {
           sequence_note_moved = false;
         }
       }
-      if ( select && navigation.page() != Page::Startup && !lazy_chop_edit &&
+      if ( select && !sequence_step_edit &&
+           navigation.page() != Page::Startup && !lazy_chop_edit &&
            navigation.page() != Page::TimeStretch && !select_control.held() ) {
         select_control.press( SDL_GetTicks() );
         ramp.release();
@@ -258,8 +259,9 @@ int Application::run() {
         select_control.release( SDL_GetTicks(), menu );
         menu_item = 0;
         menu_editing = false;
-      } else if ( select_up && navigation.page() != Page::Startup &&
-                  !lazy_chop_edit && navigation.page() != Page::TimeStretch &&
+      } else if ( select_up && !sequence_step_edit &&
+                  navigation.page() != Page::Startup && !lazy_chop_edit &&
+                  navigation.page() != Page::TimeStretch &&
                   select_control.release( SDL_GetTicks(), menu ) ) {
         if ( chop_edit )
           chop_count = previous_chop_count;
@@ -340,7 +342,7 @@ int Application::run() {
             maker->sound().release();
         unlock();
       }
-      if ( !cherry_pick && !lazy_chop_edit && r2 &&
+      if ( !sequence_step_edit && !cherry_pick && !lazy_chop_edit && r2 &&
            ( up || down || repeat_up || repeat_down ) && menu == Menu::None &&
            !popup && !select_control.held() ) {
         lock();
@@ -384,8 +386,8 @@ int Application::run() {
         }
         continue;
       }
-      if ( !popup && !editing && menu == Menu::None && !select_control.held() &&
-           !lazy_chop_edit ) {
+      if ( !sequence_step_edit && !popup && !editing && menu == Menu::None &&
+           !select_control.held() && !lazy_chop_edit ) {
         const Page previous_page = navigation.page();
         navigation.handle( event );
         if ( previous_page != Page::Soundmaker &&
@@ -462,7 +464,8 @@ int Application::run() {
         explorer_input = 0;
         continue;
       }
-      if ( navigation.page() == Page::Sequencer && has_soundmaker && r2 &&
+      if ( navigation.page() == Page::Sequencer && !sequence_step_edit &&
+           has_soundmaker && r2 &&
            ( left || right || repeat_left || repeat_right ) &&
            menu == Menu::None && !select_control.held() ) {
         lock();

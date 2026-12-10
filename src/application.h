@@ -39,6 +39,8 @@ private:
   void handle_effects_input( const InputState & controls );
   void handle_sequencer_input( const InputState & controls,
                                Soundmaker & current );
+  void handle_sequence_step_edit_input( const InputState & controls,
+                                        Soundmaker & current );
   void save_sequence_undo( AudioSoundmaker & sound,
                            const SequenceEvents & before );
   void reset_project();
@@ -182,6 +184,7 @@ private:
   int maximizer_parameter = 0;
   bool maximizer_editing = false;
   size_t sequence_row = 0, sequence_column = 0;
+  size_t sequence_step_edit_column = 0, sequence_step_edit_cursor = 0;
   size_t sequence_row_height = 14;
   size_t sequence_append_target = 0;
   size_t zoom_steps = AudioSoundmaker::ticks_per_bar;
@@ -220,6 +223,9 @@ private:
   AudioSoundmaker * sequence_hold_sound = nullptr;
   size_t sequence_hold_index = 0;
   bool sequence_hold_undo_active = false;
+  bool sequence_step_edit = false;
+  std::vector<bool> sequence_step_edit_chops;
+  SequenceEvents sequence_step_edit_before;
   std::array<Uint32, 4> tap_tempo_intervals{};
   size_t tap_tempo_count = 0, tap_tempo_next = 0;
   Uint32 tap_tempo_last = 0;

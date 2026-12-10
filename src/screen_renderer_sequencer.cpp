@@ -1,3 +1,4 @@
+#include "chop_grid_layout.h"
 #include "screen_renderer_pages.h"
 #include "sequencer_controls.h"
 #include <algorithm>
@@ -6,6 +7,69 @@
 void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
                             SamplerSoundmaker * sampler,
                             size_t first_sequence_row ) {
+  if ( state.sequence.step_edit && sampler ) {
+    const size_t count = sampler->chop_count();
+    const size_t rows = ( count + chop_grid_columns - 1 ) / chop_grid_columns;
+    const size_t grid_width =
+      chop_grid_columns * ( chop_grid_cell_size + chop_grid_gap ) -
+      chop_grid_gap;
+    const size_t grid_height =
+      rows ? rows * ( chop_grid_cell_size + chop_grid_gap ) - chop_grid_gap : 0;
+    const size_t left = ( 320 - grid_width ) / 2;
+    const size_t top = 38 + ( 168 - grid_height ) / 2;
+    const size_t column = state.sequence.step_edit_column;
+    const size_t bar = column / AudioSoundmaker::ticks_per_bar + 1;
+    const size_t beat = column % AudioSoundmaker::ticks_per_bar /
+                          AudioSoundmaker::ticks_per_beat +
+                        1;
+    const size_t selected = static_cast<size_t>(
+      std::count( state.sequence.step_edit_chops.begin(),
+                  state.sequence.step_edit_chops.end(), true ) );
+    SDL_RenderDebugText( renderer, 4, 4,
+                         ( "Step Edit  Bar " + std::to_string( bar ) +
+                           " Beat " + std::to_string( beat ) )
+                           .substr( 0, 39 )
+                           .c_str() );
+    SDL_RenderDebugText(
+      renderer, 4, 18,
+      ( std::to_string( selected ) + " chops selected" ).c_str() );
+    const auto & positions = state.sequence.sample_positions;
+    for ( size_t index = 0; index < count; ++index ) {
+      const size_t row = index / chop_grid_columns;
+      const size_t grid_column = index % chop_grid_columns;
+      const auto & region = sampler->chops()[index];
+      const bool playing = std::any_of(
+        positions.begin(), positions.end(), [&]( size_t position ) {
+          return position >= region.first && position < region.second;
+        } );
+      const bool chosen = index < state.sequence.step_edit_chops.size() &&
+                          state.sequence.step_edit_chops[index];
+      SDL_FRect tile{
+        static_cast<float>( left + grid_column *
+                                     ( chop_grid_cell_size + chop_grid_gap ) ),
+        static_cast<float>( top +
+                            row * ( chop_grid_cell_size + chop_grid_gap ) ),
+        static_cast<float>( chop_grid_cell_size ),
+        static_cast<float>( chop_grid_cell_size ) };
+      draw_color( renderer, playing  ? ThemeColor::AccentStrong
+                            : chosen ? ThemeColor::SelectionMuted
+                                     : ThemeColor::SurfaceAlt );
+      SDL_RenderFillRect( renderer, &tile );
+      if ( index == state.sequence.step_edit_cursor )
+        draw_contrasting_cursor( renderer, tile );
+      draw_color( renderer, playing || chosen ? ThemeColor::Background
+                                              : ThemeColor::Text );
+      const std::string label = std::to_string( index + 1 );
+      SDL_RenderDebugText( renderer, tile.x + 1, tile.y + 5, label.c_str() );
+    }
+    if ( state.show_controls ) {
+      SDL_RenderDebugText( renderer, 4, 216,
+                           "D-pad: Move  A: Toggle  X: Audition" );
+      SDL_RenderDebugText( renderer, 4, 230,
+                           "Y: All/Clear  B/F2: Apply and return" );
+    }
+    return;
+  }
   auto line = [&]( float y, const std::string & text ) {
     SDL_RenderDebugText( renderer, 4, y, text.substr( 0, 39 ).c_str() );
   };
@@ -204,7 +268,9 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
                : state.sequence.selected_events.empty()
                  ? "R2+Y: Paste"
                  : "Y: Marquee  R2+Y: Paste" );
-    line( 218, "R2+L/R Seq R2+X Free Hold R2+L1/L2 Rows" );
+    line( 218, sampler && sampler->chop_count()
+                 ? "R2+L/R Seq  R2+X Snap  F2 Edit"
+                 : "R2+L/R Seq R2+X Free Hold R2+L1/L2 Rows" );
     line( 232, "R2+A: Select row  A: Place/Delete" );
   }
 }
