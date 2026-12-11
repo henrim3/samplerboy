@@ -114,18 +114,20 @@ void Application::handle_page_menu_input( const InputState & controls,
     }
   } else if ( navigation.page() == Page::Sequencer ) {
     if ( sequencer_menu_section == 0 ) {
-      const int last_item =
-        current.is_sampler && current.sampler.chop_count() ? 10 : 9;
+      const bool has_step_edit =
+        current.is_sampler && current.sampler.chop_count();
+      const int last_item = has_step_edit ? 10 : 9;
       menu_item = std::clamp( menu_item, 0, last_item );
       if ( !menu_editing && ( up || repeat_up ) && menu_item > 0 )
         --menu_item;
       if ( !menu_editing && ( down || repeat_down ) && menu_item < last_item )
         ++menu_item;
-      if ( confirm && !menu_editing && menu_item >= 5 && menu_item <= 7 ) {
-        sequencer_menu_section = menu_item == 5 ? 1 : menu_item == 6 ? 2 : 3;
+      const int action =
+        has_step_edit ? menu_item == 0 ? 10 : menu_item - 1 : menu_item;
+      if ( confirm && !menu_editing && action >= 5 && action <= 7 ) {
+        sequencer_menu_section = action == 5 ? 1 : action == 6 ? 2 : 3;
         menu_item = 0;
-      } else if ( confirm && !menu_editing && menu_item == 1 &&
-                  has_soundmaker ) {
+      } else if ( confirm && !menu_editing && action == 1 && has_soundmaker ) {
         const Uint32 now = SDL_GetTicks();
         if ( tap_tempo_started ) {
           const Uint32 interval = now - tap_tempo_last;
@@ -150,12 +152,11 @@ void Application::handle_page_menu_input( const InputState & controls,
         }
         tap_tempo_last = now;
         tap_tempo_started = true;
-      } else if ( confirm && !menu_editing && menu_item == 4 ) {
+      } else if ( confirm && !menu_editing && action == 4 ) {
         menu = Menu::SequencerMetronome;
         menu_item = 0;
         menu_editing = false;
-      } else if ( confirm && !menu_editing && menu_item == 10 &&
-                  current.is_sampler && current.sampler.chop_count() ) {
+      } else if ( confirm && !menu_editing && action == 10 && has_step_edit ) {
         lock();
         const auto event =
           sequence_event_at( timeline, sequence_row, sequence_column,
@@ -178,25 +179,25 @@ void Application::handle_page_menu_input( const InputState & controls,
         menu_item = 0;
         menu_editing = false;
         unlock();
-      } else if ( menu_item == 0 || menu_item == 2 || menu_item == 3 ||
-                  menu_item == 8 || menu_item == 9 ) {
+      } else if ( action == 0 || action == 2 || action == 3 || action == 8 ||
+                  action == 9 ) {
         if ( confirm )
           menu_editing = !menu_editing;
         if ( menu_editing && ( left || right || up || down ) &&
-             ( menu_item == 0 || menu_item == 3 ) ) {
+             ( action == 0 || action == 3 ) ) {
           const int direction = ( right || up ) ? 1 : -1;
           const bool coarse = up || down;
           ramp.press( direction, coarse, SDL_GetTicks() );
           held_input = input;
           lock();
-          if ( menu_item == 0 )
+          if ( action == 0 )
             tracks.adjust_tempo( ramp.initial() );
           else
             tracks.adjust_sequence_bars( ramp.initial() );
           unlock();
         } else if ( menu_editing &&
                     ( left || right || repeat_left || repeat_right ) &&
-                    menu_item == 2 ) {
+                    action == 2 ) {
           if ( ( right || repeat_right ) &&
                snap_index + 1 < snap_options.size() )
             ++snap_index;
@@ -206,12 +207,12 @@ void Application::handle_page_menu_input( const InputState & controls,
             grid_snap_index = snap_index;
           sequence_column = sequence_column / snap_options[snap_index].ticks *
                             snap_options[snap_index].ticks;
-        } else if ( menu_editing && ( left || right ) && menu_item == 8 ) {
+        } else if ( menu_editing && ( left || right ) && action == 8 ) {
           const int mode = gated_audition ? 2 : sequencer_one_shot ? 1 : 0;
           const int next = ( mode + ( right ? 1 : 2 ) ) % 3;
           sequencer_one_shot = next == 1;
           gated_audition = next == 2;
-        } else if ( menu_editing && ( left || right ) && menu_item == 9 ) {
+        } else if ( menu_editing && ( left || right ) && action == 9 ) {
           follow_playhead = !follow_playhead;
         }
       }
@@ -504,6 +505,8 @@ void Application::handle_page_menu_input( const InputState & controls,
           message = "Turn off group edit to chop";
         else {
           chop_split_selected = false;
+          view.reset( sound.frames() );
+          view.fit( sound.start(), sound.end() );
           menu = Menu::None;
           menu_item = 0;
           navigation.show( Page::Chop );
@@ -519,6 +522,8 @@ void Application::handle_page_menu_input( const InputState & controls,
           chop_count = static_cast<int>( std::min<size_t>( 2, available ) );
           chop_mode = ChopMode::Equal;
           chop_markers.clear();
+          view.reset( sound.frames() );
+          view.fit( sound.start(), sound.end() );
           menu = Menu::None;
           menu_item = 0;
           navigation.show( Page::Chop );
@@ -616,6 +621,7 @@ void Application::handle_page_menu_input( const InputState & controls,
         cherry_selected = 0;
         cherry_cursor = 0;
         cherry_play_start = 0;
+        cherry_end_follow_playback = false;
         menu = Menu::None;
         view.reset( sound.frames() );
         lock();

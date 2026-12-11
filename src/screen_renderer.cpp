@@ -379,25 +379,33 @@ void ScreenRenderer::draw(
       display_view = view;
       if ( state.cherry_menu && !state.cherry_regions.empty() ) {
         const auto & region = state.cherry_regions[state.cherry_selected];
-        display_view.anchor(
-          region.first + ( region.second - region.first ) / 2, 50 );
+        if ( state.cherry_menu_item == 1 )
+          display_view.anchor( region.first, 25 );
+        else if ( state.cherry_menu_item == 2 )
+          display_view.anchor( region.second, 75 );
+        else
+          display_view.anchor(
+            region.first + ( region.second - region.first ) / 2, 50 );
       }
-    } else if ( state.sequence.sample_playing ) {
+    } else if ( navigation.page() != Page::Chop && editing && item < 2 )
+      view.anchor( item == 0 ? sound.start() : sound.end(),
+                   item == 0 ? 25 : 75 );
+    else if ( navigation.page() != Page::Chop &&
+              state.sequence.sample_playing ) {
       if ( sound.end() - sound.start() <= view.length() )
         view.center( sound.start(), sound.end() );
       else
         view.anchor( state.sequence.sample_position, 25 );
-    } else if ( item < 2 )
+    } else if ( navigation.page() != Page::Chop && item < 2 )
       view.follow( item == 0 ? sound.start() : sound.end() );
     if ( !state.cherry_pick )
       display_view = view;
     if ( navigation.page() == Page::TimeStretch )
       display_view.fit( sound.start(), sound.end() );
-    if ( navigation.page() == Page::Chop && !lazy_chop_edit )
-      display_view.fit( sound.start(), sound.end() );
     if ( lazy_chop_edit )
       display_view.anchor( chop_cursor, 25 );
-    if ( item >= 2 && !state.cherry_pick && !state.sequence.sample_playing )
+    if ( item >= 2 && !state.cherry_pick && !state.sequence.sample_playing &&
+         navigation.page() != Page::Chop )
       display_view.fit( sound.start(), sound.end() );
     const auto & samples = sound.samples();
     _peak_index.prepare( samples );
@@ -774,6 +782,9 @@ void ScreenRenderer::draw(
                        menu_editing, show_controls );
       } else if ( navigation.page() == Page::Sequencer ) {
         const int section = state.sequencer_menu_section;
+        const bool has_step_edit = sampler && sampler->chop_count();
+        const int action =
+          has_step_edit ? menu_item == 0 ? 10 : menu_item - 1 : menu_item;
         std::vector<std::string> options;
         std::string title = "Sequencer menu";
         if ( section == 0 ) {
@@ -797,8 +808,8 @@ void ScreenRenderer::draw(
                                                 : "Play/Stop" ),
             std::string( "Follow playhead: " ) +
               ( sequence.follow_playhead ? "On" : "Off" ) };
-          if ( sampler && sampler->chop_count() )
-            options.push_back( "Edit step at cursor" );
+          if ( has_step_edit )
+            options.insert( options.begin(), "Edit step at cursor" );
         } else if ( section == 1 ) {
           title = "Sequences";
           options = { "New sequence",
@@ -821,18 +832,19 @@ void ScreenRenderer::draw(
         line( 70, title );
         const std::string context =
           "sequencer-menu-" + std::to_string( section );
-        settings_menu(
-          renderer, options, menu_item,
-          static_cast<int>(
-            first_menu_row( context, menu_item, options.size(), 8 ) ),
-          menu_editing, show_controls, section == 0,
-          section == 0 && menu_item == 1    ? "A: Tap  Up/Down: Select"
-          : section == 0 && menu_item == 4  ? "A: Open  Up/Down: Select"
-          : section == 0 && menu_item == 10 ? "A: Edit step  Up/Down: Select"
-          : section == 1 && menu_item == 3 && menu_editing
-            ? "A: Apply  Left/Right: Choose"
-            : nullptr,
-          8, 224 );
+        settings_menu( renderer, options, menu_item,
+                       static_cast<int>( first_menu_row( context, menu_item,
+                                                         options.size(), 8 ) ),
+                       menu_editing, show_controls, section == 0,
+                       section == 0 && action == 1 ? "A: Tap  Up/Down: Select"
+                       : section == 0 && action == 4
+                         ? "A: Open  Up/Down: Select"
+                       : section == 0 && action == 10 && has_step_edit
+                         ? "A: Edit step  Up/Down: Select"
+                       : section == 1 && menu_item == 3 && menu_editing
+                         ? "A: Apply  Left/Right: Choose"
+                         : nullptr,
+                       8, 224 );
       } else if ( navigation.page() == Page::EffectsMixer ) {
         line( 96, std::string( menu_item == 0 ? "> " : "  " ) +
                     ( track_gains.size() < 64
@@ -1143,8 +1155,8 @@ void ScreenRenderer::draw(
             !( chop_mode == ChopMode::Lazy && chop_markers.empty() )
           ? "A: Apply   B: Back"
         : navigation.page() == Page::Chop
-          ? ( menu_editing ? "A: Done  Left/Right: Change"
-                           : "A: Edit  Up/Down: Select" )
+          ? ( menu_editing ? "L/R: Change  L1/L2: Zoom  A/B: Done"
+                           : "A: Edit  U/D: Select  L1/L2: Zoom" )
         : navigation.page() == Page::Soundmaker &&
             menu_item == delete_soundmaker_item
           ? "A: Select   B: Back"

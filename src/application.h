@@ -151,8 +151,9 @@ private:
   bool lazy_chop_menu = false, lazy_chop_menu_editing = false;
   size_t lazy_chop_menu_item = 0;
   bool cherry_menu = false, cherry_menu_editing = false;
+  bool cherry_end_follow_playback = false;
   bool cherry_create_chops = false;
-  size_t cherry_menu_item = 0;
+  size_t cherry_menu_item = 0, cherry_follow_end_index = 0;
   size_t cherry_start = 0, cherry_selected = 0;
   std::vector<SampleRegion> cherry_regions;
   ChopMarkerEditor chop_markers;

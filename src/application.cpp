@@ -503,24 +503,18 @@ int Application::run() {
            has_soundmaker && r2 &&
            ( left || right || repeat_left || repeat_right ) &&
            menu == Menu::None && !select_control.held() ) {
-        lock();
-        const bool changed =
-          tracks.change_sequence( right || repeat_right ? 1 : -1 );
-        unlock();
-        if ( changed ) {
-          switcher_active = true;
-          switcher_last_change = SDL_GetTicks();
-          event_drag = false;
-          sequence_marquee = false;
-          sequence_move_held = false;
-          sequence_note_move = false;
-          sequence_note_moved = false;
-          sequence_selection.clear();
-          sequence_row = sequence_column = 0;
-          ramp.release();
-          held_input = 0;
-          continue;
-        }
+        sequence_column =
+          move_sequence_column( sequence_column, right || repeat_right ? 1 : -1,
+                                snap_options[snap_index].ticks );
+        event_drag = false;
+        sequence_marquee = false;
+        sequence_move_held = false;
+        sequence_note_move = false;
+        sequence_note_moved = false;
+        sequence_selection.clear();
+        column_ramp.release();
+        column_input = 0;
+        continue;
       }
       if ( menu != Menu::None ) {
         handle_menu_input( controls, current );
@@ -947,7 +941,18 @@ int Application::run() {
       sequence.sample_positions = edit_sound.play_positions();
       unlock();
       if ( cherry_pick || lazy_chop_edit ) {
-        if ( cherry_seek_input || ( cherry_pick && cherry_menu ) ||
+        if ( cherry_pick && cherry_end_follow_playback &&
+             cherry_follow_end_index < cherry_regions.size() ) {
+          cherry_cursor = sequence.sample_position;
+          auto & region = cherry_regions[cherry_follow_end_index];
+          region.second =
+            std::clamp( cherry_cursor, region.first + 1, sound.frames() );
+          sound.set_cherry_regions( cherry_regions );
+          if ( !sequence.sample_playing )
+            cherry_end_follow_playback = false;
+        }
+        if ( cherry_seek_input ||
+             ( cherry_pick && cherry_menu && !cherry_end_follow_playback ) ||
              ( lazy_chop_edit && lazy_chop_menu &&
                ( !sequence.sample_playing || boundary_preview_input ) ) ) {
           sequence.sample_position = cherry_cursor;

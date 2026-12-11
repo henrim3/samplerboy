@@ -26,6 +26,7 @@ bool Application::handle_soundmaker_input( const InputState & controls,
       if ( confirm ) {
         cherry_pick = cherry_exit = cherry_pending = false;
         cherry_menu = cherry_menu_editing = false;
+        cherry_end_follow_playback = false;
         lock();
         sound.seek( sound.play_position() );
         unlock();
@@ -47,6 +48,20 @@ bool Application::handle_soundmaker_input( const InputState & controls,
           cherry_menu = false;
         ramp.release();
         held_input = 0;
+      } else if ( trigger && cherry_menu_item == 2 && !cherry_regions.empty() &&
+                  sound.frames() ) {
+        lock();
+        if ( sound.sample_playing() ) {
+          sound.toggle_preview();
+          cherry_end_follow_playback = false;
+        } else {
+          cherry_follow_end_index = cherry_selected;
+          cherry_cursor = cherry_regions[cherry_selected].second;
+          cherry_play_start = cherry_cursor;
+          sound.preview( cherry_cursor, sound.frames() );
+          cherry_end_follow_playback = true;
+        }
+        unlock();
       } else if ( cherry_menu_editing && cherry_menu_item == output_item &&
                   ( left || right ) ) {
         cherry_create_chops = right;
@@ -86,6 +101,7 @@ bool Application::handle_soundmaker_input( const InputState & controls,
             unlock();
             chop_selection.clear();
             cherry_pick = cherry_menu = cherry_menu_editing = false;
+            cherry_end_follow_playback = false;
             group_edit = false;
             show_soundmaker_page();
             item = 0;
@@ -124,6 +140,7 @@ bool Application::handle_soundmaker_input( const InputState & controls,
               tracks.add_soundmaker( std::move( maker ) );
             unlock();
             cherry_pick = cherry_menu = cherry_menu_editing = false;
+            cherry_end_follow_playback = false;
             sampler = has_soundmaker = true;
             group_edit = false;
             item = 0;
@@ -137,6 +154,12 @@ bool Application::handle_soundmaker_input( const InputState & controls,
           message = "No regions to create";
         } else if ( cherry_menu_item == delete_item &&
                     !cherry_regions.empty() ) {
+          if ( cherry_end_follow_playback ) {
+            if ( cherry_follow_end_index == cherry_selected )
+              cherry_end_follow_playback = false;
+            else if ( cherry_follow_end_index > cherry_selected )
+              --cherry_follow_end_index;
+          }
           cherry_regions.erase( cherry_regions.begin() + cherry_selected );
           cherry_selected =
             cherry_regions.empty()

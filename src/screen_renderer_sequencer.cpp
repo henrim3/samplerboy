@@ -76,7 +76,8 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
   line( 4, ( state.soundmaker_name.empty() ? "No soundmaker"
                                            : state.soundmaker_name ) +
              "  " +
-             ( state.sequence.playing
+             ( state.sequence.recording ? "REC"
+               : state.sequence.playing
                  ? state.play_indicator_visible ? "PLAY" : "    "
                  : "STOP" ) +
              "  " + std::to_string( state.sequence.tempo ) + " BPM" +
@@ -89,8 +90,7 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
       4, state.sequence.record_count_in_step / AudioSoundmaker::ticks_per_beat +
            1 );
     line( 18, "COUNT IN  " + std::to_string( beat ) );
-  } else if ( state.sequence.recording )
-    line( 18, "RECORDING  X: Record cursor row" );
+  }
   size_t first_col =
     state.sequence_column / state.sequence_zoom * state.sequence_zoom;
   const size_t sequence_end =

@@ -131,11 +131,15 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
                   labels[row] );
         if ( state.show_controls )
           line( 218, state.cherry_menu_editing
-                       ? ( state.cherry_menu_item == 4
+                       ? ( state.cherry_menu_item == 2
+                             ? "X: Play  L/R: Fine  U/D: Coarse"
+                           : state.cherry_menu_item == 4
                              ? "L/R: Change  A/B: Done"
                              : "L/R: Fine  U/D: Coarse  A/B: Done" )
                      : state.cherry_menu_item == 3
                        ? "A: Delete  Up/Down: Select  B: Back"
+                     : state.cherry_menu_item == 2
+                       ? "X: Play  A: Edit  B: Back"
                        : "Up/Down: Select  A: Edit  B: Back" );
       } else {
         line( 126, "CHERRY PICK  " +

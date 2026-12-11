@@ -179,22 +179,35 @@ void draw_waveform_body( SDL_Renderer * renderer, Navigation & navigation,
       renderer, start ? std::min( x, 307.0f ) : std::max( 4.0f, x - 8.0f ),
       start ? wave_top : wave_bottom - 8, start ? "S" : "E" );
   };
-  marker( sound.start(), true );
-  marker( sound.end(), false );
+  if ( !state.cherry_pick ) {
+    marker( sound.start(), true );
+    marker( sound.end(), false );
+  }
   if ( state.cherry_pick ) {
     for ( size_t index = 0; index < state.cherry_regions.size(); ++index ) {
       const auto & region = state.cherry_regions[index];
-      draw_color( renderer, index == state.cherry_selected
-                              ? ThemeColor::Highlight
-                              : ThemeColor::WarningMuted );
-      for ( size_t frame : { region.first, region.second } )
+      for ( size_t boundary = 0; boundary < 2; ++boundary ) {
+        const size_t frame = boundary == 0 ? region.first : region.second;
         if ( frame >= display_view.begin() &&
              frame <= display_view.begin() + display_view.length() ) {
           float x =
             4.0f + 311.0f * static_cast<float>( frame - display_view.begin() ) /
                      static_cast<float>( display_view.length() );
+          const bool start = boundary == 0;
+          const bool selected = index == state.cherry_selected;
+          draw_color( renderer, selected ? start ? ThemeColor::Success
+                                                 : ThemeColor::AccentStrong
+                                         : ThemeColor::WarningMuted );
           SDL_RenderLine( renderer, x, wave_top - 2, x, wave_bottom + 2 );
+          if ( selected ) {
+            draw_color( renderer, ThemeColor::Text );
+            SDL_RenderDebugText( renderer,
+                                 start ? std::min( x, 307.0f )
+                                       : std::max( 4.0f, x - 8.0f ),
+                                 wave_top, start ? "S" : "E" );
+          }
         }
+      }
     }
     if ( state.cherry_pending ) {
       draw_color( renderer, ThemeColor::SuccessMuted );

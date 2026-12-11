@@ -215,6 +215,10 @@ void Application::handle_chop_input( const InputState & controls,
     edit_sound.toggle_playback();
     unlock();
   }
-  if ( has_soundmaker && ( zoom_in || zoom_out ) )
-    view.zoom( zoom_in, lazy_chop_edit ? cherry_cursor : sound.start() );
+  if ( has_soundmaker && ( zoom_in || zoom_out ) ) {
+    const size_t anchor =
+      lazy_chop_edit ? cherry_cursor
+                     : sound.start() + ( sound.end() - sound.start() ) / 2;
+    view.zoom( zoom_in, anchor );
+  }
 }
