@@ -568,6 +568,9 @@ int Application::run() {
       } else if ( navigation.page() == Page::TimeStretch ) {
         handle_stretch_input( controls, current );
       } else if ( navigation.page() == Page::Soundmaker &&
+                  current.is_multisampler && has_soundmaker && back ) {
+        navigation.show( Page::MultiSamplerGrid );
+      } else if ( navigation.page() == Page::Soundmaker &&
                   current.is_multisampler && multisampler_page == 0 &&
                   has_soundmaker ) {
         handle_multisampler_input( controls, current );
