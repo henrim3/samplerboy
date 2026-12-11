@@ -18,6 +18,27 @@ inline constexpr std::array<SnapOption, 7> snap_options{ { { "Free", 1 },
                                                            { "1/2", 64 },
                                                            { "1 bar", 128 } } };
 
+inline size_t quantize_record_start( size_t step, size_t snap,
+                                     size_t loop_length ) {
+  if ( !loop_length )
+    return 0;
+  snap = std::max<size_t>( 1, snap );
+  return std::min( ( step + snap / 2 ) / snap * snap, loop_length - 1 );
+}
+
+inline size_t quantize_record_length( size_t start_step, size_t end_step,
+                                      size_t loop_length, size_t event_start,
+                                      size_t snap ) {
+  if ( !loop_length || event_start >= loop_length )
+    return 0;
+  snap = std::max<size_t>( 1, snap );
+  const size_t elapsed = end_step >= start_step
+                           ? end_step - start_step
+                           : loop_length - start_step + end_step;
+  const size_t length = std::max( snap, ( elapsed + snap / 2 ) / snap * snap );
+  return std::min( length, loop_length - event_start );
+}
+
 inline size_t move_sequence_column( size_t column, int delta, size_t snap ) {
   const size_t last = AudioSoundmaker::sequence_length - snap;
   column = std::min( column, AudioSoundmaker::sequence_length - 1 );

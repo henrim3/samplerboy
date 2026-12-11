@@ -11,3 +11,5 @@
 - add sample finder
 - add live sequence
 - per chop mute group
+- set chop to mono by default
+- keep sequencer cursor within sequence length

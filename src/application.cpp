@@ -295,10 +295,43 @@ int Application::run() {
       if ( sdl_window_focus_lost( event ) ||
            event.type == SDL_EVENT_GAMEPAD_REMOVED )
         select_control.cancel();
-      if ( start ) {
-        lock();
-        tracks.toggle_transport();
-        unlock();
+      if ( start && r2 && navigation.page() == Page::Sequencer &&
+           has_soundmaker && menu == Menu::None && !popup ) {
+        if ( sequence_recording || sequence_record_count_in ) {
+          finish_sequence_recording();
+          if ( sequence_record_count_in ) {
+            lock();
+            tracks.cancel_transport_count_in();
+            tracks.set_metronome_mode( tracks.metronome_mode() );
+            unlock();
+          }
+          sequence_recording = sequence_record_count_in = false;
+          message = "Recording stopped";
+        } else {
+          lock();
+          const bool playing = sound.transport_playing();
+          if ( !playing )
+            tracks.start_transport_count_in();
+          unlock();
+          sequence_record_count_in = !playing;
+          sequence_recording = playing;
+          message = playing ? "Recording started" : "Count-in: 4 beats";
+        }
+      } else if ( start ) {
+        const bool cancel_count_in = sequence_record_count_in;
+        finish_sequence_recording();
+        if ( sequence_record_count_in ) {
+          lock();
+          tracks.cancel_transport_count_in();
+          tracks.set_metronome_mode( tracks.metronome_mode() );
+          unlock();
+        }
+        sequence_recording = sequence_record_count_in = false;
+        if ( !cancel_count_in ) {
+          lock();
+          tracks.toggle_transport();
+          unlock();
+        }
       }
       const bool release = controls.released;
       if ( release ) {
@@ -550,6 +583,21 @@ int Application::run() {
       } else if ( navigation.page() == Page::Bounce && has_soundmaker ) {
         handle_bounce_input( controls );
         continue;
+      }
+    }
+    if ( sequence_record_count_in && !tracks.soundmakers.empty() ) {
+      lock();
+      auto & count_in_sound = tracks.soundmakers.front()->sound();
+      const bool count_in_done = !count_in_sound.count_in_remaining();
+      unlock();
+      if ( count_in_done ) {
+        sequence_record_count_in = false;
+        lock();
+        tracks.set_metronome_mode( tracks.metronome_mode() );
+        tracks.toggle_transport();
+        unlock();
+        sequence_recording = true;
+        message = "Recording started";
       }
     }
     Soundmaker & current = tracks.soundmakers.empty()
@@ -921,12 +969,20 @@ int Application::run() {
     if ( navigation.page() == Page::Sequencer ) {
       lock();
       sequence.playing = sound.transport_playing();
+      sequence.recording = sequence_recording;
+      sequence.record_count_in = sequence_record_count_in;
+      sequence.record_count_in_step = sound.play_step();
       sequence.metronome = tracks.metronome_mode();
       sequence.metronome_volume = tracks.metronome_volume();
       sequence.gated_audition = gated_audition;
       sequence.one_shot_audition = sequencer_one_shot;
       sequence.follow_playhead = follow_playhead;
       sequence.play_step = sound.play_step();
+      sequence.record_count_in_step =
+        sequence_record_count_in
+          ? AudioSoundmaker::ticks_per_bar -
+              tracks.soundmakers.front()->sound().count_in_remaining()
+          : 0;
       sequence.tempo = sound.tempo();
       sequence.bars = sound.sequence_bars();
       sequence.index = sound.sequence_index();

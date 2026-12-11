@@ -41,6 +41,7 @@ private:
                                Soundmaker & current );
   void handle_sequence_step_edit_input( const InputState & controls,
                                         Soundmaker & current );
+  void finish_sequence_recording();
   void save_sequence_undo( AudioSoundmaker & sound,
                            const SequenceEvents & before );
   void reset_project();
@@ -229,6 +230,11 @@ private:
   size_t sequence_hold_index = 0;
   bool sequence_hold_undo_active = false;
   bool sequence_step_edit = false;
+  bool sequence_recording = false, sequence_record_count_in = false;
+  AudioSoundmaker * sequence_record_sound = nullptr;
+  size_t sequence_record_index = 0, sequence_record_row = 0,
+         sequence_record_start = 0, sequence_record_step = 0;
+  SequenceEvents sequence_record_before{};
   std::vector<bool> sequence_step_edit_chops;
   SequenceEvents sequence_step_edit_before;
   std::array<Uint32, 4> tap_tempo_intervals{};

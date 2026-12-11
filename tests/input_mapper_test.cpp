@@ -60,6 +60,47 @@ static void expect_gamepad_zoom_repeat( int repeat_code, bool zoom_in ) {
 
 int main() {
   assert( SDL_Init( 0 ) == 0 );
+  InputMapper keyboard_record_chord;
+  SDL_Event chord{};
+  chord.type = SDL_EVENT_KEY_DOWN;
+  chord.key.keysym.sym = SDLK_O;
+  assert( keyboard_record_chord.map( chord ).r2 );
+  chord.key.keysym.sym = SDLK_PERIOD;
+  const InputState keyboard_start = keyboard_record_chord.map( chord );
+  assert( keyboard_start.start && keyboard_start.r2 );
+
+  InputMapper gamepad_record_chord;
+  chord = {};
+  chord.type = SDL_EVENT_GAMEPAD_AXIS_MOTION;
+  chord.caxis.axis = SDL_GAMEPAD_AXIS_RIGHT_TRIGGER;
+  chord.caxis.value = 20000;
+  assert( gamepad_record_chord.map( chord ).r2 );
+  chord = {};
+  chord.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+  chord.cbutton.button = SDL_GAMEPAD_BUTTON_START;
+  const InputState gamepad_start = gamepad_record_chord.map( chord );
+  assert( gamepad_start.start && gamepad_start.r2 );
+
+  InputMapper trigger_mapper;
+  SDL_Event trigger{};
+  trigger.type = SDL_EVENT_KEY_DOWN;
+  trigger.key.keysym.sym = SDLK_L;
+  assert( trigger_mapper.map( trigger ).trigger );
+  trigger.type = SDL_EVENT_KEY_UP;
+  const InputState trigger_release = trigger_mapper.map( trigger );
+  assert( trigger_release.trigger_up && trigger_release.released );
+
+  InputMapper gamepad_trigger_mapper;
+  trigger = {};
+  trigger.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+  trigger.cbutton.button = SDL_GAMEPAD_BUTTON_WEST;
+  assert( gamepad_trigger_mapper.map( trigger ).trigger );
+  trigger.type = SDL_EVENT_GAMEPAD_BUTTON_UP;
+  const InputState gamepad_trigger_release =
+    gamepad_trigger_mapper.map( trigger );
+  assert( gamepad_trigger_release.trigger_up &&
+          gamepad_trigger_release.released );
+
   expect_held_zoom_repeat( SDLK_U, 1004, false );
   expect_held_zoom_repeat( SDLK_I, 1005, true );
   expect_gamepad_zoom_repeat( 1004, false );

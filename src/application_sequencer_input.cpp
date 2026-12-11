@@ -16,6 +16,26 @@ void Application::save_sequence_undo( AudioSoundmaker & sound,
   sequence_undo_available = true;
 }
 
+void Application::finish_sequence_recording() {
+  if ( !sequence_record_sound )
+    return;
+  lock();
+  auto & sound = *sequence_record_sound;
+  if ( sound.sequence_index() == sequence_record_index &&
+       sound.event_length( sequence_record_row, sequence_record_start ) ) {
+    const size_t loop_length = static_cast<size_t>( sound.sequence_bars() ) *
+                               AudioSoundmaker::ticks_per_bar;
+    const size_t step = sound.play_step();
+    const size_t snap = snap_options[snap_index].ticks;
+    const size_t length = quantize_record_length(
+      sequence_record_step, step, loop_length, sequence_record_start, snap );
+    sound.resize_event( sequence_record_row, sequence_record_start, length );
+    save_sequence_undo( sound, sequence_record_before );
+  }
+  unlock();
+  sequence_record_sound = nullptr;
+}
+
 void Application::handle_sequence_step_edit_input( const InputState & controls,
                                                    Soundmaker & current ) {
   if ( !current.is_sampler || !current.sampler.chop_count() ) {
@@ -107,6 +127,9 @@ void Application::handle_sequencer_input( const InputState & controls,
     handle_sequence_step_edit_input( controls, current );
     return;
   }
+  if ( sequence_record_sound && ( controls.trigger_up || controls.focus_lost ||
+                                  controls.gamepad_removed ) )
+    finish_sequence_recording();
   if ( ( controls.focus_lost || controls.gamepad_removed ) &&
        sequence_hold_undo_active ) {
     lock();
@@ -154,14 +177,16 @@ void Application::handle_sequencer_input( const InputState & controls,
     sequence_note_moved = false;
   }
   if ( y && menu == Menu::None && !popup && !select_control.held() && !r2 ) {
-    if ( sequence_marquee ) {
-      const size_t first_row = std::min( marquee_row, sequence_row );
-      const size_t last_row = std::max( marquee_row, sequence_row );
-      const size_t first_col = std::min( marquee_column, sequence_column );
-      const size_t last_col = std::max( marquee_column, sequence_column );
+    if ( sequence_marquee || !sequence_selection.empty() ) {
       lock();
-      sequence_selection = sequence_events_in_region(
-        sound, first_row, last_row, first_col, last_col );
+      if ( sequence_marquee ) {
+        const size_t first_row = std::min( marquee_row, sequence_row );
+        const size_t last_row = std::max( marquee_row, sequence_row );
+        const size_t first_col = std::min( marquee_column, sequence_column );
+        const size_t last_col = std::max( marquee_column, sequence_column );
+        sequence_selection = sequence_events_in_region(
+          sound, first_row, last_row, first_col, last_col );
+      }
       sequence_clipboard.clear();
       if ( !sequence_selection.empty() ) {
         size_t min_row = sound.sequence_rows(),
@@ -176,9 +201,11 @@ void Application::handle_sequencer_input( const InputState & controls,
       }
       unlock();
       sequence_selection.clear();
-      sequence_row = marquee_row;
-      sequence_column = marquee_column;
-      sequence_marquee = false;
+      if ( sequence_marquee ) {
+        sequence_row = marquee_row;
+        sequence_column = marquee_column;
+        sequence_marquee = false;
+      }
       sequence_move_held = false;
     } else {
       sequence_marquee = true;
@@ -203,7 +230,7 @@ void Application::handle_sequencer_input( const InputState & controls,
     confirm ||
     ( confirm_up && sequence_note_move && !sequence_note_moved &&
       !sequence_selection.empty() ) ||
-    ( trigger && sequence_marquee && !r2 ) ||
+    ( trigger && ( sequence_marquee || !sequence_selection.empty() ) && !r2 ) ||
     ( sequence_move_held && !sequence_selection.empty() &&
       ( up || down || left || right ) ) ||
     ( event_drag && ( up || down || left || right ) ) ||
@@ -237,18 +264,45 @@ void Application::handle_sequencer_input( const InputState & controls,
     sequence_note_moved = true;
   if ( confirm && ( sequence_marquee || !sequence_selection.empty() ) )
     sequence_move_held = true;
-  const bool deleting_marquee = trigger && sequence_marquee && !r2;
-  if ( deleting_marquee ) {
+  const bool deleting_selection =
+    trigger && ( sequence_marquee || !sequence_selection.empty() ) && !r2;
+  if ( deleting_selection ) {
     for ( const auto [row, col] : sequence_selection )
       sound.remove_event( row, col );
     sequence_selection.clear();
-    sequence_row = marquee_row;
-    sequence_column = marquee_column;
-    sequence_marquee = false;
+    if ( sequence_marquee ) {
+      sequence_row = marquee_row;
+      sequence_column = marquee_column;
+      sequence_marquee = false;
+    }
     sequence_move_held = false;
   }
-  if ( trigger && has_soundmaker && !audition_held && !r2 &&
-       !sequence_marquee && !deleting_marquee && sequence_selection.empty() ) {
+  if ( trigger && sequence_recording && has_soundmaker && menu == Menu::None &&
+       !popup ) {
+    sound.audition( sequence_row, gated_audition, sequencer_one_shot );
+    audition_held = true;
+    const size_t snap = snap_options[snap_index].ticks;
+    const size_t step = sound.play_step();
+    const size_t loop_length = static_cast<size_t>( sound.sequence_bars() ) *
+                               AudioSoundmaker::ticks_per_bar;
+    const size_t start = quantize_record_start( step, snap, loop_length );
+    if ( !sequence_record_sound ) {
+      sequence_record_before = sound.sequence_state();
+      const auto existing = sequence_event_at( sound, sequence_row, start, 1 );
+      if ( existing.first < sound.sequence_rows() )
+        sound.remove_event( existing.first, existing.second );
+      if ( sound.place_event( sequence_row, start ) ) {
+        sequence_record_sound = &sound;
+        sequence_record_index = sound.sequence_index();
+        sequence_record_row = sequence_row;
+        sequence_record_start = start;
+        sequence_record_step = step;
+      }
+    }
+  }
+  if ( trigger && has_soundmaker && !sequence_record_count_in &&
+       !sequence_recording && !audition_held && !r2 && !sequence_marquee &&
+       !deleting_selection && sequence_selection.empty() ) {
     sound.audition( sequence_row, gated_audition, sequencer_one_shot );
     audition_held = true;
   }
@@ -302,7 +356,7 @@ void Application::handle_sequencer_input( const InputState & controls,
   if ( event_drag && ( left || right ) )
     sequence_column = resize_snapped_event( sound, drag_row, drag_start,
                                             sequence_column, snap );
-  if ( confirm && has_soundmaker && !sequence_marquee &&
+  if ( confirm && has_soundmaker && !sequence_recording && !sequence_marquee &&
        sequence_selection.empty() ) {
     event_drag =
       place_snapped_event( sound, sequence_row, sequence_column, snap );

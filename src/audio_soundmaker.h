@@ -220,6 +220,28 @@ public:
   virtual void toggle_transport();
   void stop_transport_preserving_voices();
   void sync_transport( const AudioSoundmaker & other );
+  void begin_count_in() {
+    _count_in_remaining = ticks_per_bar;
+    _count_in_phase = 0;
+    _count_in_trigger_step = false;
+    _sequence_step = _phase = 0;
+    _trigger_step = false;
+    _playing = false;
+    _event_ticks = 0;
+    _release_active = _event_release_active = false;
+    _event_release_elapsed = 0;
+    _click_remaining = 0;
+    clear_voices();
+  }
+  void cancel_count_in() {
+    _count_in_remaining = 0;
+    _count_in_phase = 0;
+    _count_in_trigger_step = false;
+    _click_remaining = 0;
+  }
+  size_t count_in_remaining() const {
+    return _count_in_remaining;
+  }
   void set_metronome( bool enabled ) {
     _metronome = enabled;
   }
@@ -228,6 +250,8 @@ public:
   }
   virtual void stop() {
     _playing = _transport = _trigger_step = false;
+    _count_in_remaining = 0;
+    _count_in_phase = 0;
     _event_ticks = 0;
     _release_active = false;
     _event_release_active = false;
@@ -420,6 +444,9 @@ protected:
   size_t _click_elapsed = 0;
   size_t _click_remaining = 0;
   size_t _sequence_step = 0;
+  size_t _count_in_remaining = 0;
+  unsigned long long _count_in_phase = 0;
+  bool _count_in_trigger_step = false;
   size_t _event_ticks = 0;
   unsigned long long _phase = 0;
   int _sample_rate = 48000, _tempo = 88, _sequence_bars = 4;

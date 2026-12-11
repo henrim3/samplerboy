@@ -9,7 +9,7 @@ struct InputState {
   bool keydown = false, buttondown = false;
   bool up = false, down = false, left = false, right = false;
   bool confirm = false, confirm_held = false, confirm_up = false;
-  bool back = false, trigger = false;
+  bool back = false, trigger = false, trigger_up = false;
   bool repeat_up = false, repeat_down = false, repeat_left = false,
        repeat_right = false;
   bool y = false, y_held = false, y_up = false;

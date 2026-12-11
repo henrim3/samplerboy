@@ -136,6 +136,10 @@ InputState InputMapper::map( const SDL_Event & event ) {
   input.confirm_held = _keyboard_confirm || _gamepad_confirm;
   input.back = action( SDLK_K, SDL_GAMEPAD_BUTTON_EAST );
   input.trigger = action( SDLK_L, SDL_GAMEPAD_BUTTON_WEST );
+  input.trigger_up =
+    ( event.type == SDL_EVENT_KEY_UP && event.key.keysym.sym == SDLK_L ) ||
+    ( event.type == SDL_EVENT_GAMEPAD_BUTTON_UP &&
+      event.cbutton.button == SDL_GAMEPAD_BUTTON_WEST );
   input.y = action( SDLK_SEMICOLON, SDL_GAMEPAD_BUTTON_NORTH );
   input.y_held = _keyboard_y || _gamepad_y;
   input.y_up = ( event.type == SDL_EVENT_KEY_UP &&
@@ -174,10 +178,7 @@ InputState InputMapper::map( const SDL_Event & event ) {
 
   input.r2 = _keyboard_r2 || _gamepad_r2;
   input.released =
-    ( event.type == SDL_EVENT_KEY_UP && event.key.keysym.sym == SDLK_L ) ||
-    ( event.type == SDL_EVENT_GAMEPAD_BUTTON_UP &&
-      event.cbutton.button == SDL_GAMEPAD_BUTTON_WEST ) ||
-    input.focus_lost || input.gamepad_removed;
+    input.trigger_up || input.focus_lost || input.gamepad_removed;
   return input;
 }
 

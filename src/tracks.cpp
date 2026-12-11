@@ -169,6 +169,20 @@ void Tracks::toggle_transport() {
   }
 }
 
+void Tracks::start_transport_count_in() {
+  if ( soundmakers.empty() )
+    return;
+  for ( auto & soundmaker : soundmakers ) {
+    soundmaker->sound().begin_count_in();
+  }
+  soundmakers.front()->sound().set_metronome( true );
+}
+
+void Tracks::cancel_transport_count_in() {
+  for ( auto & soundmaker : soundmakers )
+    soundmaker->sound().cancel_count_in();
+}
+
 bool Tracks::create_sequence() {
   if ( soundmakers.empty() ||
        std::any_of( soundmakers.begin(), soundmakers.end(),

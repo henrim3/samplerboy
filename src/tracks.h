@@ -79,6 +79,8 @@ public:
     return _metronome_volume;
   }
   void toggle_transport();
+  void start_transport_count_in();
+  void cancel_transport_count_in();
   bool create_sequence();
   bool duplicate_sequence();
   bool append_sequence_to( size_t target );

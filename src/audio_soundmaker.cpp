@@ -128,6 +128,7 @@ bool AudioSoundmaker::apply_state( const SoundState & state ) {
   _cherry_regions = state.cherry_regions;
   _transport = _playing = _trigger_step = false;
   _event_ticks = _phase = _sequence_step = 0;
+  _count_in_remaining = 0;
   clear_voices();
   return true;
 }
@@ -138,6 +139,7 @@ void AudioSoundmaker::set_samples( std::vector<float> samples ) {
   _active_sequence = 0;
   _cherry_regions.clear();
   _transport = false;
+  _count_in_remaining = 0;
   _phase = 0;
   _trigger_step = false;
   _sequence_step = 0;
@@ -169,6 +171,7 @@ void AudioSoundmaker::share_samples( const AudioSoundmaker & other ) {
   _active_sequence = 0;
   _cherry_regions.clear();
   _transport = false;
+  _count_in_remaining = 0;
   _phase = 0;
   _trigger_step = false;
   _sequence_step = 0;
@@ -455,6 +458,9 @@ std::pair<size_t, size_t> AudioSoundmaker::sequence_range( size_t ) const {
 void AudioSoundmaker::toggle_transport() {
   _transport = !_transport;
   _sequence_step = 0;
+  _count_in_phase = 0;
+  _count_in_trigger_step = false;
+  _count_in_remaining = 0;
   _phase = 0;
   _trigger_step = false;
   _event_ticks = 0;
@@ -465,6 +471,9 @@ void AudioSoundmaker::toggle_transport() {
 }
 void AudioSoundmaker::stop_transport_preserving_voices() {
   _transport = false;
+  _count_in_remaining = 0;
+  _count_in_phase = 0;
+  _count_in_trigger_step = false;
   _sequence_step = _phase = _event_ticks = 0;
   _trigger_step = false;
 }
@@ -473,6 +482,9 @@ void AudioSoundmaker::sync_transport( const AudioSoundmaker & other ) {
   _sequence_bars = other._sequence_bars;
   _transport = other._transport;
   _sequence_step = other._sequence_step;
+  _count_in_remaining = other._count_in_remaining;
+  _count_in_phase = other._count_in_phase;
+  _count_in_trigger_step = other._count_in_trigger_step;
   _phase = other._phase;
   _trigger_step = other._trigger_step;
   _event_ticks = 0;
@@ -705,13 +717,17 @@ void AudioSoundmaker::adjust_sequence_bars( int delta ) {
 }
 
 void AudioSoundmaker::render_metronome( float * output, int output_rate ) {
-  if ( !_transport )
+  if ( !_transport && !_count_in_remaining )
     return;
-  if ( _metronome && ( _phase == 0 || _trigger_step ) &&
-       _sequence_step % ticks_per_beat == 0 ) {
+  const size_t step =
+    _count_in_remaining ? ticks_per_bar - _count_in_remaining : _sequence_step;
+  const bool tick_start = _count_in_remaining
+                            ? _count_in_phase == 0 || _count_in_trigger_step
+                            : _phase == 0 || _trigger_step;
+  if ( _metronome && tick_start && step % ticks_per_beat == 0 ) {
     _click_elapsed = 0;
     _click_remaining = static_cast<size_t>( output_rate * 0.012 );
-    _click_downbeat = _sequence_step == 0;
+    _click_downbeat = step == 0;
   }
   if ( !_click_remaining )
     return;
@@ -731,6 +747,7 @@ void AudioSoundmaker::render( float * output, size_t count, int output_rate ) {
   std::fill_n( output, count * 2, 0.0f );
   for ( size_t i = 0; i < count; ++i ) {
     render_metronome( output + 2 * i, output_rate );
+    _count_in_trigger_step = false;
     if ( _transport && ( _phase == 0 || _trigger_step ) ) {
       _trigger_step = false;
       if ( _event_ticks && --_event_ticks == 0 ) {
@@ -748,7 +765,8 @@ void AudioSoundmaker::render( float * output, size_t count, int output_rate ) {
           } else
             voice.playing = false;
         }
-      for ( size_t row = 0; row < sequence_rows(); ++row ) {
+      for ( size_t row = 0; !_count_in_remaining && row < sequence_rows();
+            ++row ) {
         if ( event_length( row, _sequence_step ) ) {
           if ( polyphonic_for_row( row ) )
             preserve_voice();
@@ -964,9 +982,19 @@ void AudioSoundmaker::render( float * output, size_t count, int output_rate ) {
       const auto beat = static_cast<unsigned long long>( output_rate ) * 60;
       if ( _phase >= beat ) {
         _phase -= beat;
-        _sequence_step =
-          ( _sequence_step + 1 ) %
-          ( static_cast<size_t>( _sequence_bars ) * ticks_per_bar );
+        if ( _count_in_remaining ) {
+          --_count_in_remaining;
+          if ( !_count_in_remaining ) {
+            _sequence_step = 0;
+            _phase = 0;
+          } else
+            _sequence_step =
+              ( _sequence_step + 1 ) %
+              ( static_cast<size_t>( _sequence_bars ) * ticks_per_bar );
+        } else
+          _sequence_step =
+            ( _sequence_step + 1 ) %
+            ( static_cast<size_t>( _sequence_bars ) * ticks_per_bar );
         if ( _sequence_step == 0 && _event_ticks ) {
           if ( _play_release_ms > 0 && _playing ) {
             _event_release_active = true;
@@ -976,6 +1004,15 @@ void AudioSoundmaker::render( float * output, size_t count, int output_rate ) {
           _event_ticks = 0;
         }
         _trigger_step = true;
+      }
+    } else if ( _count_in_remaining ) {
+      _count_in_phase +=
+        static_cast<unsigned long long>( _tempo ) * ticks_per_beat;
+      const auto beat = static_cast<unsigned long long>( output_rate ) * 60;
+      if ( _count_in_phase >= beat ) {
+        _count_in_phase -= beat;
+        --_count_in_remaining;
+        _count_in_trigger_step = _count_in_remaining > 0;
       }
     }
   }

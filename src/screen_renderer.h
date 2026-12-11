@@ -13,7 +13,7 @@
 #include <vector>
 
 struct SequenceView {
-  bool playing;
+  bool playing, recording = false, record_count_in = false;
   MetronomeMode metronome = MetronomeMode::Off;
   int metronome_volume = 100;
   bool sample_playing;
@@ -22,7 +22,7 @@ struct SequenceView {
   bool follow_playhead;
   int tempo, bars;
   size_t index, count, append_target;
-  size_t rows, sample_position, play_step;
+  size_t rows, sample_position, play_step, record_count_in_step = 0;
   std::vector<size_t> sample_positions;
   std::array<std::vector<std::uint16_t>, max_sequence_rows> steps;
   std::vector<SequenceOnionEvent> onion_events;

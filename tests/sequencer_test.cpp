@@ -3,9 +3,51 @@
 #include "sampler_soundmaker.h"
 #include "sequence_onion.h"
 #include "sequencer_controls.h"
+#include <algorithm>
 #include <cassert>
 
 int main() {
+  assert( quantize_record_start( 10, 8, 512 ) == 8 );
+  assert( quantize_record_start( 12, 8, 512 ) == 16 );
+  assert( quantize_record_start( 127, 8, 128 ) == 127 );
+  assert( quantize_record_start( 50, 0, 0 ) == 0 );
+  assert( quantize_record_length( 9, 22, 512, 8, 8 ) == 16 );
+  assert( quantize_record_length( 10, 10, 512, 8, 8 ) == 8 );
+  assert( quantize_record_length( 120, 4, 128, 120, 8 ) == 8 );
+  assert( quantize_record_length( 120, 4, 128, 112, 8 ) == 16 );
+  assert( quantize_record_length( 0, 4, 128, 128, 8 ) == 0 );
+
+  Tracks count_in_tracks;
+  auto count_in_maker = std::make_unique<Soundmaker>();
+  count_in_maker->audio.adjust_tempo( 32 );
+  count_in_maker->audio.set_samples( std::vector<float>( 64, 1.0f ) );
+  count_in_maker->audio.set_sample_rate( 4000 );
+  count_in_maker->audio.press();
+  assert( count_in_maker->audio.place_event( 0, 0 ) );
+  count_in_tracks.add_soundmaker( std::move( count_in_maker ) );
+  count_in_tracks.set_metronome_mode( MetronomeMode::Off );
+  count_in_tracks.start_transport_count_in();
+  auto & forced_click_sound = count_in_tracks.soundmakers.front()->sound();
+  std::vector<float> count_in_audio( 8000 * 2 );
+  assert( !forced_click_sound.transport_playing() &&
+          forced_click_sound.play_step() == 0 );
+  forced_click_sound.render( count_in_audio.data(), 4000, 4000 );
+  assert( !forced_click_sound.transport_playing() &&
+          forced_click_sound.play_step() == 0 &&
+          forced_click_sound.count_in_remaining() > 0 );
+  forced_click_sound.render( count_in_audio.data() + 8000, 4000, 4000 );
+  const float loudest_count_in =
+    *std::max_element( count_in_audio.begin(), count_in_audio.end() );
+  assert( loudest_count_in > 0.0f && loudest_count_in < 0.5f );
+  assert( forced_click_sound.count_in_remaining() == 0 );
+  assert( !forced_click_sound.transport_playing() &&
+          forced_click_sound.play_step() == 0 );
+  count_in_tracks.set_metronome_mode( MetronomeMode::Off );
+  count_in_tracks.toggle_transport();
+  float first_recorded_step[2];
+  forced_click_sound.render( first_recorded_step, 1, 4000 );
+  assert( first_recorded_step[0] > 0.5f );
+
   Tracks onion_tracks;
   auto selected_chromatic = std::make_unique<Soundmaker>();
   selected_chromatic->is_chromatic = true;

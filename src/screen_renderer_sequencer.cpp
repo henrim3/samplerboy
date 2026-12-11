@@ -84,6 +84,13 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
                  ? "  Seq " + std::to_string( state.sequence.index + 1 ) + "/" +
                      std::to_string( state.sequence.count )
                  : "" ) );
+  if ( state.sequence.record_count_in ) {
+    const size_t beat = std::min<size_t>(
+      4, state.sequence.record_count_in_step / AudioSoundmaker::ticks_per_beat +
+           1 );
+    line( 18, "COUNT IN  " + std::to_string( beat ) );
+  } else if ( state.sequence.recording )
+    line( 18, "RECORDING  X: Record cursor row" );
   size_t first_col =
     state.sequence_column / state.sequence_zoom * state.sequence_zoom;
   const size_t sequence_end =
@@ -269,8 +276,8 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
                  : "Hold A + D-pad: Move" );
     line( 204, state.sequence.marquee ? "X: Delete/Exit  Y: Copy/Exit  B: Exit"
                : state.sequence.selected_events.empty()
-                 ? "R2+Y: Paste"
-                 : "Y: Marquee  R2+Y: Paste" );
+                 ? "Y: Marquee  R2+Y: Paste"
+                 : "X: Delete  Y: Copy  B: Deselect" );
     line( 218, sampler && sampler->chop_count()
                  ? "R2+L/R Seq  R2+X Snap"
                  : "R2+L/R Seq R2+X Free Hold R2+L1/L2 Rows" );
