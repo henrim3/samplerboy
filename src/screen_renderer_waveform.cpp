@@ -221,8 +221,8 @@ void draw_waveform_playheads( SDL_Renderer * renderer,
   const float wave_bottom = 114;
   if ( state.boundary_preview )
     return;
-  if ( state.sequence.sample_playing || state.cherry_pick ||
-       state.lazy_chop_edit ) {
+  if ( ( state.sequence.sample_playing && state.play_indicator_visible ) ||
+       state.cherry_pick || state.lazy_chop_edit ) {
     constexpr ThemeColor colors[] = {
       ThemeColor::TrackA,       ThemeColor::TrackE,     ThemeColor::TrackF,
       ThemeColor::TrackG,       ThemeColor::TrackH,     ThemeColor::TrackB,
@@ -237,8 +237,8 @@ void draw_waveform_playheads( SDL_Renderer * renderer,
       draw_color( renderer, colors[index % std::size( colors )] );
       SDL_RenderLine( renderer, x, wave_top, x, wave_bottom );
     };
-    if ( state.sequence.sample_playing && !state.cherry_pick &&
-         !state.lazy_chop_edit ) {
+    if ( state.sequence.sample_playing && state.play_indicator_visible &&
+         !state.cherry_pick && !state.lazy_chop_edit ) {
       for ( size_t index = 0; index < state.sequence.sample_positions.size();
             ++index )
         draw_playhead( state.sequence.sample_positions[index], index );

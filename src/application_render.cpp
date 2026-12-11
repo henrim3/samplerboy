@@ -45,6 +45,7 @@ void Application::draw_frame( SequenceView sequence ) {
                             effect_slot,
                             effect_option,
                             mixer_levels };
+  screen_state.play_indicator_visible = ( SDL_GetTicks() / 500 ) % 2 == 0;
   screen_state.autosave = settings.autosave;
   screen_state.sequencer_menu_section = sequencer_menu_section;
   screen_state.startup_autosave_available = startup_autosave_available;

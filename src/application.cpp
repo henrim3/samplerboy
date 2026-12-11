@@ -851,6 +851,7 @@ int Application::run() {
           auto & region = cherry_regions[cherry_selected];
           adjust_region_boundary( sound, region, { 0, sound.frames() },
                                   cherry_menu_item == 1, delta );
+          view.follow( cherry_menu_item == 1 ? region.first : region.second );
         }
       }
     }

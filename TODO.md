@@ -9,6 +9,5 @@
 - add pad mixer page (grid)
 - add chop note labelling
 - add sample finder
-- better soundmaker, sequence switchers
 - add live sequence
 - per chop mute group

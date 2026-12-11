@@ -75,8 +75,11 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
   };
   line( 4, ( state.soundmaker_name.empty() ? "No soundmaker"
                                            : state.soundmaker_name ) +
-             "  " + ( state.sequence.playing ? "PLAY" : "STOP" ) + "  " +
-             std::to_string( state.sequence.tempo ) + " BPM" +
+             "  " +
+             ( state.sequence.playing
+                 ? state.play_indicator_visible ? "PLAY" : "    "
+                 : "STOP" ) +
+             "  " + std::to_string( state.sequence.tempo ) + " BPM" +
              ( state.sequence.count
                  ? "  Seq " + std::to_string( state.sequence.index + 1 ) + "/" +
                      std::to_string( state.sequence.count )
@@ -216,7 +219,8 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
   }
   if ( !state.sequence.rows )
     line( 55, "No soundmakers - load a WAV" );
-  if ( state.sequence.playing && state.sequence.play_step >= first_col &&
+  if ( state.sequence.playing && state.play_indicator_visible &&
+       state.sequence.play_step >= first_col &&
        state.sequence.play_step < first_col + state.sequence_zoom ) {
     float x =
       36.0f + static_cast<float>( state.sequence.play_step - first_col ) * cell;

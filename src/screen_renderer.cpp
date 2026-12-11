@@ -521,10 +521,15 @@ void ScreenRenderer::draw(
                             preview_view.begin() + preview_view.length() ) -
                 preview_view.begin() ) /
               preview_view.length() );
-      draw_color( renderer, ThemeColor::Highlight );
-      SDL_RenderLine( renderer, playhead, 160, playhead, 200 );
+      if ( !preview_playing || state.play_indicator_visible ) {
+        draw_color( renderer, ThemeColor::Highlight );
+        SDL_RenderLine( renderer, playhead, 160, playhead, 200 );
+      }
       draw_color( renderer, ThemeColor::Text );
-      line( 204, std::string( preview_playing ? "Playing" : "Paused" ) +
+      line( 204, std::string( preview_playing ? state.play_indicator_visible
+                                                  ? "Playing"
+                                                  : "       "
+                                              : "Paused" ) +
                    ( show_controls ? "  U/I: Zoom" : "" ) );
     }
     if ( popup ) {
@@ -584,7 +589,9 @@ void ScreenRenderer::draw(
       const std::string pitch = std::to_string( state.multisampler_pitches[i] );
       line( 44 + ( i - first ) * 12,
             std::string( row == state.multisampler_item ? "> " : "  " ) +
-              ( state.multisampler_playing[i] ? "PLAY " : "     " ) +
+              ( state.multisampler_playing[i] && state.play_indicator_visible
+                  ? "PLAY "
+                  : "     " ) +
               state.multisampler_names[i].substr( 0, 18 ) + "  " +
               ( state.multisampler_pitches[i] > 0 ? "+" : "" ) + pitch );
     }

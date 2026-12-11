@@ -471,7 +471,9 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
                          : "Load audio in File Explorer" );
   }
   SDL_RenderDebugText( renderer, 284, 220,
-                       state.sequence.playing ? "PLAY" : "STOP" );
+                       state.sequence.playing
+                         ? state.play_indicator_visible ? "PLAY" : "    "
+                         : "STOP" );
 }
 
 void draw_chop_grid_screen( SDL_Renderer * renderer,
@@ -505,15 +507,16 @@ void draw_chop_grid_screen( SDL_Renderer * renderer,
       SDL_FRect tile{ static_cast<float>( left + column * ( cell + gap ) ),
                       static_cast<float>( top + row * ( cell + gap ) ),
                       static_cast<float>( cell ), static_cast<float>( cell ) };
-      if ( playing )
+      if ( playing && state.play_indicator_visible )
         draw_color( renderer, ThemeColor::AccentStrong );
       else
         draw_color( renderer, ThemeColor::SurfaceAlt );
       SDL_RenderFillRect( renderer, &tile );
       if ( state.chop_grid_cursor == index )
         draw_contrasting_cursor( renderer, tile );
-      draw_color( renderer,
-                  playing ? ThemeColor::Background : ThemeColor::Text );
+      draw_color( renderer, playing && state.play_indicator_visible
+                              ? ThemeColor::Background
+                              : ThemeColor::Text );
       const std::string label = std::to_string( index + 1 );
       SDL_RenderDebugText( renderer, tile.x + 1, tile.y + 5, label.c_str() );
     }
@@ -523,7 +526,9 @@ void draw_chop_grid_screen( SDL_Renderer * renderer,
     SDL_RenderDebugText( renderer, 4, 230, "Y: Main Page" );
   }
   SDL_RenderDebugText( renderer, 284, 220,
-                       state.sequence.playing ? "PLAY" : "STOP" );
+                       state.sequence.playing
+                         ? state.play_indicator_visible ? "PLAY" : "    "
+                         : "STOP" );
 }
 
 void draw_multisampler_grid_screen( SDL_Renderer * renderer,
@@ -554,12 +559,15 @@ void draw_multisampler_grid_screen( SDL_Renderer * renderer,
     SDL_FRect tile{ static_cast<float>( left + column * ( cell + gap ) ),
                     static_cast<float>( top + row * ( cell + gap ) ),
                     static_cast<float>( cell ), static_cast<float>( cell ) };
-    draw_color( renderer,
-                playing ? ThemeColor::AccentStrong : ThemeColor::SurfaceAlt );
+    draw_color( renderer, playing && state.play_indicator_visible
+                            ? ThemeColor::AccentStrong
+                            : ThemeColor::SurfaceAlt );
     SDL_RenderFillRect( renderer, &tile );
     if ( state.multisampler_grid_cursor == index )
       draw_contrasting_cursor( renderer, tile );
-    draw_color( renderer, playing ? ThemeColor::Background : ThemeColor::Text );
+    draw_color( renderer, playing && state.play_indicator_visible
+                            ? ThemeColor::Background
+                            : ThemeColor::Text );
     const std::string label = std::to_string( index + 1 );
     SDL_RenderDebugText( renderer, tile.x + 1, tile.y + 5, label.c_str() );
   }
@@ -568,5 +576,7 @@ void draw_multisampler_grid_screen( SDL_Renderer * renderer,
     SDL_RenderDebugText( renderer, 4, 230, "Y: Main Page" );
   }
   SDL_RenderDebugText( renderer, 284, 220,
-                       state.sequence.playing ? "PLAY" : "STOP" );
+                       state.sequence.playing
+                         ? state.play_indicator_visible ? "PLAY" : "    "
+                         : "STOP" );
 }

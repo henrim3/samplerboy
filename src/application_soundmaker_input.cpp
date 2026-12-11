@@ -62,6 +62,7 @@ bool Application::handle_soundmaker_input( const InputState & controls,
           auto & region = cherry_regions[cherry_selected];
           adjust_region_boundary( sound, region, { 0, sound.frames() },
                                   cherry_menu_item == 1, ramp.initial() );
+          view.follow( cherry_menu_item == 1 ? region.first : region.second );
         }
       } else if ( confirm ) {
         if ( cherry_menu_item == create_item && !cherry_regions.empty() ) {
