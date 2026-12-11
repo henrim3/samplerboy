@@ -280,6 +280,7 @@ void Application::draw_frame( SequenceView sequence ) {
   screen_state.batch_percent_mixed = batch_percent_mixed;
   screen_state.batch_beats_mixed = batch_beats_mixed;
   screen_state.lazy_chop_edit = lazy_chop_edit;
+  screen_state.boundary_preview = boundary_preview_input != 0;
   screen_state.chop_split_selected = chop_split_selected;
   screen_state.lazy_chop_menu = lazy_chop_menu;
   screen_state.lazy_chop_menu_editing = lazy_chop_menu_editing;

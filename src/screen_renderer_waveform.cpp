@@ -219,6 +219,8 @@ void draw_waveform_playheads( SDL_Renderer * renderer,
                               const ScreenState & state ) {
   const float wave_top = 20;
   const float wave_bottom = 114;
+  if ( state.boundary_preview )
+    return;
   if ( state.sequence.sample_playing || state.cherry_pick ||
        state.lazy_chop_edit ) {
     constexpr ThemeColor colors[] = {

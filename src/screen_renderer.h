@@ -91,6 +91,7 @@ struct ScreenState {
   bool load_append_available = false;
   bool load_replace_available = false;
   bool lazy_chop_edit = false;
+  bool boundary_preview = false;
   bool chop_split_selected = false;
   bool lazy_chop_menu = false, lazy_chop_menu_editing = false;
   size_t lazy_chop_menu_item = 0;
