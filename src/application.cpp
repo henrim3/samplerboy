@@ -503,9 +503,9 @@ int Application::run() {
            has_soundmaker && r2 &&
            ( left || right || repeat_left || repeat_right ) &&
            menu == Menu::None && !select_control.held() ) {
-        sequence_column =
-          move_sequence_column( sequence_column, right || repeat_right ? 1 : -1,
-                                snap_options[snap_index].ticks );
+        lock();
+        tracks.change_sequence( right || repeat_right ? 1 : -1 );
+        unlock();
         event_drag = false;
         sequence_marquee = false;
         sequence_move_held = false;
