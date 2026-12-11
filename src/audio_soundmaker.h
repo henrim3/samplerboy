@@ -40,7 +40,7 @@ struct SoundState {
   struct ChopParameters {
     int pitch = 0;
     bool gated = false;
-    bool polyphonic = true;
+    bool polyphonic = false;
     StretchMode stretch_mode = StretchMode::Off;
     StretchAlgorithm stretch_algorithm = StretchAlgorithm::Varispeed;
     int stretch_percent = 100;

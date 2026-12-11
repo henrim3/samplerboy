@@ -63,7 +63,7 @@ bool SamplerSoundmaker::apply_state( const SoundState & state ) {
   if ( _chop_parameters.empty() )
     _chop_parameters.resize(
       _chops.size(),
-      { state.pitch, state.gated, state.polyphonic, state.stretch_mode,
+      { state.pitch, state.gated, false, state.stretch_mode,
         state.stretch_algorithm, state.stretch_percent, state.stretch_beats,
         state.attack_ms, state.release_ms, state.gain_db, state.tone,
         state.loop_point, state.loop_mode, state.reverse, state.pan } );
