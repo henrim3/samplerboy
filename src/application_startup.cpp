@@ -57,7 +57,7 @@ void Application::reset_project() {
   menu_item = item = mixer_item = chop_count = previous_chop_count = 0;
   mixer_editing = false;
   sequence_row = sequence_column = 0;
-  zoom_steps = AudioSoundmaker::ticks_per_bar;
+  zoom_steps = 4 * AudioSoundmaker::ticks_per_bar;
   snap_index = 2;
   grid_snap_index = 2;
   view.reset( 0 );

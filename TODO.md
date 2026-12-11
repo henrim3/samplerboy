@@ -3,7 +3,6 @@
 - zero crossings
 - fix soundmaker playheads during sequence playback
 - scroll long file names
-- add looping samples/chops/chromatic
 - add threshold to limiter
 - add sound pool
 - add clock

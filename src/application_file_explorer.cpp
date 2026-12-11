@@ -355,6 +355,13 @@ void Application::handle_file_explorer_input( const InputState & controls,
             tracks.adjust_sequence_bars( 0 );
             tracks.selected = project.multi ? project.selected : 0;
             tracks.synchronize_sequences();
+            zoom_steps =
+              tracks.soundmakers.empty()
+                ? 4 * AudioSoundmaker::ticks_per_bar
+                : static_cast<size_t>( tracks.soundmakers[tracks.selected]
+                                         ->sound()
+                                         .sequence_bars() ) *
+                    AudioSoundmaker::ticks_per_bar;
             for ( size_t i = 0; i < tracks.soundmakers.size(); ++i ) {
               size_t instance = 1;
               for ( size_t prior = 0; prior < i; ++prior )
