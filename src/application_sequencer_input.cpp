@@ -74,10 +74,18 @@ void Application::handle_sequence_step_edit_input( const InputState & controls,
       message = "Overlapping chops were skipped";
     return;
   }
-  if ( ( controls.left || controls.repeat_left ) && sequence_step_edit_cursor )
+  const bool step_left = controls.left || controls.repeat_left;
+  const bool step_right = controls.right || controls.repeat_right;
+  if ( controls.r2 && ( step_left || step_right ) ) {
+    sequence_step_edit_column =
+      move_sequence_column( sequence_step_edit_column, step_right ? 1 : -1,
+                            snap_options[snap_index].ticks );
+    for ( size_t row = 0; row < count; ++row )
+      sequence_step_edit_chops[row] =
+        sound.event_length( row, sequence_step_edit_column ) != 0;
+  } else if ( step_left && sequence_step_edit_cursor )
     --sequence_step_edit_cursor;
-  else if ( ( controls.right || controls.repeat_right ) &&
-            sequence_step_edit_cursor + 1 < count )
+  else if ( step_right && sequence_step_edit_cursor + 1 < count )
     ++sequence_step_edit_cursor;
   else if ( ( controls.up || controls.repeat_up ) &&
             sequence_step_edit_cursor >= columns )

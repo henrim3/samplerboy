@@ -64,9 +64,9 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
     }
     if ( state.show_controls ) {
       SDL_RenderDebugText( renderer, 4, 216,
-                           "D-pad: Move  A: Toggle  X: Audition" );
+                           "D-pad: Move A: Toggle X: Audition" );
       SDL_RenderDebugText( renderer, 4, 230,
-                           "Y: All/Clear  B: Apply and return" );
+                           "R2+L/R: Step Y: All/Clear B: Apply" );
     }
     return;
   }
