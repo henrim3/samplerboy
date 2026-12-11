@@ -9,6 +9,8 @@ enum class Menu {
   None,
   Page,
   Global,
+  GlobalPages,
+  GlobalProject,
   Settings,
   SequencerMetronome,
   SaveProject,

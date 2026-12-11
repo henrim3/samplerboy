@@ -162,14 +162,14 @@ void Application::handle_menu_input( const InputState & controls,
          repeat_up || repeat_down || confirm || back )
       save_error.clear();
     if ( cancel_save ) {
-      menu = quit_after_save ? Menu::QuitProject : Menu::Global;
-      menu_item = quit_after_save ? 0 : 1;
+      menu = quit_after_save ? Menu::QuitProject : Menu::GlobalProject;
+      menu_item = 0;
       quit_after_save = false;
     } else if ( back && !save_name.empty() )
       save_name.pop_back();
     else if ( back ) {
-      menu = quit_after_save ? Menu::QuitProject : Menu::Global;
-      menu_item = quit_after_save ? 0 : 1;
+      menu = quit_after_save ? Menu::QuitProject : Menu::GlobalProject;
+      menu_item = 0;
       quit_after_save = false;
     } else if ( left || right || up || down || repeat_left || repeat_right ||
                 repeat_up || repeat_down )
@@ -338,7 +338,7 @@ void Application::handle_menu_input( const InputState & controls,
       else {
         menu = Menu::Page;
         sequencer_menu_section = 0;
-        menu_item = 9;
+        menu_item = sequencer_menu_parent_item;
       }
     } else {
       select_menu_item( menu_item, menu_editing, 1, up || repeat_up,
@@ -374,48 +374,81 @@ void Application::handle_menu_input( const InputState & controls,
     menu_editing = false;
   } else if ( back ) {
     menu_editing = false;
-    if ( menu == Menu::Page && navigation.page() == Page::Sequencer &&
-         sequencer_menu_section != 0 ) {
+    if ( menu == Menu::GlobalPages || menu == Menu::GlobalProject ) {
+      const int parent_item = menu == Menu::GlobalPages ? 0 : 1;
+      menu = Menu::Global;
+      menu_item = parent_item;
+    } else if ( menu == Menu::Page && navigation.page() == Page::Soundmaker &&
+                soundmaker_menu_section != 0 ) {
+      soundmaker_menu_section = 0;
+      menu_item = soundmaker_menu_parent_item;
+    } else if ( menu == Menu::Page && navigation.page() == Page::Sequencer &&
+                sequencer_menu_section != 0 ) {
       sequencer_menu_section = 0;
-      menu_item = 5;
+      menu_item = sequencer_menu_parent_item;
     } else if ( menu == Menu::Settings ) {
       menu = Menu::Global;
-      menu_item = 0;
+      menu_item = 2;
     } else
       menu = Menu::None;
   } else if ( menu == Menu::Global ) {
-    if ( menu_item > 4 )
+    if ( menu_item > 2 )
       menu_item = 0;
     if ( ( up || repeat_up ) && menu_item > 0 )
       --menu_item;
-    if ( ( down || repeat_down ) && menu_item < 4 )
+    if ( ( down || repeat_down ) && menu_item < 2 )
       ++menu_item;
     if ( confirm ) {
-      if ( menu_item == 1 ) {
+      if ( menu_item == 0 ) {
+        menu = Menu::GlobalPages;
+        menu_item = 0;
+      } else if ( menu_item == 1 ) {
+        menu = Menu::GlobalProject;
+        menu_item = 0;
+      } else {
+        menu = Menu::Settings;
+        menu_item = 0;
+      }
+    }
+  } else if ( menu == Menu::GlobalPages ) {
+    constexpr int last_page = static_cast<int>( global_pages.size() ) - 1;
+    menu_item = std::clamp( menu_item, 0, last_page );
+    if ( ( up || repeat_up ) && menu_item > 0 )
+      --menu_item;
+    if ( ( down || repeat_down ) && menu_item < last_page )
+      ++menu_item;
+    if ( confirm ) {
+      navigation.show( global_pages[static_cast<size_t>( menu_item )] );
+      menu = Menu::None;
+      menu_item = 0;
+      menu_editing = false;
+    }
+  } else if ( menu == Menu::GlobalProject ) {
+    menu_item = std::clamp( menu_item, 0, 2 );
+    if ( ( up || repeat_up ) && menu_item > 0 )
+      --menu_item;
+    if ( ( down || repeat_down ) && menu_item < 2 )
+      ++menu_item;
+    if ( confirm ) {
+      if ( menu_item == 0 ) {
         menu = Menu::SaveProject;
         quit_after_save = false;
         save_name = project_name;
         save_error.clear();
         name_keyboard.reset();
-      } else if ( menu_item == 0 ) {
-        menu = Menu::Settings;
-        menu_item = 0;
-      } else if ( menu_item == 2 ) {
+      } else if ( menu_item == 1 ) {
         reset_project();
-      } else if ( menu_item == 3 ) {
+        menu = Menu::Global;
+        menu_item = 1;
+      } else {
         menu = Menu::QuitProject;
         menu_item = 0;
-      } else if ( menu_item == 4 ) {
-        menu = Menu::None;
-        menu_item = 0;
-        menu_editing = false;
-        navigation.show( Page::Startup );
       }
     }
   } else if ( menu == Menu::QuitProject ) {
     if ( back ) {
-      menu = Menu::Global;
-      menu_item = 3;
+      menu = Menu::GlobalProject;
+      menu_item = 2;
     } else {
       if ( ( up || repeat_up ) && menu_item > 0 )
         --menu_item;
@@ -431,8 +464,8 @@ void Application::handle_menu_input( const InputState & controls,
         } else if ( menu_item == 1 )
           running = false;
         else {
-          menu = Menu::Global;
-          menu_item = 3;
+          menu = Menu::GlobalProject;
+          menu_item = 2;
         }
       }
     }

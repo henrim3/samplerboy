@@ -324,8 +324,9 @@ void ScreenRenderer::draw(
                 startup_autosave_available, chop_grid_cursor,
                 multisampler_grid_cursor, preview_one_shot, preview_gated,
                 soundmaker_one_shot, soundmaker_gated, play_indicator_visible,
-                sequencer_menu_section, reverb_settings, reverb_parameter,
-                reverb_editing, switcher_visible, soundmaker_options] = state;
+                sequencer_menu_section, soundmaker_menu_section,
+                reverb_settings, reverb_parameter, reverb_editing,
+                switcher_visible, soundmaker_options] = state;
   if ( navigation.page() == Page::Chop && sampler &&
        chop_mode != ChopMode::Lazy && !lazy_chop_edit ) {
     if ( _preview_sampler != sampler ||
@@ -663,11 +664,13 @@ void ScreenRenderer::draw(
     const bool sequencer_menu =
       menu == Menu::Page && navigation.page() == Page::Sequencer;
     menu_box( renderer, 50,
-              menu == Menu::Global ? 150
-              : name_keyboard_menu ? 190
-              : soundmaker_menu    ? 190
-              : sequencer_menu     ? 190
-                                   : 150 );
+              menu == Menu::Global          ? 132
+              : menu == Menu::GlobalPages   ? 184
+              : menu == Menu::GlobalProject ? 150
+              : name_keyboard_menu          ? 190
+              : soundmaker_menu             ? 190
+              : sequencer_menu              ? 190
+                                            : 150 );
     if ( menu == Menu::ConfirmDelete ) {
       line( 70, "Confirm deletion" );
       line( 100, delete_prompt );
@@ -680,13 +683,25 @@ void ScreenRenderer::draw(
       line( 84, "Battery " +
                   ( battery >= 0 ? std::to_string( battery ) + "%" : "--%" ) +
                   "  Volume " + std::to_string( volume_percent ) + "%" );
-      const char * items[] = { "Settings", "Save project", "New project",
-                               "Quit", "Start screen" };
-      for ( int i = 0; i < 5; ++i )
+      const char * items[] = { "Pages >", "Project >", "Settings >" };
+      for ( int i = 0; i < 3; ++i )
         line( 100.0f + i * 16,
               std::string( menu_item == i ? "> " : "  " ) + items[i] );
-      if ( show_controls )
-        line( 180, "A: Select  B: Close" );
+    } else if ( menu == Menu::GlobalPages ) {
+      line( 70, "Pages" );
+      std::vector<std::string> pages;
+      pages.reserve( global_pages.size() );
+      for ( const auto page : global_pages )
+        pages.emplace_back( page_title( page ) );
+      settings_menu( renderer, pages, menu_item,
+                     static_cast<int>( first_menu_row(
+                       "global-pages", menu_item, pages.size(), 8 ) ),
+                     false, show_controls, false, nullptr, 8, 224 );
+    } else if ( menu == Menu::GlobalProject ) {
+      line( 70, "Project" );
+      settings_menu( renderer,
+                     { "Save project", "New project", "Quit Samplerboy" },
+                     menu_item, 0, false, show_controls );
     } else if ( menu == Menu::Settings ) {
       line( 70, "Settings" );
       settings_menu(
@@ -740,7 +755,13 @@ void ScreenRenderer::draw(
       if ( show_controls )
         line( 150, "A: Select   B: Back" );
     } else {
-      line( 70, std::string( navigation.title() ) + " menu" );
+      line( 70, navigation.page() == Page::Soundmaker &&
+                    state.soundmaker_menu_section != 0
+                  ? state.soundmaker_menu_section == 1   ? "Routing & voices"
+                    : state.soundmaker_menu_section == 2 ? "Sample tools"
+                    : state.soundmaker_menu_section == 3 ? "Chop tools"
+                                                         : "Soundmaker"
+                  : std::string( navigation.title() ) + " menu" );
       if ( navigation.page() == Page::ChopSelection ) {
         settings_menu( renderer, { "Select all", "Clear selection", "Done" },
                        menu_item, 0, menu_editing, show_controls );
@@ -857,7 +878,18 @@ void ScreenRenderer::draw(
                          ? "Delete track " + std::to_string( mixer_item + 1 )
                          : "Delete track (select one)" ) );
       } else if ( navigation.page() == Page::Soundmaker && has_soundmaker ) {
-        if ( state.multisampler ) {
+        if ( state.soundmaker_menu_section == 0 ) {
+          std::vector<std::pair<int, std::string>> categories{
+            { 1, "Routing & voices >" }, { 2, "Sample tools >" } };
+          if ( sampler )
+            categories.emplace_back( 3, "Chop tools >" );
+          categories.emplace_back( 4, "Soundmaker >" );
+          for ( size_t row = 0; row < categories.size(); ++row )
+            line( 96.0f + row * 16,
+                  std::string( menu_item == static_cast<int>( row ) ? "> "
+                                                                    : "  " ) +
+                    categories[row].second );
+        } else if ( state.multisampler ) {
           std::vector<std::pair<int, std::string>> items{
             { 0, "Track: " + std::to_string( routed_track + 1 ) },
             { 1, std::string( state.multisampler_main ? "Across samples: "
@@ -894,6 +926,18 @@ void ScreenRenderer::draw(
                                   : state.soundmaker_one_shot ? "One shot"
                                                               : "Play/Stop" ) );
           items.emplace_back( delete_item, "Delete soundmaker" );
+          const auto visible_item = [&]( int id ) {
+            if ( state.soundmaker_menu_section == 1 )
+              return id == 0 || id == 1 || id == audition_item;
+            if ( state.soundmaker_menu_section == 2 )
+              return id >= ( state.chromatic ? 2 : 2 ) && id <= normalize_item;
+            return id == bounce_item || id == rename_item || id == delete_item;
+          };
+          items.erase( std::remove_if( items.begin(), items.end(),
+                                       [&]( const auto & entry ) {
+                                         return !visible_item( entry.first );
+                                       } ),
+                       items.end() );
           size_t selected_row = 0;
           while ( selected_row < items.size() &&
                   items[selected_row].first != menu_item )
@@ -1015,6 +1059,25 @@ void ScreenRenderer::draw(
                                   : state.soundmaker_one_shot ? "One shot"
                                                               : "Play/Stop" ) );
           items.emplace_back( delete_item, "Delete soundmaker" );
+          const auto visible_item = [&]( int id ) {
+            if ( state.soundmaker_menu_section == 1 )
+              return id == track_item || id == group_item || id == link_item ||
+                     id == poly_item || id == sample_rate_item ||
+                     id == audition_item;
+            if ( state.soundmaker_menu_section == 2 )
+              return id == stretch_page_item || id == normalize_item;
+            if ( state.soundmaker_menu_section == 3 )
+              return id == select_chops_item || id == chop_item ||
+                     id == cherry_item || id == split_chop_item ||
+                     id == extract_chop_item || id == duplicate_chop_item ||
+                     id == delete_chop_item || id == delete_all_chops_item;
+            return id == bounce_item || id == rename_item || id == delete_item;
+          };
+          items.erase( std::remove_if( items.begin(), items.end(),
+                                       [&]( const auto & entry ) {
+                                         return !visible_item( entry.first );
+                                       } ),
+                       items.end() );
           const size_t visible_rows = 7;
           size_t selected_row = 0;
           while ( selected_row < items.size() &&
@@ -1127,10 +1190,17 @@ void ScreenRenderer::draw(
           ( sampler && menu_item == sample_rate_item ) ||
           menu_item == poly_item || menu_item == audition_soundmaker_item );
       line(
-        soundmaker_menu        ? 220
-        : menu == Menu::Global ? 176
-                               : 184,
-        menu == Menu::ConfirmDelete                ? "A: Delete   B: Cancel"
+        soundmaker_menu               ? 220
+        : menu == Menu::Global        ? 144
+        : menu == Menu::GlobalPages   ? 224
+        : menu == Menu::GlobalProject ? 176
+                                      : 184,
+        menu == Menu::ConfirmDelete   ? "A: Delete   B: Cancel"
+        : menu == Menu::GlobalPages   ? "A: Open page   B: Back"
+        : menu == Menu::GlobalProject ? "A: Select   B: Back"
+        : menu == Menu::Global        ? "A: Open   B: Close"
+        : soundmaker_menu && state.soundmaker_menu_section == 0
+          ? "A: Open submenu   B: Back"
         : navigation.page() == Page::EffectsMixer  ? "A: Select   B: Back"
         : navigation.page() == Page::ChopSelection ? "A: Select   B: Back"
         : soundmaker_menu && menu_item == select_chops_item

@@ -268,6 +268,8 @@ int Application::run() {
         chop_edit = false;
         menu_editing = false;
         menu_item = 0;
+        if ( menu == Menu::Page && navigation.page() == Page::Soundmaker )
+          soundmaker_menu_section = 0;
         if ( navigation.page() == Page::Sequencer )
           sequencer_menu_section = 0;
       }

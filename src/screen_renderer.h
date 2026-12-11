@@ -153,6 +153,7 @@ struct ScreenState {
   bool soundmaker_gated = false;
   bool play_indicator_visible = true;
   int sequencer_menu_section = 0;
+  int soundmaker_menu_section = 0;
   ReverbSettings reverb_settings;
   int reverb_parameter = 0;
   bool reverb_editing = false;

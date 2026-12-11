@@ -1,6 +1,7 @@
 #pragma once
 
 #include "sdl2_compat.h"
+#include <array>
 
 enum class Page {
   Startup,
@@ -27,6 +28,15 @@ enum class Page {
 };
 
 const char * page_title( Page page );
+
+inline constexpr std::array<Page, 21> global_pages{
+  Page::Soundmaker,     Page::ChopGrid,      Page::MultiSamplerGrid,
+  Page::Chop,           Page::ChopSelection, Page::TimeStretch,
+  Page::Sequencer,      Page::EffectsMixer,  Page::TrackEffects,
+  Page::EffectSelector, Page::Limiter,       Page::Compressor,
+  Page::Equalizer,      Page::Sidechain,     Page::Drive,
+  Page::Clipper,        Page::Maximizer,     Page::Reverb,
+  Page::FileExplorer,   Page::Bounce,        Page::Startup };
 
 class Navigation {
 public:

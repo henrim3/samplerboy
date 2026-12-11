@@ -125,6 +125,7 @@ void Application::handle_page_menu_input( const InputState & controls,
       const int action =
         has_step_edit ? menu_item == 0 ? 10 : menu_item - 1 : menu_item;
       if ( confirm && !menu_editing && action >= 5 && action <= 7 ) {
+        sequencer_menu_parent_item = menu_item;
         sequencer_menu_section = action == 5 ? 1 : action == 6 ? 2 : 3;
         menu_item = 0;
       } else if ( confirm && !menu_editing && action == 1 && has_soundmaker ) {
@@ -153,6 +154,7 @@ void Application::handle_page_menu_input( const InputState & controls,
         tap_tempo_last = now;
         tap_tempo_started = true;
       } else if ( confirm && !menu_editing && action == 4 ) {
+        sequencer_menu_parent_item = menu_item;
         menu = Menu::SequencerMetronome;
         menu_item = 0;
         menu_editing = false;
@@ -459,11 +461,94 @@ void Application::handle_page_menu_input( const InputState & controls,
       const int rename_item = bounce_item + 1;
       const int audition_item = rename_item + 1;
       const int delete_item = audition_item + 1;
-      const int last_item = delete_item;
-      if ( !menu_editing && ( up || repeat_up ) && menu_item > 0 )
-        --menu_item;
-      if ( !menu_editing && ( down || repeat_down ) && menu_item < last_item )
-        ++menu_item;
+      std::vector<int> categories{ 1, 2, 4 };
+      if ( sampler )
+        categories.insert( categories.begin() + 2, 3 );
+      if ( soundmaker_menu_section == 0 ) {
+        menu_item =
+          std::clamp( menu_item, 0, static_cast<int>( categories.size() ) - 1 );
+        if ( ( up || repeat_up ) && menu_item > 0 )
+          --menu_item;
+        if ( ( down || repeat_down ) &&
+             menu_item < static_cast<int>( categories.size() ) - 1 )
+          ++menu_item;
+        if ( confirm ) {
+          soundmaker_menu_parent_item = menu_item;
+          soundmaker_menu_section =
+            categories[static_cast<size_t>( menu_item )];
+          if ( soundmaker_menu_section == 1 )
+            menu_item = track_item;
+          else if ( soundmaker_menu_section == 2 )
+            menu_item =
+              multi_sampler
+                ? current.is_chromatic ? replace_sample_item : add_sample_item
+                : stretch_page_item;
+          else if ( soundmaker_menu_section == 3 )
+            menu_item = select_chops_item >= 0 ? select_chops_item
+                        : main_sampler         ? chop_item
+                                               : split_chop_item;
+          else
+            menu_item = bounce_item;
+        }
+        return;
+      }
+
+      std::vector<int> section_items;
+      const auto add_item = [&]( int id ) {
+        if ( id >= 0 )
+          section_items.push_back( id );
+      };
+      if ( soundmaker_menu_section == 1 ) {
+        add_item( track_item );
+        if ( sampler )
+          add_item( group_item );
+        if ( sampler )
+          add_item( link_item );
+        add_item( poly_item );
+        add_item( sample_rate_item );
+        add_item( audition_item );
+      } else if ( soundmaker_menu_section == 2 ) {
+        if ( multi_sampler ) {
+          if ( !current.is_chromatic ) {
+            add_item( add_sample_item );
+            add_item( duplicate_sample_item );
+            add_item( delete_sample_item );
+          }
+          add_item( replace_sample_item );
+        }
+        add_item( stretch_page_item );
+        add_item( normalize_item );
+      } else if ( soundmaker_menu_section == 3 ) {
+        add_item( select_chops_item );
+        add_item( chop_item >= 0 && sampler && main_sampler ? chop_item : -1 );
+        add_item( cherry_item );
+        add_item( split_chop_item );
+        add_item( extract_chop_item );
+        add_item( duplicate_chop_item );
+        add_item( delete_chop_item );
+        add_item( delete_all_chops_item );
+      } else {
+        add_item( bounce_item );
+        add_item( rename_item );
+        add_item( delete_item );
+      }
+      if ( section_items.empty() ) {
+        soundmaker_menu_section = 0;
+        menu_item = 0;
+        return;
+      }
+      auto selected =
+        std::find( section_items.begin(), section_items.end(), menu_item );
+      if ( selected == section_items.end() )
+        selected = section_items.begin();
+      size_t selected_index =
+        static_cast<size_t>( selected - section_items.begin() );
+      if ( !menu_editing && ( up || repeat_up ) && selected_index > 0 )
+        --selected_index;
+      if ( !menu_editing && ( down || repeat_down ) &&
+           selected_index + 1 < section_items.size() )
+        ++selected_index;
+      menu_item = section_items[selected_index];
       if ( confirm && ( menu_item == track_item ||
                         ( sampler && menu_item == group_item ) ||
                         ( sampler && !group_edit && menu_item == link_item ) ||

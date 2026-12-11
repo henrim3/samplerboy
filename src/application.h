@@ -204,6 +204,9 @@ private:
   size_t chop_grid_cursor = 0;
   bool menu_editing = false;
   int sequencer_menu_section = 0;
+  int sequencer_menu_parent_item = 0;
+  int soundmaker_menu_section = 0;
+  int soundmaker_menu_parent_item = 0;
   std::vector<bool> chop_selection;
   size_t chop_selection_index = 0;
   bool batch_chop_stretch = false;
