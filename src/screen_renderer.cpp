@@ -322,7 +322,8 @@ void ScreenRenderer::draw(
                 startup_autosave_available, chop_grid_cursor,
                 multisampler_grid_cursor, preview_one_shot, preview_gated,
                 soundmaker_one_shot, soundmaker_gated, sequencer_menu_section,
-                reverb_settings, reverb_parameter, reverb_editing] = state;
+                reverb_settings, reverb_parameter, reverb_editing,
+                switcher_visible, soundmaker_options] = state;
   if ( navigation.page() == Page::Chop && sampler &&
        chop_mode != ChopMode::Lazy && !lazy_chop_edit ) {
     if ( _preview_sampler != sampler ||
@@ -1161,6 +1162,59 @@ void ScreenRenderer::draw(
   }
   if ( show_controls )
     line( 231, "Keys: WASD J/K/L/; U/I/O/P ,/." );
+  if ( switcher_visible && !soundmaker_options.empty() ) {
+    const bool sequencer = navigation.page() == Page::Sequencer;
+    const size_t visible_rows =
+      std::min<size_t>( 5, soundmaker_options.size() );
+    const size_t last_first = soundmaker_options.size() - visible_rows;
+    const size_t first = std::min(
+      last_first, selected_soundmaker > 2 ? selected_soundmaker - 2 : 0 );
+    const float row_start = sequencer ? 42.0f : 28.0f;
+    const float controls_start =
+      row_start + static_cast<float>( visible_rows ) * 16.0f + 8.0f;
+    const float panel_height =
+      controls_start + ( show_controls ? sequencer ? 30.0f : 14.0f : 10.0f );
+    const float top = ( 240.0f - panel_height ) / 2.0f;
+    SDL_FRect panel{ 24, top, 272, panel_height };
+    draw_color( renderer, ThemeColor::Surface );
+    SDL_RenderFillRect( renderer, &panel );
+    draw_color( renderer, ThemeColor::SurfaceDark );
+    SDL_RenderRect( renderer, &panel );
+    auto switcher_line = [&]( float y, const std::string & text ) {
+      SDL_RenderDebugText( renderer, 36, y, text.substr( 0, 39 ).c_str() );
+    };
+    draw_color( renderer, ThemeColor::Text );
+    switcher_line( top + 9, sequencer ? "SOUNDMAKERS      PROJECT SEQUENCE"
+                                      : "SOUNDMAKERS" );
+    if ( sequencer )
+      switcher_line( top + 24, "Project sequence  " +
+                                 std::to_string( sequence.index + 1 ) + "/" +
+                                 std::to_string( sequence.count ) );
+    for ( size_t row = first;
+          row < std::min( first + visible_rows, soundmaker_options.size() );
+          ++row ) {
+      const float y =
+        top + row_start + static_cast<float>( row - first ) * 16.0f;
+      if ( row == selected_soundmaker ) {
+        SDL_FRect selected{ 32, y - 2, 256, 14 };
+        draw_color( renderer, ThemeColor::Selection );
+        SDL_RenderFillRect( renderer, &selected );
+        draw_color( renderer, ThemeColor::BackgroundRaised );
+      } else {
+        draw_color( renderer, ThemeColor::Text );
+      }
+      switcher_line( y,
+                     std::string( row == selected_soundmaker ? "> " : "  " ) +
+                       soundmaker_options[row] );
+    }
+    if ( show_controls ) {
+      draw_color( renderer, ThemeColor::TextMuted );
+      switcher_line( top + controls_start, "R2+Up/Down: Soundmaker" );
+      if ( sequencer )
+        switcher_line( top + controls_start + 14,
+                       "R2+Left/Right: Project sequence" );
+    }
+  }
   if ( battery >= 0 && battery <= 10 ) {
     SDL_FRect warning{ 0, 208, 320, 16 };
     draw_color( renderer, ThemeColor::Error );

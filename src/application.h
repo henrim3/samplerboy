@@ -244,6 +244,8 @@ private:
          autosave_last_playback_check = 0;
   bool autosave_dirty = false, autosave_clear_pending = false;
   bool startup_autosave_available = false;
+  Uint32 switcher_last_change = 0;
+  bool switcher_active = false;
   int menu_item = 0;
   int startup_item = 0;
   bool chop_edit = false;

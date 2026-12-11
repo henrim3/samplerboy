@@ -152,6 +152,8 @@ struct ScreenState {
   ReverbSettings reverb_settings;
   int reverb_parameter = 0;
   bool reverb_editing = false;
+  bool switcher_visible = false;
+  std::vector<std::string> soundmaker_options;
 };
 
 class ScreenRenderer {

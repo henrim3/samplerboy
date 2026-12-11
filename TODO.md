@@ -12,4 +12,3 @@
 - better soundmaker, sequence switchers
 - add live sequence
 - per chop mute group
-- save selected soundmaker/sequencer in project

@@ -158,6 +158,19 @@ void Application::draw_frame( SequenceView sequence ) {
   }
   screen_state.selected_soundmaker = tracks.selected;
   screen_state.soundmaker_count = tracks.soundmakers.size();
+  screen_state.switcher_visible =
+    switcher_active && SDL_GetTicks() - switcher_last_change < 1200 &&
+    menu == Menu::None && !popup && !sequence_step_edit &&
+    navigation.page() != Page::FileExplorer;
+  if ( screen_state.switcher_visible )
+    for ( const auto & maker : tracks.soundmakers ) {
+      const char * type = maker->is_chromatic      ? "Chromatic"
+                          : maker->is_multisampler ? "Multi"
+                          : maker->is_sampler      ? "Sampler"
+                                                   : "Audio";
+      screen_state.soundmaker_options.push_back( maker->name.substr( 0, 24 ) +
+                                                 " [" + type + "]" );
+    }
   screen_state.routed_track = current.track;
   screen_state.multisampler = multi_sampler;
   screen_state.multisampler_page = multisampler_page;

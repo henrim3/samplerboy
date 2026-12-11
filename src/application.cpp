@@ -345,6 +345,8 @@ int Application::run() {
       if ( !sequence_step_edit && !cherry_pick && !lazy_chop_edit && r2 &&
            ( up || down || repeat_up || repeat_down ) && menu == Menu::None &&
            !popup && !select_control.held() ) {
+        switcher_active = true;
+        switcher_last_change = SDL_GetTicks();
         lock();
         bool changed = tracks.select_soundmaker( down || repeat_down ? 1 : -1 );
         unlock();
@@ -473,6 +475,8 @@ int Application::run() {
           tracks.change_sequence( right || repeat_right ? 1 : -1 );
         unlock();
         if ( changed ) {
+          switcher_active = true;
+          switcher_last_change = SDL_GetTicks();
           event_drag = false;
           sequence_marquee = false;
           sequence_move_held = false;
