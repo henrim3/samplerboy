@@ -522,6 +522,8 @@ void draw_chop_grid_screen( SDL_Renderer * renderer,
     SDL_RenderDebugText( renderer, 4, 216, "D-pad: Select  A: Chop  X: Play" );
     SDL_RenderDebugText( renderer, 4, 230, "Y: Main Page" );
   }
+  SDL_RenderDebugText( renderer, 284, 220,
+                       state.sequence.playing ? "PLAY" : "STOP" );
 }
 
 void draw_multisampler_grid_screen( SDL_Renderer * renderer,
@@ -565,4 +567,6 @@ void draw_multisampler_grid_screen( SDL_Renderer * renderer,
     SDL_RenderDebugText( renderer, 4, 216, "D-pad: Select  A: Open  X: Play" );
     SDL_RenderDebugText( renderer, 4, 230, "Y: Main Page" );
   }
+  SDL_RenderDebugText( renderer, 284, 220,
+                       state.sequence.playing ? "PLAY" : "STOP" );
 }
