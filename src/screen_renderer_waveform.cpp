@@ -108,7 +108,9 @@ void draw_waveform_body( SDL_Renderer * renderer, Navigation & navigation,
       SDL_RenderDebugText( renderer, std::min( x, 307.0f ), wave_top,
                            std::to_string( index + 1 ).c_str() );
     }
-  } else if ( sampler && sampler->chop_index() == 0 ) {
+  } else if ( sampler && ( sampler->chop_index() == 0 ||
+                           ( navigation.page() == Page::Chop &&
+                             state.chop_split_selected ) ) ) {
     draw_color( renderer, ThemeColor::Warning );
     const auto & chops =
       navigation.page() == Page::Chop && state.chop_mode != ChopMode::Lazy

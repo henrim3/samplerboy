@@ -467,8 +467,7 @@ void SamplerSoundmaker::chop( size_t count, ChopMode mode ) {
 }
 std::vector<SampleRegion>
 SamplerSoundmaker::chop_regions( size_t count, ChopMode mode ) const {
-  if ( mode == ChopMode::Lazy || _chop_index != 0 || count == 0 ||
-       _end <= _start )
+  if ( mode == ChopMode::Lazy || count == 0 || _end <= _start )
     return {};
   count = std::min( count, _end - _start );
   std::vector<size_t> boundaries{ _start, _end };
@@ -584,6 +583,43 @@ void SamplerSoundmaker::set_chops( std::vector<SampleRegion> regions ) {
       std::clamp( _chop_parameters[i].loop_point, _chops[i].first,
                   _chops[i].second > _chops[i].first ? _chops[i].second - 1
                                                      : _chops[i].second );
+}
+bool SamplerSoundmaker::replace_chop( size_t index,
+                                      std::vector<SampleRegion> regions ) {
+  if ( index >= _chops.size() || regions.size() < 2 ||
+       regions.size() > 64 - _chops.size() + 1 )
+    return false;
+  const auto original = _chops[index];
+  for ( const auto & region : regions )
+    if ( region.first < original.first || region.first >= region.second ||
+         region.second > original.second )
+      return false;
+
+  const size_t added_rows = regions.size() - 1;
+  for ( auto & sequence : _sequences ) {
+    SequenceEvents shifted{};
+    for ( size_t row = 0; row < index; ++row )
+      shifted[row] = sequence[row];
+    for ( size_t row = index + 1; row < _chops.size(); ++row )
+      shifted[row + added_rows] = sequence[row];
+    sequence = std::move( shifted );
+  }
+
+  _chops.erase( _chops.begin() + index );
+  _chops.insert( _chops.begin() + index, regions.begin(), regions.end() );
+  const auto parameters = _chop_parameters[index];
+  _chop_parameters.erase( _chop_parameters.begin() + index );
+  _chop_parameters.insert( _chop_parameters.begin() + index, regions.size(),
+                           parameters );
+  for ( size_t i = index; i < index + regions.size(); ++i )
+    _chop_parameters[i].loop_point = std::clamp(
+      _chop_parameters[i].loop_point, _chops[i].first, _chops[i].second - 1 );
+  if ( _chop_index == index + 1 ) {
+    _start = regions.front().first;
+    _end = regions.front().second;
+  } else if ( _chop_index > index + 1 )
+    _chop_index += added_rows;
+  return true;
 }
 bool SamplerSoundmaker::delete_chop( size_t index ) {
   if ( index >= _chops.size() )

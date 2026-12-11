@@ -349,15 +349,24 @@ void Application::handle_page_menu_input( const InputState & controls,
         if ( regions.empty() )
           message = "Select the main range first";
         else {
+          const bool splitting = chop_split_selected;
           lock();
-          sampler_sound.set_chops( std::move( regions ) );
+          const bool applied =
+            splitting
+              ? sampler_sound.replace_chop( sampler_sound.chop_index() - 1,
+                                            std::move( regions ) )
+              : ( sampler_sound.set_chops( std::move( regions ) ), true );
           unlock();
-          chop_selection.clear();
-          chop_count = static_cast<int>( sampler_sound.chop_count() );
-          chop_markers.clear();
-          message = std::string( "Applied: " ) +
-                    ( chop_mode == ChopMode::Equal ? "Equal" : "Transient" );
-          show_soundmaker_page();
+          if ( applied ) {
+            chop_selection.clear();
+            chop_count = static_cast<int>( sampler_sound.chop_count() );
+            chop_markers.clear();
+            chop_split_selected = false;
+            message = std::string( splitting ? "Replaced: " : "Applied: " ) +
+                      ( chop_mode == ChopMode::Equal ? "Equal" : "Transient" );
+            show_soundmaker_page();
+          } else
+            message = "Cannot split chop";
         }
       }
       menu = Menu::None;
@@ -396,24 +405,30 @@ void Application::handle_page_menu_input( const InputState & controls,
                                    ? ( current.is_chromatic ? 4 : 7 )
                                    : stretch_page_item + 1;
       const int select_chops_item = menu_shift ? 0 : -1;
-      const int cherry_item = multi_sampler ? -1 : normalize_item + 1;
+      const int cherry_item = !multi_sampler && ( !sampler || main_sampler )
+                                ? normalize_item + 1
+                                : -1;
+      const int chop_items_start = normalize_item + 1 + ( cherry_item >= 0 );
+      const int split_chop_item =
+        sampler && !main_sampler ? chop_items_start : -1;
       const int extract_chop_item =
-        sampler && !main_sampler ? cherry_item + 1 : -1;
+        sampler && !main_sampler ? chop_items_start + 1 : -1;
       const int duplicate_chop_item =
-        sampler && !main_sampler ? cherry_item + 2 : -1;
+        sampler && !main_sampler ? chop_items_start + 2 : -1;
       const int delete_chop_item =
-        sampler && !main_sampler ? cherry_item + 3 : -1;
+        sampler && !main_sampler ? chop_items_start + 3 : -1;
       const int delete_all_chops_item =
         sampler && sampler_sound.chop_count()
-          ? cherry_item + 1 + ( extract_chop_item >= 0 ) +
-              ( duplicate_chop_item >= 0 ) + ( delete_chop_item >= 0 )
+          ? chop_items_start + ( split_chop_item >= 0 ) +
+              ( extract_chop_item >= 0 ) + ( duplicate_chop_item >= 0 ) +
+              ( delete_chop_item >= 0 )
           : -1;
-      const int bounce_item = multi_sampler
-                                ? ( current.is_chromatic ? 5 : 8 )
-                                : cherry_item + 1 + ( extract_chop_item >= 0 ) +
-                                    ( duplicate_chop_item >= 0 ) +
-                                    ( delete_chop_item >= 0 ) +
-                                    ( delete_all_chops_item >= 0 );
+      const int bounce_item =
+        multi_sampler
+          ? ( current.is_chromatic ? 5 : 8 )
+          : chop_items_start + ( split_chop_item >= 0 ) +
+              ( extract_chop_item >= 0 ) + ( duplicate_chop_item >= 0 ) +
+              ( delete_chop_item >= 0 ) + ( delete_all_chops_item >= 0 );
       const int rename_item = bounce_item + 1;
       const int audition_item = rename_item + 1;
       const int delete_item = audition_item + 1;
@@ -462,6 +477,22 @@ void Application::handle_page_menu_input( const InputState & controls,
         if ( group_edit )
           message = "Turn off group edit to chop";
         else {
+          chop_split_selected = false;
+          menu = Menu::None;
+          menu_item = 0;
+          navigation.show( Page::Chop );
+        }
+      } else if ( confirm && !menu_editing && menu_item == split_chop_item ) {
+        const size_t available =
+          std::min<size_t>( 64 - sampler_sound.chop_count() + 1,
+                            sampler_sound.end() - sampler_sound.start() );
+        if ( available < 2 )
+          message = "Chop cannot be split further";
+        else {
+          chop_split_selected = true;
+          chop_count = static_cast<int>( std::min<size_t>( 2, available ) );
+          chop_mode = ChopMode::Equal;
+          chop_markers.clear();
           menu = Menu::None;
           menu_item = 0;
           navigation.show( Page::Chop );

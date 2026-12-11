@@ -121,10 +121,14 @@ void Application::adjust_chop_count( int delta ) {
   auto & target = tracks.soundmakers.empty()
                     ? empty_soundmaker.sampler
                     : tracks.soundmakers[tracks.selected]->sampler;
-  chop_count = std::clamp(
-    chop_count + delta, 1,
-    static_cast<int>( std::min<size_t>(
-      64, std::max<size_t>( 1, target.end() - target.start() ) ) ) );
+  const int minimum = chop_split_selected ? 2 : 1;
+  const size_t available =
+    chop_split_selected ? std::min<size_t>( 64 - target.chop_count() + 1,
+                                            target.end() - target.start() )
+                        : std::max<size_t>( 1, target.end() - target.start() );
+  chop_count =
+    std::clamp( chop_count + delta, minimum,
+                static_cast<int>( std::min<size_t>( 64, available ) ) );
 }
 
 void Application::adjust_chop_mode( int delta ) {
@@ -135,7 +139,8 @@ void Application::adjust_chop_mode( int delta ) {
 }
 
 void Application::begin_lazy_chop( SamplerSoundmaker & target ) {
-  if ( target.chop_index() || target.end() - target.start() < 2 ) {
+  if ( ( target.chop_index() && !chop_split_selected ) ||
+       target.end() - target.start() < 2 ) {
     message = "Select a main range with room for a chop";
     return;
   }
@@ -144,8 +149,11 @@ void Application::begin_lazy_chop( SamplerSoundmaker & target ) {
   lazy_chop_menu_item = 0;
   if ( chop_markers.markers().empty() ) {
     std::vector<size_t> starts;
-    for ( const auto & chop : target.chops() )
-      starts.push_back( chop.first );
+    if ( chop_split_selected )
+      starts.push_back( target.start() );
+    else
+      for ( const auto & chop : target.chops() )
+        starts.push_back( chop.first );
     if ( starts.empty() )
       starts.push_back( target.start() );
     chop_markers.set_markers( std::move( starts ) );
@@ -200,15 +208,32 @@ void Application::apply_lazy_chop( SamplerSoundmaker & target ) {
     message = "Mark at least one boundary first";
     return;
   }
+  if ( chop_split_selected && regions.size() < 2 ) {
+    message = "Add a boundary to split this chop";
+    return;
+  }
+  const size_t split_count = regions.size();
+  const bool splitting = chop_split_selected;
   lock();
   target.stop();
-  target.set_chops( std::move( regions ) );
+  const bool applied =
+    splitting
+      ? target.replace_chop( target.chop_index() - 1, std::move( regions ) )
+      : ( target.set_chops( std::move( regions ) ), true );
   unlock();
+  if ( !applied ) {
+    message = "Cannot split chop";
+    return;
+  }
+  chop_split_selected = false;
   chop_selection.clear();
   chop_count = static_cast<int>( target.chop_count() );
   chop_markers.clear();
   menu_item = 1;
-  message = "Applied " + std::to_string( chop_count ) + " Lazy chops";
+  message =
+    splitting
+      ? "Replaced chop with " + std::to_string( split_count ) + " Lazy chops"
+      : "Applied " + std::to_string( split_count ) + " Lazy chops";
   show_soundmaker_page();
 }
 

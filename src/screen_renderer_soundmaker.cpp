@@ -63,7 +63,9 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
                               : "  " ) +
                           state.soundmaker_name )
               : chop_selection_page ? "Select Chops  " + state.soundmaker_name
-              : chop_page           ? "Chop  " + state.soundmaker_name
+              : chop_page
+                ? ( state.chop_split_selected ? "Split Chop  " : "Chop  " ) +
+                    state.soundmaker_name
               : sampler && sampler->chop_index()
                 ? state.soundmaker_name + " (" +
                     std::to_string( sampler->chop_index() ) + "/" +
@@ -294,7 +296,11 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
                     "Method: " + modes[static_cast<int>( state.chop_mode )] );
             if ( state.chop_mode == ChopMode::Lazy ) {
               line( 162, std::string( state.menu_item == 1 ? "> " : "  " ) +
-                           ( state.chop_markers.empty() &&
+                           ( state.chop_split_selected
+                               ? ( state.chop_markers.empty()
+                                     ? "Start split boundaries"
+                                     : "Edit split boundaries" )
+                             : state.chop_markers.empty() &&
                                  !( sampler && sampler->chop_count() > 1 )
                                ? "Start Lazy chop"
                                : "Edit Lazy chops" ) );
@@ -303,22 +309,33 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
                   line( 178, "A: Mark boundaries as you listen" );
               } else
                 line( 178, std::string( state.menu_item == 2 ? "> " : "  " ) +
-                             "Apply chops" );
+                             ( state.chop_split_selected ? "Replace chop"
+                                                         : "Apply chops" ) );
             } else {
               line( 162, std::string( state.menu_item == 1 ? cursor : "  " ) +
                            "Regions: " + std::to_string( state.chop_count ) );
               line( 178, std::string( state.menu_item == 2 ? "> " : "  " ) +
-                           "Apply chops" );
+                           ( state.chop_split_selected ? "Replace chop"
+                                                       : "Apply chops" ) );
             }
             if ( state.chop_mode == ChopMode::Lazy )
-              line( 194, state.chop_markers.empty()
-                           ? ( sampler->chop_count()
-                                 ? std::to_string( sampler->chop_count() ) +
-                                     " current chops"
-                                 : "Mark as you listen" )
-                           : "Draft: " +
-                               std::to_string( state.chop_markers.size() + 1 ) +
-                               " chops; not applied" );
+              line( 194,
+                    state.chop_markers.empty()
+                      ? ( state.chop_split_selected
+                            ? "Selected chop " +
+                                std::to_string( sampler->chop_index() ) + "/" +
+                                std::to_string( sampler->chop_count() )
+                          : sampler->chop_count()
+                            ? std::to_string( sampler->chop_count() ) +
+                                " current chops"
+                            : "Mark as you listen" )
+                      : "Draft: " +
+                          std::to_string( state.chop_split_selected
+                                            ? state.chop_markers.size()
+                                            : state.chop_markers.size() + 1 ) +
+                          ( state.chop_split_selected
+                              ? " replacement chops; not applied"
+                              : " chops; not applied" ) );
             else
               line( 194,
                     chop_preview.empty()

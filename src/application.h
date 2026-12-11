@@ -247,6 +247,7 @@ private:
   int menu_item = 0;
   int startup_item = 0;
   bool chop_edit = false;
+  bool chop_split_selected = false;
   SelectControl select_control;
   AdjustmentRamp ramp;
   AdjustmentRamp cherry_seek_ramp;

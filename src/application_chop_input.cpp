@@ -144,6 +144,7 @@ void Application::handle_chop_input( const InputState & controls,
           menu_editing = chop_edit = false;
           ramp.release();
         } else {
+          chop_split_selected = false;
           show_soundmaker_page();
           menu_item = 0;
           chop_markers.clear();
@@ -175,15 +176,25 @@ void Application::handle_chop_input( const InputState & controls,
           if ( regions.empty() )
             message = "Select the main range first";
           else {
+            const bool splitting = chop_split_selected;
             lock();
-            sampler_sound.set_chops( std::move( regions ) );
+            const bool applied =
+              splitting
+                ? sampler_sound.replace_chop( sampler_sound.chop_index() - 1,
+                                              std::move( regions ) )
+                : ( sampler_sound.set_chops( std::move( regions ) ), true );
             unlock();
-            chop_selection.clear();
-            chop_count = static_cast<int>( sampler_sound.chop_count() );
-            chop_markers.clear();
-            message = std::string( "Applied: " ) +
-                      ( chop_mode == ChopMode::Equal ? "Equal" : "Transient" );
-            show_soundmaker_page();
+            if ( applied ) {
+              chop_selection.clear();
+              chop_count = static_cast<int>( sampler_sound.chop_count() );
+              chop_markers.clear();
+              chop_split_selected = false;
+              message =
+                std::string( splitting ? "Replaced: " : "Applied: " ) +
+                ( chop_mode == ChopMode::Equal ? "Equal" : "Transient" );
+              show_soundmaker_page();
+            } else
+              message = "Cannot split chop";
           }
         }
       } else if ( menu_editing && menu_item == 0 &&

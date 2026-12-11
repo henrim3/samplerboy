@@ -39,6 +39,7 @@ void Application::reset_project() {
   cherry_menu = cherry_menu_editing = false;
   chop_edit = group_edit = gated_audition = audition_held = false;
   sequencer_one_shot = false;
+  chop_split_selected = false;
   event_drag = false;
   sequence_marquee = false;
   sequence_move_held = false;

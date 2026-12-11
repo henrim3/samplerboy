@@ -355,6 +355,7 @@ void Application::handle_file_explorer_input( const InputState & controls,
             tracks.adjust_sequence_bars( 0 );
             tracks.selected = project.multi ? project.selected : 0;
             tracks.synchronize_sequences();
+            chop_split_selected = false;
             zoom_steps =
               tracks.soundmakers.empty()
                 ? 4 * AudioSoundmaker::ticks_per_bar

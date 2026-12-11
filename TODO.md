@@ -12,9 +12,8 @@
 - add reverse
 - better soundmaker, sequence switchers
 - add live sequence
-- default sequencer zoom to fit whole sequence
-- organize sequencer menu into submenus
 - per chop mute group
 - save non-global settings per project
 - don't show playhead when adjusting endpoint
 - change chop limit to 128, chops grid page to 16 columns
+- save selected soundmaker/sequencer in project

@@ -298,9 +298,9 @@ void ScreenRenderer::draw(
                 multisampler_pitch_editing, multisampler_pitch_mixed,
                 multisampler_polyphonic, sample_polyphonic, load_option,
                 load_append_available, load_replace_available, lazy_chop_edit,
-                lazy_chop_menu, lazy_chop_menu_editing, lazy_chop_menu_item,
-                chop_markers, chop_marker_selected, chop_cursor,
-                limiter_pre_gain, limiter_editing, limiter_meters,
+                chop_split_selected, lazy_chop_menu, lazy_chop_menu_editing,
+                lazy_chop_menu_item, chop_markers, chop_marker_selected,
+                chop_cursor, limiter_pre_gain, limiter_editing, limiter_meters,
                 compressor_settings, compressor_parameter, compressor_editing,
                 compressor_meters, equalizer_settings, spectrum, equalizer_band,
                 equalizer_editing, sidechain_settings, sidechain_parameter,
@@ -904,22 +904,28 @@ void ScreenRenderer::draw(
           const int stretch_page_item = poly_item + 1 + ( sampler ? 1 : 0 );
           const int normalize_item = stretch_page_item + 1;
           const int select_chops_item = menu_shift ? 0 : -1;
-          const int cherry_item = normalize_item + 1;
+          const int cherry_item =
+            !sampler || main_sampler ? normalize_item + 1 : -1;
+          const int chop_items_start =
+            normalize_item + 1 + ( cherry_item >= 0 );
+          const int split_chop_item =
+            sampler && !main_sampler ? chop_items_start : -1;
           const int extract_chop_item =
-            sampler && !main_sampler ? cherry_item + 1 : -1;
+            sampler && !main_sampler ? chop_items_start + 1 : -1;
           const int duplicate_chop_item =
-            sampler && !main_sampler ? cherry_item + 2 : -1;
+            sampler && !main_sampler ? chop_items_start + 2 : -1;
           const int delete_chop_item =
-            sampler && !main_sampler ? cherry_item + 3 : -1;
+            sampler && !main_sampler ? chop_items_start + 3 : -1;
           const int delete_all_chops_item =
             sampler && sampler->chop_count()
-              ? cherry_item + 1 + ( extract_chop_item >= 0 ) +
-                  ( duplicate_chop_item >= 0 ) + ( delete_chop_item >= 0 )
+              ? chop_items_start + ( split_chop_item >= 0 ) +
+                  ( extract_chop_item >= 0 ) + ( duplicate_chop_item >= 0 ) +
+                  ( delete_chop_item >= 0 )
               : -1;
-          const int bounce_item = cherry_item + 1 + ( extract_chop_item >= 0 ) +
-                                  ( duplicate_chop_item >= 0 ) +
-                                  ( delete_chop_item >= 0 ) +
-                                  ( delete_all_chops_item >= 0 );
+          const int bounce_item =
+            chop_items_start + ( split_chop_item >= 0 ) +
+            ( extract_chop_item >= 0 ) + ( duplicate_chop_item >= 0 ) +
+            ( delete_chop_item >= 0 ) + ( delete_all_chops_item >= 0 );
           const int rename_item = bounce_item + 1;
           const int audition_item = rename_item + 1;
           const int delete_item = audition_item + 1;
@@ -971,6 +977,8 @@ void ScreenRenderer::draw(
               : "Time Stretch" );
           items.emplace_back( normalize_item, "Normalize" );
           items.emplace_back( cherry_item, "Cherry Pick" );
+          if ( split_chop_item >= 0 )
+            items.emplace_back( split_chop_item, "Split chop" );
           if ( extract_chop_item >= 0 )
             items.emplace_back( extract_chop_item, "Extract chop" );
           if ( duplicate_chop_item >= 0 )
@@ -1021,14 +1029,19 @@ void ScreenRenderer::draw(
         std::vector<std::string> items{ std::string( "Method: " ) +
                                         modes[static_cast<int>( chop_mode )] };
         if ( chop_mode == ChopMode::Lazy ) {
-          items.push_back( chop_markers.empty() && sampler->chop_count() <= 1
+          items.push_back( chop_split_selected ? ( chop_markers.empty()
+                                                     ? "Start split boundaries"
+                                                     : "Edit split boundaries" )
+                           : chop_markers.empty() && sampler->chop_count() <= 1
                              ? "Start Lazy chop"
                              : "Edit Lazy chops" );
           if ( !chop_markers.empty() )
-            items.push_back( "Apply chops" );
+            items.push_back( chop_split_selected ? "Replace chop"
+                                                 : "Apply chops" );
         } else {
           items.push_back( "Regions: " + std::to_string( chop_count ) );
-          items.push_back( "Apply chops" );
+          items.push_back( chop_split_selected ? "Replace chop"
+                                               : "Apply chops" );
         }
         settings_menu( renderer, items, menu_item,
                        static_cast<int>( first_menu_row( "chop-page", menu_item,
@@ -1060,24 +1073,30 @@ void ScreenRenderer::draw(
                                    ? ( state.chromatic ? 4 : 7 )
                                    : stretch_page_item + 1;
       const int select_chops_item = menu_shift ? 0 : -1;
-      const int cherry_item = state.multisampler ? -1 : normalize_item + 1;
+      const int cherry_item =
+        !state.multisampler && ( !sampler || main_sampler ) ? normalize_item + 1
+                                                            : -1;
+      const int chop_items_start = normalize_item + 1 + ( cherry_item >= 0 );
+      const int split_chop_item =
+        sampler && !main_sampler ? chop_items_start : -1;
       const int extract_chop_item =
-        sampler && !main_sampler ? cherry_item + 1 : -1;
+        sampler && !main_sampler ? chop_items_start + 1 : -1;
       const int duplicate_chop_item =
-        sampler && !main_sampler ? cherry_item + 2 : -1;
+        sampler && !main_sampler ? chop_items_start + 2 : -1;
       const int delete_chop_item =
-        sampler && !main_sampler ? cherry_item + 3 : -1;
+        sampler && !main_sampler ? chop_items_start + 3 : -1;
       const int delete_all_chops_item =
         sampler && sampler->chop_count()
-          ? cherry_item + 1 + ( extract_chop_item >= 0 ) +
-              ( duplicate_chop_item >= 0 ) + ( delete_chop_item >= 0 )
+          ? chop_items_start + ( split_chop_item >= 0 ) +
+              ( extract_chop_item >= 0 ) + ( duplicate_chop_item >= 0 ) +
+              ( delete_chop_item >= 0 )
           : -1;
       const int bounce_soundmaker_item =
         state.multisampler
           ? ( state.chromatic ? 5 : 8 )
-          : cherry_item + 1 + ( extract_chop_item >= 0 ) +
-              ( duplicate_chop_item >= 0 ) + ( delete_chop_item >= 0 ) +
-              ( delete_all_chops_item >= 0 );
+          : chop_items_start + ( split_chop_item >= 0 ) +
+              ( extract_chop_item >= 0 ) + ( duplicate_chop_item >= 0 ) +
+              ( delete_chop_item >= 0 ) + ( delete_all_chops_item >= 0 );
       const int rename_soundmaker_item = bounce_soundmaker_item + 1;
       const int audition_soundmaker_item = rename_soundmaker_item + 1;
       const int delete_soundmaker_item = audition_soundmaker_item + 1;
@@ -1087,55 +1106,57 @@ void ScreenRenderer::draw(
           ( sampler && !group_edit && menu_item == link_item ) ||
           ( sampler && menu_item == sample_rate_item ) ||
           menu_item == poly_item || menu_item == audition_soundmaker_item );
-      line( soundmaker_menu        ? 220
-            : menu == Menu::Global ? 176
-                                   : 184,
-            menu == Menu::ConfirmDelete                ? "A: Delete   B: Cancel"
-            : navigation.page() == Page::EffectsMixer  ? "A: Select   B: Back"
-            : navigation.page() == Page::ChopSelection ? "A: Select   B: Back"
-            : soundmaker_menu && menu_item == select_chops_item
-              ? "A: Select   B: Back"
-            : navigation.page() == Page::Soundmaker &&
-                menu_item == delete_chop_item
-              ? "A: Delete   B: Back"
-            : navigation.page() == Page::Soundmaker &&
-                menu_item == duplicate_chop_item
-              ? "A: Duplicate   B: Back"
-            : navigation.page() == Page::Soundmaker &&
-                menu_item == duplicate_sample_item
-              ? "A: Duplicate   B: Back"
-            : navigation.page() == Page::Soundmaker &&
-                menu_item == delete_sample_item
-              ? "A: Delete   B: Back"
-            : navigation.page() == Page::Soundmaker &&
-                menu_item == delete_all_chops_item
-              ? "A: Delete   B: Back"
-            : navigation.page() == Page::Chop && menu_item == 2 &&
-                !( chop_mode == ChopMode::Lazy && chop_markers.empty() )
-              ? "A: Apply   B: Back"
-            : navigation.page() == Page::Chop
-              ? ( menu_editing ? "A: Done  Left/Right: Change"
-                               : "A: Edit  Up/Down: Select" )
-            : navigation.page() == Page::Soundmaker &&
-                menu_item == delete_soundmaker_item
-              ? "A: Select   B: Back"
-            : navigation.page() == Page::Soundmaker &&
-                menu_item == rename_soundmaker_item
-              ? "A: Rename   B: Back"
-            : soundmaker_menu && menu_item == normalize_item
-              ? "A: Normalize   B: Back"
-            : soundmaker_menu && menu_item == bounce_soundmaker_item
-              ? "A: Bounce   B: Back"
-            : soundmaker_menu && sampler && sampler->chop_index() == 0 &&
-                menu_item == chop_item
-              ? ( group_edit ? "Group edit: Chop disabled"
-                             : "A: Open Chop   B: Back" )
-            : soundmaker_edit_item
-              ? ( menu_editing && menu_item == sample_rate_item
-                    ? "A: Done  Left/Right: Change"
-                  : menu_editing ? "A: Done  Left/Right: Fine  Up/Down: Coarse"
-                                 : "A: Edit  Up/Down: Select" )
-              : "B: Back" );
+      line(
+        soundmaker_menu        ? 220
+        : menu == Menu::Global ? 176
+                               : 184,
+        menu == Menu::ConfirmDelete                ? "A: Delete   B: Cancel"
+        : navigation.page() == Page::EffectsMixer  ? "A: Select   B: Back"
+        : navigation.page() == Page::ChopSelection ? "A: Select   B: Back"
+        : soundmaker_menu && menu_item == select_chops_item
+          ? "A: Select   B: Back"
+        : navigation.page() == Page::Soundmaker && menu_item == split_chop_item
+          ? "A: Split   B: Back"
+        : navigation.page() == Page::Soundmaker && menu_item == delete_chop_item
+          ? "A: Delete   B: Back"
+        : navigation.page() == Page::Soundmaker &&
+            menu_item == duplicate_chop_item
+          ? "A: Duplicate   B: Back"
+        : navigation.page() == Page::Soundmaker &&
+            menu_item == duplicate_sample_item
+          ? "A: Duplicate   B: Back"
+        : navigation.page() == Page::Soundmaker &&
+            menu_item == delete_sample_item
+          ? "A: Delete   B: Back"
+        : navigation.page() == Page::Soundmaker &&
+            menu_item == delete_all_chops_item
+          ? "A: Delete   B: Back"
+        : navigation.page() == Page::Chop && menu_item == 2 &&
+            !( chop_mode == ChopMode::Lazy && chop_markers.empty() )
+          ? "A: Apply   B: Back"
+        : navigation.page() == Page::Chop
+          ? ( menu_editing ? "A: Done  Left/Right: Change"
+                           : "A: Edit  Up/Down: Select" )
+        : navigation.page() == Page::Soundmaker &&
+            menu_item == delete_soundmaker_item
+          ? "A: Select   B: Back"
+        : navigation.page() == Page::Soundmaker &&
+            menu_item == rename_soundmaker_item
+          ? "A: Rename   B: Back"
+        : soundmaker_menu && menu_item == normalize_item
+          ? "A: Normalize   B: Back"
+        : soundmaker_menu && menu_item == bounce_soundmaker_item
+          ? "A: Bounce   B: Back"
+        : soundmaker_menu && sampler && sampler->chop_index() == 0 &&
+            menu_item == chop_item
+          ? ( group_edit ? "Group edit: Chop disabled"
+                         : "A: Open Chop   B: Back" )
+        : soundmaker_edit_item
+          ? ( menu_editing && menu_item == sample_rate_item
+                ? "A: Done  Left/Right: Change"
+              : menu_editing ? "A: Done  Left/Right: Fine  Up/Down: Coarse"
+                             : "A: Edit  Up/Down: Select" )
+          : "B: Back" );
     }
   }
   if ( show_controls )
