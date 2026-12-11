@@ -136,6 +136,15 @@ int main() {
   assert( sound.place_event( 0, 8 ) );
   assert( sound.add_chops( { { 1, 3 }, { 4, 5 } } ) );
   assert( sound.chop_count() == 5 && sound.event_length( 0, 8 ) == 1 );
+  const auto state_with_added_chops = sound.state();
+  size_t empty_chops = 0;
+  for ( size_t i = 0; i < sound.chops().size(); ++i )
+    if ( sound.chops()[i].first == sound.chops()[i].second ) {
+      ++empty_chops;
+      assert( state_with_added_chops.chop_parameters[i].loop_point ==
+              sound.chops()[i].first );
+    }
+  assert( empty_chops > 0 );
   assert(( sound.chops()[3] == std::pair<size_t, size_t>( 1, 3 ) ));
   float audio_out[2];
   audio.press();

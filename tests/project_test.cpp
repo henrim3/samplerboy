@@ -60,6 +60,11 @@ int main() {
   Project project{ wav, true, original.state() };
   project.track_db = -6;
   project.master_db = 3;
+  project.preferences.soundmaker_audition = 2;
+  project.preferences.sequencer_audition = 1;
+  project.preferences.preview_audition = 2;
+  project.preferences.snap_index = 4;
+  project.preferences.follow_playhead = true;
   project.sample_rate = original.sample_rate();
   project.audio = original.samples();
   auto path = dir / "song.samplerboy";
@@ -67,11 +72,26 @@ int main() {
   Project read;
   assert( read_project( path, read, error ) );
   assert( read.track_db == -6 && read.master_db == 3 );
+  assert( read.preferences.soundmaker_audition == 2 &&
+          read.preferences.sequencer_audition == 1 &&
+          read.preferences.preview_audition == 2 &&
+          read.preferences.snap_index == 4 &&
+          read.preferences.follow_playhead );
   assert( read.sound.gain_db == 4 );
   assert( read.sound.chop_parameters[0].gain_db == -5 );
   Project effects;
   effects.multi = true;
+  effects.selected = 1;
+  effects.preferences.soundmaker_audition = 1;
+  effects.preferences.sequencer_audition = 2;
+  effects.preferences.preview_audition = 1;
+  effects.preferences.snap_index = 6;
+  effects.preferences.follow_playhead = true;
   effects.track_gains = { 0, -6 };
+  effects.soundmakers.resize( 2 );
+  effects.soundmakers[0].sound.sequences.resize( 1 );
+  effects.soundmakers[1].sound.sequences.resize( 2 );
+  effects.soundmakers[1].sound.active_sequence = 1;
   effects.track_effects = { { 1, 2, 5, 7 }, { 0, 1, 0, 0 } };
   effects.track_effects[1][3] = static_cast<int>( Effect::Reverb );
   effects.track_effect_enabled = { { false, true, true, true },
@@ -101,6 +121,15 @@ int main() {
   assert( save_project( effects_path, effects, error ) );
   Project restored_effects;
   assert( read_project( effects_path, restored_effects, error ) );
+  assert( restored_effects.preferences.soundmaker_audition == 1 &&
+          restored_effects.preferences.sequencer_audition == 2 &&
+          restored_effects.preferences.preview_audition == 1 &&
+          restored_effects.preferences.snap_index == 6 &&
+          restored_effects.preferences.follow_playhead );
+  assert( restored_effects.selected == 1 &&
+          restored_effects.soundmakers.size() == 2 &&
+          restored_effects.soundmakers[1].sound.active_sequence == 1 &&
+          restored_effects.soundmakers[1].sound.sequences.size() == 2 );
   assert( restored_effects.track_effects == effects.track_effects );
   assert( restored_effects.track_effect_enabled ==
           effects.track_effect_enabled );
@@ -164,6 +193,11 @@ int main() {
   Project old_valid;
   assert( read_project( legacy_valid, old_valid, error ) &&
           !old_valid.embedded );
+  assert( old_valid.preferences.soundmaker_audition == 0 &&
+          old_valid.preferences.sequencer_audition == 0 &&
+          old_valid.preferences.preview_audition == 0 &&
+          old_valid.preferences.snap_index == 2 &&
+          !old_valid.preferences.follow_playhead );
   old_valid.sample = dir / old_valid.sample;
   AudioSoundmaker legacy_sound;
   assert( load_project_sound( old_valid, legacy_sound, 0, error ) );

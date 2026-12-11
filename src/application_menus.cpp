@@ -11,6 +11,17 @@
 
 Project Application::snapshot_project() {
   Project project;
+  project.preferences.soundmaker_audition = soundmaker_gated      ? 2
+                                            : soundmaker_one_shot ? 1
+                                                                  : 0;
+  project.preferences.sequencer_audition = gated_audition       ? 2
+                                           : sequencer_one_shot ? 1
+                                                                : 0;
+  project.preferences.preview_audition = preview_gated      ? 2
+                                         : preview_one_shot ? 1
+                                                            : 0;
+  project.preferences.snap_index = static_cast<int>( snap_index );
+  project.preferences.follow_playhead = follow_playhead;
   project.multi = true;
   project.selected = tracks.selected;
   project.master_db = tracks.master.master_db();

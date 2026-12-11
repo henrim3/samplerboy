@@ -498,6 +498,15 @@ void Application::handle_file_explorer_input( const InputState & controls,
               ( tracks.soundmakers[tracks.selected]->is_multisampler ||
                 tracks.soundmakers[tracks.selected]->is_chromatic );
             project_name = path.stem().u8string();
+            soundmaker_one_shot = project.preferences.soundmaker_audition == 1;
+            soundmaker_gated = project.preferences.soundmaker_audition == 2;
+            sequencer_one_shot = project.preferences.sequencer_audition == 1;
+            gated_audition = project.preferences.sequencer_audition == 2;
+            preview_one_shot = project.preferences.preview_audition == 1;
+            preview_gated = project.preferences.preview_audition == 2;
+            snap_index = static_cast<size_t>( project.preferences.snap_index );
+            grid_snap_index = snap_index == 0 ? 2 : snap_index;
+            follow_playhead = project.preferences.follow_playhead;
             autosave_dirty = false;
             ++autosave_revision;
             if ( path != autosave_path() ) {

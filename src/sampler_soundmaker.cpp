@@ -705,9 +705,12 @@ bool SamplerSoundmaker::add_chops(
                              _main_stretch_percent, _main_stretch_beats,
                              _main_attack_ms, _main_release_ms, _main_gain_db,
                              _main_tone, _main_loop_point, _main_loop_mode } );
-  for ( size_t i = 0; i < _chop_parameters.size(); ++i )
-    _chop_parameters[i].loop_point = std::clamp(
-      _chop_parameters[i].loop_point, _chops[i].first, _chops[i].second - 1 );
+  for ( size_t i = 0; i < _chop_parameters.size(); ++i ) {
+    const auto [start, end] = _chops[i];
+    _chop_parameters[i].loop_point =
+      start < end ? std::clamp( _chop_parameters[i].loop_point, start, end - 1 )
+                  : start;
+  }
   return true;
 }
 void SamplerSoundmaker::select_chop( int direction ) {

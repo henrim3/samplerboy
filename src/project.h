@@ -47,6 +47,11 @@ struct Project {
   std::vector<Project> pads;
   std::string name;
   std::string filename;
+  struct Preferences {
+    int soundmaker_audition = 0, sequencer_audition = 0, preview_audition = 0,
+        snap_index = 2;
+    bool follow_playhead = false;
+  } preferences;
 
   const std::vector<float> & audio_samples() const {
     return shared_audio ? *shared_audio : audio;

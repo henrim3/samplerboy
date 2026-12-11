@@ -78,7 +78,12 @@ bool valid_project_name( const std::string & name ) {
 
 static void write_single( std::ostream & out, const Project & project ) {
   const auto & s = project.sound;
-  out << "SAMPLERBOY 42\n"
+  out << "SAMPLERBOY 43\n"
+      << project.preferences.soundmaker_audition << ' '
+      << project.preferences.sequencer_audition << ' '
+      << project.preferences.preview_audition << ' '
+      << project.preferences.snap_index << ' '
+      << project.preferences.follow_playhead << '\n'
       << std::quoted( project.name ) << '\n'
       << project.sampler << ' ' << project.multisampler << ' '
       << project.chromatic << ' ' << s.start << ' ' << s.end << ' ' << s.pitch
@@ -162,6 +167,17 @@ static void write_single( std::ostream & out, const Project & project ) {
 bool save_project( const std::filesystem::path & path, const Project & project,
                    std::string & error ) {
   constexpr size_t max_samples = 1024ULL * 1024 * 1024 / sizeof( float );
+  if ( project.preferences.soundmaker_audition < 0 ||
+       project.preferences.soundmaker_audition > 2 ||
+       project.preferences.sequencer_audition < 0 ||
+       project.preferences.sequencer_audition > 2 ||
+       project.preferences.preview_audition < 0 ||
+       project.preferences.preview_audition > 2 ||
+       project.preferences.snap_index < 0 ||
+       project.preferences.snap_index >= 7 ) {
+    error = "Invalid project preferences";
+    return false;
+  }
   if ( project.multi ) {
     size_t total = 0;
     if ( project.track_gains.empty() || project.track_gains.size() > 64 ||
@@ -405,7 +421,12 @@ bool save_project( const std::filesystem::path & path, const Project & project,
     return false;
   }
   if ( project.multi ) {
-    out << "SAMPLERBOY 41\n"
+    out << "SAMPLERBOY 43\n"
+        << project.preferences.soundmaker_audition << ' '
+        << project.preferences.sequencer_audition << ' '
+        << project.preferences.preview_audition << ' '
+        << project.preferences.snap_index << ' '
+        << project.preferences.follow_playhead << '\n'
         << project.soundmakers.size() << ' ' << project.track_gains.size()
         << ' ' << project.selected << ' ' << project.master_db << '\n';
     for ( int gain : project.track_gains )
@@ -624,11 +645,30 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
   };
   if ( !( in >> magic >> version ) || magic != "SAMPLERBOY" )
     return fail();
-  if ( version > 42 ) {
+  if ( version > 43 ) {
     error = "Project was saved by a newer version";
     return false;
   }
   in >> std::ws;
+  if ( version >= 43 ) {
+    int follow_playhead;
+    if ( !( in >> candidate.preferences.soundmaker_audition >>
+            candidate.preferences.sequencer_audition >>
+            candidate.preferences.preview_audition >>
+            candidate.preferences.snap_index >> follow_playhead ) ||
+         candidate.preferences.soundmaker_audition < 0 ||
+         candidate.preferences.soundmaker_audition > 2 ||
+         candidate.preferences.sequencer_audition < 0 ||
+         candidate.preferences.sequencer_audition > 2 ||
+         candidate.preferences.preview_audition < 0 ||
+         candidate.preferences.preview_audition > 2 ||
+         candidate.preferences.snap_index < 0 ||
+         candidate.preferences.snap_index >= 7 ||
+         ( follow_playhead != 0 && follow_playhead != 1 ) )
+      return fail();
+    candidate.preferences.follow_playhead = follow_playhead != 0;
+    in >> std::ws;
+  }
   const bool multi_v34 = version >= 34 && in.peek() >= '0' && in.peek() <= '9';
   if ( version == 5 || version == 6 || version == 7 || version == 8 ||
        version == 13 || version == 20 || version == 21 || version == 22 ||
@@ -932,7 +972,7 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
          version != 12 && version != 14 && version != 15 && version != 16 &&
          version != 17 && version != 18 && version != 19 && version != 26 &&
          version != 27 && version != 28 && version != 34 && version != 35 &&
-         version != 36 && version != 42 ) ||
+         version != 36 && version != 42 && version != 43 ) ||
        !( in >> std::quoted( sample ) ) || sample.size() > 32768 ||
        !( in >> sampler ) ||
        ( version >= 12 && !( in >> candidate.multisampler ) ) ||
