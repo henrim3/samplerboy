@@ -22,6 +22,28 @@ int main() {
   equal.chop( 2, ChopMode::Equal );
   assert( equal.chops()[0].second == 1200 );
 
+  SamplerSoundmaker mono_chops;
+  std::vector<float> chop_samples( 10000 * 2 );
+  for ( size_t frame = 0; frame < 5000; ++frame )
+    chop_samples[2 * frame] = chop_samples[2 * frame + 1] = 1;
+  for ( size_t frame = 5000; frame < 10000; ++frame )
+    chop_samples[2 * frame] = chop_samples[2 * frame + 1] = 0.5f;
+  mono_chops.set_samples( std::move( chop_samples ) );
+  mono_chops.set_sample_rate( 48000 );
+  mono_chops.chop( 2 );
+  mono_chops.set_polyphonic( false );
+  mono_chops.select_chop( 1 );
+  mono_chops.set_chop_polyphonic( 0, true );
+  mono_chops.set_chop_polyphonic( 1, true );
+  mono_chops.press();
+  float one_frame[2];
+  mono_chops.render( one_frame, 1 );
+  mono_chops.select_chop( 1 );
+  mono_chops.press();
+  float mono_output[600];
+  mono_chops.render( mono_output, 300 );
+  assert( std::abs( mono_output[598] - 0.5f ) < 0.001f );
+
   SamplerSoundmaker chop_gain;
   chop_gain.set_samples( std::vector<float>( 8, 1 ) );
   chop_gain.chop( 2 );

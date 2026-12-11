@@ -112,7 +112,7 @@ void Application::handle_effects_input( const InputState & controls ) {
       navigation.show( Page::TrackEffects );
     else if ( up || down || repeat_up || repeat_down )
       effect_option = ( effect_option + ( up || repeat_up ? 8 : 1 ) ) % 9;
-    else if ( confirm ) {
+    else if ( controls.confirm_up ) {
       lock();
       Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
                       ? *tracks.tracks[mixer_item]

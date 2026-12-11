@@ -226,7 +226,8 @@ bool SamplerSoundmaker::polyphonic() const {
 }
 
 void SamplerSoundmaker::set_polyphonic( bool polyphonic ) {
-  AudioSoundmaker::set_polyphonic( polyphonic );
+  AudioSoundmaker::set_polyphonic( _chop_index ? _main_polyphonic && polyphonic
+                                               : polyphonic );
   if ( _chop_index )
     _chop_parameters[_chop_index - 1].polyphonic = polyphonic;
   else
@@ -234,8 +235,11 @@ void SamplerSoundmaker::set_polyphonic( bool polyphonic ) {
 }
 
 void SamplerSoundmaker::set_chop_polyphonic( size_t index, bool polyphonic ) {
-  if ( index < _chop_parameters.size() )
+  if ( index < _chop_parameters.size() ) {
     _chop_parameters[index].polyphonic = polyphonic;
+    if ( _chop_index == index + 1 )
+      AudioSoundmaker::set_polyphonic( _main_polyphonic && polyphonic );
+  }
 }
 
 StretchMode SamplerSoundmaker::stretch_mode() const {
@@ -765,20 +769,21 @@ void SamplerSoundmaker::select_chop( int direction ) {
     _main_release_ms = AudioSoundmaker::release_ms();
   } else {
     _chops[_chop_index - 1] = { _start, _end };
-    _chop_parameters[_chop_index - 1] = { AudioSoundmaker::pitch(),
-                                          AudioSoundmaker::gated(),
-                                          AudioSoundmaker::polyphonic(),
-                                          AudioSoundmaker::stretch_mode(),
-                                          AudioSoundmaker::stretch_algorithm(),
-                                          AudioSoundmaker::stretch_percent(),
-                                          AudioSoundmaker::stretch_beats(),
-                                          AudioSoundmaker::attack_ms(),
-                                          AudioSoundmaker::release_ms(),
-                                          AudioSoundmaker::gain_db(),
-                                          AudioSoundmaker::tone(),
-                                          _loop_point,
-                                          _loop_mode,
-                                          _reverse };
+    _chop_parameters[_chop_index - 1] = {
+      AudioSoundmaker::pitch(),
+      AudioSoundmaker::gated(),
+      _chop_parameters[_chop_index - 1].polyphonic,
+      AudioSoundmaker::stretch_mode(),
+      AudioSoundmaker::stretch_algorithm(),
+      AudioSoundmaker::stretch_percent(),
+      AudioSoundmaker::stretch_beats(),
+      AudioSoundmaker::attack_ms(),
+      AudioSoundmaker::release_ms(),
+      AudioSoundmaker::gain_db(),
+      AudioSoundmaker::tone(),
+      _loop_point,
+      _loop_mode,
+      _reverse };
   }
   _chop_index = next;
   if ( next == 0 ) {
@@ -810,7 +815,8 @@ void SamplerSoundmaker::select_chop( int direction ) {
     AudioSoundmaker::set_gain_db( _chop_parameters[next - 1].gain_db );
     AudioSoundmaker::set_tone( _chop_parameters[next - 1].tone );
     AudioSoundmaker::set_gate( _chop_parameters[next - 1].gated );
-    AudioSoundmaker::set_polyphonic( _chop_parameters[next - 1].polyphonic );
+    AudioSoundmaker::set_polyphonic( _main_polyphonic &&
+                                     _chop_parameters[next - 1].polyphonic );
     AudioSoundmaker::set_stretch_mode(
       _chop_parameters[next - 1].stretch_mode );
     AudioSoundmaker::set_stretch_algorithm(
