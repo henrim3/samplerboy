@@ -27,6 +27,7 @@ struct SoundState {
   StretchMode stretch_mode = StretchMode::Off;
   StretchAlgorithm stretch_algorithm = StretchAlgorithm::Varispeed;
   LoopMode loop_mode = LoopMode::Off;
+  bool reverse = false;
   int stretch_percent = 100;
   int stretch_beats = 1;
   int attack_ms = 0, release_ms = 0;
@@ -48,6 +49,7 @@ struct SoundState {
     int tone = 0;
     size_t loop_point = 0;
     LoopMode loop_mode = LoopMode::Off;
+    bool reverse = false;
   };
   std::vector<ChopParameters> chop_parameters;
   std::vector<SampleRegion> cherry_regions;
@@ -71,6 +73,15 @@ public:
   }
   virtual void set_loop_mode( LoopMode mode ) {
     _loop_mode = mode;
+  }
+  virtual bool reverse() const {
+    return _reverse;
+  }
+  virtual void set_reverse( bool reverse ) {
+    _reverse = reverse;
+  }
+  virtual bool reverse_for_row( size_t ) const {
+    return reverse();
   }
   virtual size_t loop_point() const {
     return _loop_point;
@@ -353,6 +364,7 @@ protected:
   size_t _start = 0, _end = 0;
   size_t _loop_point = 0;
   LoopMode _loop_mode = LoopMode::Off;
+  bool _reverse = false;
   double _position = 0, _pitch_rate = 1;
   double _playback_rate = 1;
   int _pitch = 0;

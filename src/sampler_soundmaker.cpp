@@ -22,10 +22,12 @@ SoundState SamplerSoundmaker::state() const {
   result.release_ms = _main_release_ms;
   result.loop_point = _main_loop_point;
   result.loop_mode = _main_loop_mode;
+  result.reverse = _main_reverse;
   if ( _chop_index ) {
     result.chops[_chop_index - 1] = { _start, _end };
     result.chop_parameters[_chop_index - 1].loop_point = _loop_point;
     result.chop_parameters[_chop_index - 1].loop_mode = _loop_mode;
+    result.chop_parameters[_chop_index - 1].reverse = _reverse;
     result.start = _main_start;
     result.end = _main_end;
   }
@@ -62,7 +64,7 @@ bool SamplerSoundmaker::apply_state( const SoundState & state ) {
       { state.pitch, state.gated, state.polyphonic, state.stretch_mode,
         state.stretch_algorithm, state.stretch_percent, state.stretch_beats,
         state.attack_ms, state.release_ms, state.gain_db, state.tone,
-        state.loop_point, state.loop_mode } );
+        state.loop_point, state.loop_mode, state.reverse } );
   for ( size_t i = 0; i < _chop_parameters.size(); ++i )
     _chop_parameters[i].loop_point =
       std::clamp( _chop_parameters[i].loop_point, _chops[i].first,
@@ -76,6 +78,7 @@ bool SamplerSoundmaker::apply_state( const SoundState & state ) {
     std::clamp( state.loop_point, state.start,
                 state.end > state.start ? state.end - 1 : state.end );
   _main_loop_mode = state.loop_mode;
+  _main_reverse = state.reverse;
   _main_pitch = state.pitch;
   _main_gain_db = state.gain_db;
   _main_tone = state.tone;
@@ -392,6 +395,24 @@ LoopMode SamplerSoundmaker::loop_mode() const {
                      : _main_loop_mode;
 }
 
+bool SamplerSoundmaker::reverse() const {
+  return _chop_index ? _chop_parameters[_chop_index - 1].reverse
+                     : _main_reverse;
+}
+
+void SamplerSoundmaker::set_reverse( bool reverse ) {
+  AudioSoundmaker::set_reverse( reverse );
+  if ( _chop_index )
+    _chop_parameters[_chop_index - 1].reverse = reverse;
+  else
+    _main_reverse = reverse;
+}
+
+bool SamplerSoundmaker::reverse_for_row( size_t row ) const {
+  return row < _chop_parameters.size() ? _chop_parameters[row].reverse
+                                       : _main_reverse;
+}
+
 void SamplerSoundmaker::set_loop_mode( LoopMode mode ) {
   AudioSoundmaker::set_loop_mode( mode );
   if ( _chop_index )
@@ -572,12 +593,12 @@ void SamplerSoundmaker::set_chops( std::vector<SampleRegion> regions ) {
   _sequences = { SequenceEvents{} };
   _active_sequence = 0;
   _chops = std::move( regions );
-  _chop_parameters.assign( _chops.size(),
-                           { _main_pitch, _main_gated, _main_polyphonic,
-                             _main_stretch_mode, _main_stretch_algorithm,
-                             _main_stretch_percent, _main_stretch_beats,
-                             _main_attack_ms, _main_release_ms, _main_gain_db,
-                             _main_tone, _main_loop_point, _main_loop_mode } );
+  _chop_parameters.assign(
+    _chops.size(),
+    { _main_pitch, _main_gated, _main_polyphonic, _main_stretch_mode,
+      _main_stretch_algorithm, _main_stretch_percent, _main_stretch_beats,
+      _main_attack_ms, _main_release_ms, _main_gain_db, _main_tone,
+      _main_loop_point, _main_loop_mode, _main_reverse } );
   for ( size_t i = 0; i < _chop_parameters.size(); ++i )
     _chop_parameters[i].loop_point =
       std::clamp( _chop_parameters[i].loop_point, _chops[i].first,
@@ -674,6 +695,7 @@ void SamplerSoundmaker::clear_chops() {
     _end = _main_end;
     _loop_point = _main_loop_point;
     _loop_mode = _main_loop_mode;
+    _reverse = _main_reverse;
     AudioSoundmaker::adjust_pitch( _main_pitch - AudioSoundmaker::pitch() );
     AudioSoundmaker::set_gate( _main_gated );
     AudioSoundmaker::set_polyphonic( _main_polyphonic );
@@ -727,6 +749,7 @@ void SamplerSoundmaker::select_chop( int direction ) {
     _main_end = _end;
     _main_loop_point = _loop_point;
     _main_loop_mode = _loop_mode;
+    _main_reverse = _reverse;
     _main_pitch = AudioSoundmaker::pitch();
     _main_gain_db = AudioSoundmaker::gain_db();
     _main_tone = AudioSoundmaker::tone();
@@ -752,7 +775,8 @@ void SamplerSoundmaker::select_chop( int direction ) {
                                           AudioSoundmaker::gain_db(),
                                           AudioSoundmaker::tone(),
                                           _loop_point,
-                                          _loop_mode };
+                                          _loop_mode,
+                                          _reverse };
   }
   _chop_index = next;
   if ( next == 0 ) {
@@ -760,6 +784,7 @@ void SamplerSoundmaker::select_chop( int direction ) {
     _end = _main_end;
     _loop_point = _main_loop_point;
     _loop_mode = _main_loop_mode;
+    _reverse = _main_reverse;
     AudioSoundmaker::adjust_pitch( _main_pitch - AudioSoundmaker::pitch() );
     AudioSoundmaker::set_gate( _main_gated );
     AudioSoundmaker::set_polyphonic( _main_polyphonic );
@@ -777,6 +802,7 @@ void SamplerSoundmaker::select_chop( int direction ) {
     _end = _chops[next - 1].second;
     _loop_point = _chop_parameters[next - 1].loop_point;
     _loop_mode = _chop_parameters[next - 1].loop_mode;
+    _reverse = _chop_parameters[next - 1].reverse;
     AudioSoundmaker::adjust_pitch( _chop_parameters[next - 1].pitch -
                                    AudioSoundmaker::pitch() );
     AudioSoundmaker::set_gain_db( _chop_parameters[next - 1].gain_db );

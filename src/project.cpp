@@ -79,7 +79,7 @@ bool valid_project_name( const std::string & name ) {
 
 static void write_single( std::ostream & out, const Project & project ) {
   const auto & s = project.sound;
-  out << "SAMPLERBOY 43\n"
+  out << "SAMPLERBOY 44\n"
       << project.preferences.soundmaker_audition << ' '
       << project.preferences.sequencer_audition << ' '
       << project.preferences.preview_audition << ' '
@@ -94,7 +94,8 @@ static void write_single( std::ostream & out, const Project & project ) {
       << static_cast<int>( s.stretch_algorithm ) << ' ' << s.stretch_percent
       << ' ' << s.stretch_beats << ' ' << s.sample_rate_reduction << ' '
       << s.attack_ms << ' ' << s.release_ms << ' ' << s.gain_db << ' ' << s.tone
-      << ' ' << static_cast<int>( s.loop_mode ) << ' ' << s.loop_point << '\n'
+      << ' ' << static_cast<int>( s.loop_mode ) << ' ' << s.loop_point << ' '
+      << s.reverse << '\n'
       << s.cherry_regions.size() << '\n';
   for ( const auto & region : s.cherry_regions )
     out << region.first << ' ' << region.second << '\n';
@@ -109,7 +110,7 @@ static void write_single( std::ostream & out, const Project & project ) {
         << params.stretch_percent << ' ' << params.stretch_beats << ' '
         << params.attack_ms << ' ' << params.release_ms << ' ' << params.gain_db
         << ' ' << params.tone << ' ' << static_cast<int>( params.loop_mode )
-        << ' ' << params.loop_point << '\n';
+        << ' ' << params.loop_point << ' ' << params.reverse << '\n';
   size_t count = 0;
   for ( const auto & row : s.events )
     for ( auto length : row )
@@ -422,7 +423,7 @@ bool save_project( const std::filesystem::path & path, const Project & project,
     return false;
   }
   if ( project.multi ) {
-    out << "SAMPLERBOY 43\n"
+    out << "SAMPLERBOY 44\n"
         << project.preferences.soundmaker_audition << ' '
         << project.preferences.sequencer_audition << ' '
         << project.preferences.preview_audition << ' '
@@ -646,7 +647,7 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
   };
   if ( !( in >> magic >> version ) || magic != "SAMPLERBOY" )
     return fail();
-  if ( version > 43 ) {
+  if ( version > 44 ) {
     error = "Project was saved by a newer version";
     return false;
   }
@@ -973,7 +974,7 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
          version != 12 && version != 14 && version != 15 && version != 16 &&
          version != 17 && version != 18 && version != 19 && version != 26 &&
          version != 27 && version != 28 && version != 34 && version != 35 &&
-         version != 36 && version != 42 && version != 43 ) ||
+         version != 36 && version != 42 && version != 43 && version != 44 ) ||
        !( in >> std::quoted( sample ) ) || sample.size() > 32768 ||
        !( in >> sampler ) ||
        ( version >= 12 && !( in >> candidate.multisampler ) ) ||
@@ -1033,6 +1034,12 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
     candidate.sound.loop_mode = static_cast<LoopMode>( mode );
   } else
     candidate.sound.loop_point = candidate.sound.start;
+  if ( version >= 44 ) {
+    int reverse;
+    if ( !( in >> reverse ) || ( reverse != 0 && reverse != 1 ) )
+      return fail();
+    candidate.sound.reverse = reverse != 0;
+  }
   if ( version >= 19 ) {
     candidate.sound.stretch_mode = static_cast<StretchMode>( stretch_mode );
   } else {
@@ -1136,6 +1143,12 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
         params.loop_mode = static_cast<LoopMode>( loop_mode );
       } else
         params.loop_point = candidate.sound.chops[chop_index].first;
+      if ( version >= 44 ) {
+        int reverse;
+        if ( !( in >> reverse ) || ( reverse != 0 && reverse != 1 ) )
+          return fail();
+        params.reverse = reverse != 0;
+      }
       params.gated = gated != 0;
       params.polyphonic = polyphonic != 0;
       if ( version >= 19 ) {

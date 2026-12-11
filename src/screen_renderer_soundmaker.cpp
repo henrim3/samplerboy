@@ -373,7 +373,7 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
         if ( range_locked )
           draw_color( renderer, ThemeColor::Muted );
         auto row = [&]( int index, const std::string & value ) {
-          line( 134 + index * 10,
+          line( 134 + index * 9,
                 std::string( state.item == index
                                ? ( state.editing ? "* " : "> " )
                                : "  " ) +
@@ -450,19 +450,20 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
                       ? " (" + std::to_string( state.selected_chop_count ) +
                           " chops)"
                       : "" ) );
+        row( 10, "Reverse: " + std::string( sound.reverse() ? "On" : "Off" ) );
         if ( state.show_controls )
-          line( 230, state.editing && state.item == 2
-                       ? "A/B: Done  L/R: Move point"
-                     : state.editing && state.item == 3
-                       ? "A/B: Done  L/R: Change loop"
-                     : state.editing && state.item >= 6
-                       ? "A/B: Done  L/R: Fine  U/D: Coarse"
-                     : state.multisampler && !state.multisampler_main
-                       ? "A: Edit  X: Play  Y: Grid"
-                     : sampler ? sampler->chop_count()
-                                   ? "A: Edit  X: Play  Y: Chop Grid"
-                                   : "A: Edit  X: Play  Y: Group"
-                               : "A: Edit  X: Play/Pause" );
+          line(
+            230,
+            state.editing && state.item == 2   ? "A/B: Done  L/R: Move point"
+            : state.editing && state.item == 3 ? "A/B: Done  L/R: Change loop"
+            : state.editing && state.item >= 6 && state.item <= 9
+              ? "A/B: Done  L/R: Fine  U/D: Coarse"
+            : state.editing && state.item == 10 ? "A/B: Done  L/R: Toggle"
+            : state.multisampler && !state.multisampler_main
+              ? "A: Edit  X: Play  Y: Grid"
+            : sampler ? sampler->chop_count() ? "A: Edit  X: Play  Y: Chop Grid"
+                                              : "A: Edit  X: Play  Y: Group"
+                      : "A: Edit  X: Play/Pause" );
       }
     }
   } else {

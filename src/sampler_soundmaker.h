@@ -17,6 +17,9 @@ public:
   void adjust_loop_point( int delta ) override;
   LoopMode loop_mode() const override;
   void set_loop_mode( LoopMode mode ) override;
+  bool reverse() const override;
+  void set_reverse( bool reverse ) override;
+  bool reverse_for_row( size_t row ) const override;
   size_t loop_point() const override;
   LoopMode loop_mode_for_row( size_t row ) const override;
   size_t loop_point_for_row( size_t row ) const override;
@@ -110,6 +113,7 @@ private:
   size_t _chop_index = 0, _main_start = 0, _main_end = 0;
   size_t _main_loop_point = 0;
   LoopMode _main_loop_mode = LoopMode::Off;
+  bool _main_reverse = false;
   int _main_pitch = 0, _main_gain_db = 0, _main_tone = 0;
   StretchMode _main_stretch_mode = StretchMode::Off;
   StretchAlgorithm _main_stretch_algorithm = StretchAlgorithm::Varispeed;
