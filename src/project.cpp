@@ -1089,6 +1089,8 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
     return fail();
   candidate.sampler = sampler != 0;
   candidate.sound.gated = gated != 0;
+  if ( version < 16 )
+    polyphonic = candidate.sampler ? 0 : 1;
   candidate.sound.polyphonic = polyphonic != 0;
   candidate.sample = std::filesystem::u8path( sample );
   candidate.name = sample;
@@ -1107,7 +1109,8 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
     for ( size_t chop_index = 0;
           chop_index < candidate.sound.chop_parameters.size(); ++chop_index ) {
       auto & params = candidate.sound.chop_parameters[chop_index];
-      int gated, polyphonic = 1, stretch_mode = 0, stretch_algorithm = 0;
+      int gated, polyphonic = candidate.sampler ? 0 : 1, stretch_mode = 0,
+                 stretch_algorithm = 0;
       if ( !( in >> params.pitch >> gated ) || params.pitch < -24 ||
            params.pitch > 24 || ( gated != 0 && gated != 1 ) ||
            ( version >= 16 && ( !( in >> polyphonic ) ||

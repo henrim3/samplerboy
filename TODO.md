@@ -14,4 +14,3 @@
 - per chop mute group
 - save selected soundmaker/sequencer in project
 - add play/stop indicator to grid screens
-- default chops to mono

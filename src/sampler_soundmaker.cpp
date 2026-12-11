@@ -445,6 +445,7 @@ SamplerSoundmaker::sequence_range( size_t row ) const {
 
 void SamplerSoundmaker::set_samples( std::vector<float> samples ) {
   AudioSoundmaker::set_samples( std::move( samples ) );
+  AudioSoundmaker::set_polyphonic( false );
   _chops.clear();
   _chop_parameters.clear();
   _chop_index = 0;
@@ -465,6 +466,7 @@ void SamplerSoundmaker::set_samples( std::vector<float> samples ) {
 }
 void SamplerSoundmaker::share_samples( const AudioSoundmaker & other ) {
   AudioSoundmaker::share_samples( other );
+  AudioSoundmaker::set_polyphonic( false );
   _chops.clear();
   _chop_parameters.clear();
   _chop_index = 0;
