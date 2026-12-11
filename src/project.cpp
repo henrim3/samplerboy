@@ -78,7 +78,7 @@ bool valid_project_name( const std::string & name ) {
 
 static void write_single( std::ostream & out, const Project & project ) {
   const auto & s = project.sound;
-  out << "SAMPLERBOY 36\n"
+  out << "SAMPLERBOY 42\n"
       << std::quoted( project.name ) << '\n'
       << project.sampler << ' ' << project.multisampler << ' '
       << project.chromatic << ' ' << s.start << ' ' << s.end << ' ' << s.pitch
@@ -88,7 +88,7 @@ static void write_single( std::ostream & out, const Project & project ) {
       << static_cast<int>( s.stretch_algorithm ) << ' ' << s.stretch_percent
       << ' ' << s.stretch_beats << ' ' << s.sample_rate_reduction << ' '
       << s.attack_ms << ' ' << s.release_ms << ' ' << s.gain_db << ' ' << s.tone
-      << '\n'
+      << ' ' << static_cast<int>( s.loop_mode ) << ' ' << s.loop_point << '\n'
       << s.cherry_regions.size() << '\n';
   for ( const auto & region : s.cherry_regions )
     out << region.first << ' ' << region.second << '\n';
@@ -102,7 +102,8 @@ static void write_single( std::ostream & out, const Project & project ) {
         << static_cast<int>( params.stretch_algorithm ) << ' '
         << params.stretch_percent << ' ' << params.stretch_beats << ' '
         << params.attack_ms << ' ' << params.release_ms << ' ' << params.gain_db
-        << ' ' << params.tone << '\n';
+        << ' ' << params.tone << ' ' << static_cast<int>( params.loop_mode )
+        << ' ' << params.loop_point << '\n';
   size_t count = 0;
   for ( const auto & row : s.events )
     for ( auto length : row )
@@ -623,7 +624,7 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
   };
   if ( !( in >> magic >> version ) || magic != "SAMPLERBOY" )
     return fail();
-  if ( version > 41 ) {
+  if ( version > 42 ) {
     error = "Project was saved by a newer version";
     return false;
   }
@@ -931,7 +932,7 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
          version != 12 && version != 14 && version != 15 && version != 16 &&
          version != 17 && version != 18 && version != 19 && version != 26 &&
          version != 27 && version != 28 && version != 34 && version != 35 &&
-         version != 36 ) ||
+         version != 36 && version != 42 ) ||
        !( in >> std::quoted( sample ) ) || sample.size() > 32768 ||
        !( in >> sampler ) ||
        ( version >= 12 && !( in >> candidate.multisampler ) ) ||
@@ -984,6 +985,13 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
        ( !( in >> candidate.sound.tone ) || candidate.sound.tone < -100 ||
          candidate.sound.tone > 100 ) )
     return fail();
+  if ( version >= 42 ) {
+    int mode;
+    if ( !( in >> mode >> candidate.sound.loop_point ) || mode < 0 || mode > 2 )
+      return fail();
+    candidate.sound.loop_mode = static_cast<LoopMode>( mode );
+  } else
+    candidate.sound.loop_point = candidate.sound.start;
   if ( version >= 19 ) {
     candidate.sound.stretch_mode = static_cast<StretchMode>( stretch_mode );
   } else {
@@ -1047,7 +1055,9 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
     if ( !( in >> count ) || count != candidate.sound.chops.size() )
       return fail();
     candidate.sound.chop_parameters.resize( count );
-    for ( auto & params : candidate.sound.chop_parameters ) {
+    for ( size_t chop_index = 0;
+          chop_index < candidate.sound.chop_parameters.size(); ++chop_index ) {
+      auto & params = candidate.sound.chop_parameters[chop_index];
       int gated, polyphonic = 1, stretch_mode = 0, stretch_algorithm = 0;
       if ( !( in >> params.pitch >> gated ) || params.pitch < -24 ||
            params.pitch > 24 || ( gated != 0 && gated != 1 ) ||
@@ -1076,6 +1086,14 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
       if ( version >= 36 && ( !( in >> params.tone ) || params.tone < -100 ||
                               params.tone > 100 ) )
         return fail();
+      if ( version >= 42 ) {
+        int loop_mode;
+        if ( !( in >> loop_mode >> params.loop_point ) || loop_mode < 0 ||
+             loop_mode > 2 )
+          return fail();
+        params.loop_mode = static_cast<LoopMode>( loop_mode );
+      } else
+        params.loop_point = candidate.sound.chops[chop_index].first;
       params.gated = gated != 0;
       params.polyphonic = polyphonic != 0;
       if ( version >= 19 ) {

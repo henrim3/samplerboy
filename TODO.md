@@ -6,7 +6,6 @@
 - add looping samples/chops/chromatic
 - add threshold to limiter
 - add sound pool
-- add reverb
 - add clock
 - add pad mixer page (grid)
 - add chop note labelling
@@ -18,3 +17,5 @@
 - organize sequencer menu into submenus
 - per chop mute group
 - save non-global settings per project
+- don't show playhead when adjusting endpoint
+- change chop limit to 128, chops grid page to 16 columns

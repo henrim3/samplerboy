@@ -356,7 +356,7 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
         if ( range_locked )
           draw_color( renderer, ThemeColor::Muted );
         auto row = [&]( int index, const std::string & value ) {
-          line( 134 + index * 12,
+          line( 134 + index * 10,
                 std::string( state.item == index
                                ? ( state.editing ? "* " : "> " )
                                : "  " ) +
@@ -366,9 +366,15 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
                   ( range_locked ? " (single only)" : "" ) );
         row( 1, "End: " + std::to_string( sound.end() ) +
                   ( range_locked ? " (single only)" : "" ) );
+        row( 2, "Loop point: " + std::to_string( sound.loop_point() ) );
+        const char * loop_name =
+          sound.loop_mode() == LoopMode::Forward    ? "Forward"
+          : sound.loop_mode() == LoopMode::PingPong ? "Ping pong"
+                                                    : "Off";
+        row( 3, "Loop: " + std::string( loop_name ) );
         if ( range_locked )
           draw_color( renderer, ThemeColor::Text );
-        row( 2,
+        row( 4,
              std::string( "Mode: " ) +
                ( state.selected_chop_settings && state.selected_chop_gate_mixed
                    ? "Mixed"
@@ -383,7 +389,7 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
                                                        : "Pitch: ";
         const int pitch_value =
           editing_chop ? sound.pitch() - sampler->main_pitch() : sound.pitch();
-        row( 3,
+        row( 5,
              pitch_label +
                ( state.selected_chop_settings && state.selected_chop_pitch_mixed
                    ? std::string( "Mixed" )
@@ -391,7 +397,7 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
                                        ? state.selected_chop_pitch
                                        : pitch_value ) +
                        " semitones" ) );
-        row( 4, "Attack: " +
+        row( 6, "Attack: " +
                   ( state.selected_chop_settings &&
                         state.selected_chop_attack_mixed
                       ? std::string( "Mixed" )
@@ -399,7 +405,7 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
                                           ? state.selected_chop_attack_ms
                                           : state.attack_ms ) +
                           " ms" ) );
-        row( 5, "Release: " +
+        row( 7, "Release: " +
                   ( state.selected_chop_settings &&
                         state.selected_chop_release_mixed
                       ? std::string( "Mixed" )
@@ -407,7 +413,7 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
                                           ? state.selected_chop_release_ms
                                           : state.release_ms ) +
                           " ms" ) );
-        row( 6, "Gain: " + ( state.selected_chop_settings &&
+        row( 8, "Gain: " + ( state.selected_chop_settings &&
                                  state.selected_chop_gain_mixed
                                ? std::string( "Mixed" )
                                : std::to_string( state.selected_chop_settings
@@ -422,14 +428,17 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
           : tone < 0 ? "Low-pass " + std::to_string( -tone ) + "%"
           : tone > 0 ? "High-pass " + std::to_string( tone ) + "%"
                      : "Off";
-        row( 7, "Tone: " + tone_value +
+        row( 9, "Tone: " + tone_value +
                   ( state.selected_chop_settings
                       ? " (" + std::to_string( state.selected_chop_count ) +
                           " chops)"
                       : "" ) );
         if ( state.show_controls )
-          line( 230, state.editing && ( state.item == 4 || state.item == 5 ||
-                                        state.item == 6 || state.item == 7 )
+          line( 230, state.editing && state.item == 2
+                       ? "A/B: Done  L/R: Move point"
+                     : state.editing && state.item == 3
+                       ? "A/B: Done  L/R: Change loop"
+                     : state.editing && state.item >= 6
                        ? "A/B: Done  L/R: Fine  U/D: Coarse"
                      : state.multisampler && !state.multisampler_main
                        ? "A: Edit  X: Play  Y: Grid"

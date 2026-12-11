@@ -16,14 +16,17 @@ using SequenceEvents =
   std::array<std::vector<std::uint16_t>, max_sequence_rows>;
 enum class StretchMode : int { Off, Percent, Beats };
 enum class StretchAlgorithm : int { Varispeed, Granular, OLA };
+enum class LoopMode : int { Off, Forward, PingPong };
 struct SoundState {
   size_t start = 0, end = 0;
+  size_t loop_point = 0;
   int pitch = 0, tempo = 88, sequence_bars = 4;
   int gain_db = 0;
   int tone = 0;
   bool gated = false, chop_link = false, polyphonic = true;
   StretchMode stretch_mode = StretchMode::Off;
   StretchAlgorithm stretch_algorithm = StretchAlgorithm::Varispeed;
+  LoopMode loop_mode = LoopMode::Off;
   int stretch_percent = 100;
   int stretch_beats = 1;
   int attack_ms = 0, release_ms = 0;
@@ -43,6 +46,8 @@ struct SoundState {
     int attack_ms = 0, release_ms = 0;
     int gain_db = 0;
     int tone = 0;
+    size_t loop_point = 0;
+    LoopMode loop_mode = LoopMode::Off;
   };
   std::vector<ChopParameters> chop_parameters;
   std::vector<SampleRegion> cherry_regions;
@@ -60,6 +65,22 @@ public:
   virtual bool apply_state( const SoundState & state );
   virtual void adjust_start( int delta );
   virtual void adjust_end( int delta );
+  virtual void adjust_loop_point( int delta );
+  virtual LoopMode loop_mode() const {
+    return _loop_mode;
+  }
+  virtual void set_loop_mode( LoopMode mode ) {
+    _loop_mode = mode;
+  }
+  virtual size_t loop_point() const {
+    return _loop_point;
+  }
+  virtual LoopMode loop_mode_for_row( size_t ) const {
+    return loop_mode();
+  }
+  virtual size_t loop_point_for_row( size_t ) const {
+    return loop_point();
+  }
   virtual void adjust_pitch( int semitones );
   void set_pitch_offset( int semitones );
   virtual int pitch() const {
@@ -300,6 +321,9 @@ protected:
     double release_elapsed = 0;
     bool release_active = false;
     bool playing = false;
+    LoopMode loop_mode = LoopMode::Off;
+    size_t loop_point = 0;
+    bool reverse = false;
   };
   void preserve_voice( bool allow_more_voices = false );
   void fade_out();
@@ -327,6 +351,8 @@ protected:
   std::shared_ptr<std::vector<float>> _samples =
     std::make_shared<std::vector<float>>();
   size_t _start = 0, _end = 0;
+  size_t _loop_point = 0;
+  LoopMode _loop_mode = LoopMode::Off;
   double _position = 0, _pitch_rate = 1;
   double _playback_rate = 1;
   int _pitch = 0;
@@ -356,6 +382,9 @@ protected:
   std::array<Voice, max_sequence_rows - 1> _voices{};
   size_t _voice_count = 0;
   size_t _play_end = 0;
+  size_t _play_loop_point = 0;
+  LoopMode _play_loop_mode = LoopMode::Off;
+  bool _play_reverse = false;
   size_t _audition_start = 0, _audition_end = 0;
   std::vector<SequenceEvents> _sequences{ 1 };
   size_t _active_sequence = 0;

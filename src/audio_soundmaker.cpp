@@ -18,6 +18,8 @@ SoundState AudioSoundmaker::state() const {
   SoundState result;
   result.start = _start;
   result.end = _end;
+  result.loop_point = _loop_point;
+  result.loop_mode = _loop_mode;
   result.pitch = _pitch;
   result.gain_db = _gain_db;
   result.tone = _tone;
@@ -39,7 +41,9 @@ SoundState AudioSoundmaker::state() const {
   return result;
 }
 bool AudioSoundmaker::apply_state( const SoundState & state ) {
-  if ( state.start > state.end || state.end > frames() || state.pitch < -24 ||
+  if ( state.start > state.end || state.end > frames() ||
+       static_cast<int>( state.loop_mode ) < 0 ||
+       static_cast<int>( state.loop_mode ) > 2 || state.pitch < -24 ||
        state.pitch > 24 || state.gain_db < -60 || state.gain_db > 12 ||
        state.tone < -100 || state.tone > 100 || state.tempo < 40 ||
        state.tempo > 240 || state.sequence_bars < 1 ||
@@ -93,6 +97,10 @@ bool AudioSoundmaker::apply_state( const SoundState & state ) {
     }
   _start = state.start;
   _end = state.end;
+  _loop_point =
+    std::clamp( state.loop_point, state.start,
+                state.end > state.start ? state.end - 1 : state.end );
+  _loop_mode = state.loop_mode;
   _pitch = 0;
   _stretch_mode = StretchMode::Off;
   _stretch_percent = 100;
@@ -132,6 +140,8 @@ void AudioSoundmaker::set_samples( std::vector<float> samples ) {
   _event_ticks = 0;
   _start = 0;
   _end = frames();
+  _loop_point = 0;
+  _loop_mode = LoopMode::Off;
   _position = 0;
   _playing = false;
   _pitch = 0;
@@ -161,6 +171,8 @@ void AudioSoundmaker::share_samples( const AudioSoundmaker & other ) {
   _event_ticks = 0;
   _start = 0;
   _end = frames();
+  _loop_point = 0;
+  _loop_mode = LoopMode::Off;
   _position = 0;
   _playing = false;
   _pitch = 0;
@@ -216,6 +228,8 @@ void AudioSoundmaker::adjust_start( int delta ) {
       _start, static_cast<size_t>( -static_cast<long long>( delta ) ) );
   else
     _start += std::min( _end - _start, static_cast<size_t>( delta ) );
+  _loop_point =
+    std::clamp( _loop_point, _start, _end > _start ? _end - 1 : _end );
 }
 void AudioSoundmaker::adjust_end( int delta ) {
   if ( delta < 0 )
@@ -223,6 +237,19 @@ void AudioSoundmaker::adjust_end( int delta ) {
                       static_cast<size_t>( -static_cast<long long>( delta ) ) );
   else
     _end += std::min( frames() - _end, static_cast<size_t>( delta ) );
+  _loop_point =
+    std::clamp( _loop_point, _start, _end > _start ? _end - 1 : _end );
+}
+void AudioSoundmaker::adjust_loop_point( int delta ) {
+  if ( _end <= _start )
+    return;
+  if ( delta < 0 )
+    _loop_point -=
+      std::min( _loop_point - _start,
+                static_cast<size_t>( -static_cast<long long>( delta ) ) );
+  else
+    _loop_point +=
+      std::min( _end - _loop_point - 1, static_cast<size_t>( delta ) );
 }
 void AudioSoundmaker::press( bool preview_end ) {
   if ( _polyphonic )
@@ -253,6 +280,9 @@ void AudioSoundmaker::press( bool preview_end ) {
       ? _end - std::min( _end - _start, static_cast<size_t>( _sample_rate ) )
       : _start;
   _play_end = _end;
+  _play_loop_point = loop_point();
+  _play_loop_mode = loop_mode();
+  _play_reverse = false;
   _playing = _start < _end;
 }
 void AudioSoundmaker::seek( size_t frame ) {
@@ -260,6 +290,7 @@ void AudioSoundmaker::seek( size_t frame ) {
   _playback_rate = 1;
   _position = std::min( frame, frames() );
   _play_end = frames();
+  _play_loop_mode = LoopMode::Off;
   _playing = false;
 }
 void AudioSoundmaker::preview( size_t start, size_t end ) {
@@ -278,6 +309,7 @@ void AudioSoundmaker::preview( size_t start, size_t end ) {
   _filter_x = _filter_y = {};
   _position = std::min( start, frames() );
   _play_end = std::min( end, frames() );
+  _play_loop_mode = LoopMode::Off;
   _playing = _position < _play_end;
 }
 void AudioSoundmaker::audition( size_t row, bool gated, bool one_shot ) {
@@ -315,6 +347,9 @@ void AudioSoundmaker::audition( size_t row, bool gated, bool one_shot ) {
   _event_ticks = 0;
   _position = range.first;
   _play_end = range.second;
+  _play_loop_point = loop_point_for_row( row );
+  _play_loop_mode = loop_mode_for_row( row );
+  _play_reverse = false;
   _playing = true;
 }
 void AudioSoundmaker::scrub( size_t start, size_t end, double rate ) {
@@ -381,6 +416,9 @@ void AudioSoundmaker::preserve_voice( bool allow_more_voices ) {
              _event_release_elapsed,
              _event_release_active,
              true };
+  voice->loop_mode = _play_loop_mode;
+  voice->loop_point = _play_loop_point;
+  voice->reverse = _play_reverse;
 }
 
 void AudioSoundmaker::fade_out() {
@@ -712,6 +750,9 @@ void AudioSoundmaker::render( float * output, size_t count, int output_rate ) {
           const auto range = sequence_range( row );
           _position = range.first;
           _play_end = range.second;
+          _play_loop_point = loop_point_for_row( row );
+          _play_loop_mode = loop_mode_for_row( row );
+          _play_reverse = false;
           _playback_rate =
             stretch_rate_for_row( row, range.first, range.second );
           _play_pitch_rate = pitch_rate_for_row( row );
@@ -742,7 +783,22 @@ void AudioSoundmaker::render( float * output, size_t count, int output_rate ) {
                              std::array<double, 2> & filter_y,
                              TimeStretch::State & stretch_state,
                              double & gate_release_elapsed,
-                             bool & gate_release_active ) {
+                             bool & gate_release_active, LoopMode loop_mode,
+                             size_t loop_point, bool & reverse ) {
+      if ( loop_mode != LoopMode::Off && loop_point >= start &&
+           loop_point < end ) {
+        if ( !reverse && position >= end ) {
+          if ( loop_mode == LoopMode::Forward )
+            position = loop_point;
+          else {
+            reverse = true;
+            position = end - 1;
+          }
+        } else if ( reverse && position <= loop_point ) {
+          reverse = false;
+          position = loop_point;
+        }
+      }
       if ( position >= end || position >= frames() )
         return false;
       const double gate_gain =
@@ -751,7 +807,7 @@ void AudioSoundmaker::render( float * output, size_t count, int output_rate ) {
               0.0, 1.0 - ( gate_release_elapsed + 1 ) /
                            std::max( 1.0, release_ms * 0.001 * output_rate ) )
           : 1.0;
-      if ( stretch_mode != StretchMode::Off &&
+      if ( loop_mode == LoopMode::Off && stretch_mode != StretchMode::Off &&
            stretch_algorithm != StretchAlgorithm::Varispeed ) {
         const double factor = 1.0 / ( playback_rate * pitch_rate );
         const double duration =
@@ -815,9 +871,12 @@ void AudioSoundmaker::render( float * output, size_t count, int output_rate ) {
       const double envelope =
         std::min( 1.0, ( elapsed + 1 ) /
                          std::max( 1.0, attack_ms * 0.001 * output_rate ) ) *
-        std::min( 1.0, ( end - position ) /
-                         std::max( 1.0, release_ms * 0.001 * output_rate *
-                                          pitch_rate * playback_rate ) );
+        ( loop_mode != LoopMode::Off && loop_point >= start && loop_point < end
+            ? 1.0
+            : std::min( 1.0,
+                        ( end - position ) /
+                          std::max( 1.0, release_ms * 0.001 * output_rate *
+                                           pitch_rate * playback_rate ) ) );
       for ( size_t channel = 0; channel < 2; ++channel ) {
         double value = ( *_samples )[2 * frame + channel] * ( 1 - fraction ) +
                        ( *_samples )[2 * next + channel] * fraction;
@@ -835,12 +894,18 @@ void AudioSoundmaker::render( float * output, size_t count, int output_rate ) {
         }
         output[2 * i + channel] += value * envelope * gate_gain * source_gain;
       }
-      position += pitch_rate * playback_rate * _sample_rate / output_rate;
+      if ( reverse )
+        position -= pitch_rate * playback_rate * _sample_rate / output_rate;
+      else
+        position += pitch_rate * playback_rate * _sample_rate / output_rate;
       elapsed += 1;
       if ( gate_release_active &&
            ++gate_release_elapsed >= release_ms * 0.001 * output_rate )
         return false;
-      return position < end && position < frames();
+      return loop_mode != LoopMode::Off && loop_point >= start &&
+                 loop_point < end
+               ? true
+               : position < end && position < frames();
     };
     if ( _playing ) {
       _playing = render_voice(
@@ -848,7 +913,8 @@ void AudioSoundmaker::render( float * output, size_t count, int output_rate ) {
         _playback_rate, _play_stretch_mode, _play_stretch_algorithm,
         _play_attack_ms, _play_release_ms, _play_gain, _play_tone,
         _play_filter_alpha, _filter_x, _filter_y, _stretch_state,
-        _event_release_elapsed, _event_release_active );
+        _event_release_elapsed, _event_release_active, _play_loop_mode,
+        _play_loop_point, _play_reverse );
     }
     for ( size_t voice_index = 0; voice_index < _voice_count; ++voice_index ) {
       auto & voice = _voices[voice_index];
@@ -859,7 +925,8 @@ void AudioSoundmaker::render( float * output, size_t count, int output_rate ) {
           voice.stretch_algorithm, voice.attack_ms, voice.release_ms,
           voice.gain, voice.tone, voice.filter_alpha, voice.filter_x,
           voice.filter_y, voice.stretch_state, voice.release_elapsed,
-          voice.release_active );
+          voice.release_active, voice.loop_mode, voice.loop_point,
+          voice.reverse );
     }
     while ( _voice_count && !_voices[_voice_count - 1].playing )
       --_voice_count;

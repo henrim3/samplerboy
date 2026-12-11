@@ -237,7 +237,7 @@ bool Application::handle_soundmaker_input( const InputState & controls,
       view.zoom( zoom_in, cherry_cursor );
     return true;
   }
-  int last_item = 7;
+  int last_item = 9;
   if ( ( sampler || multi_sampler ) && r2 ) {
     if ( left || right || repeat_left || repeat_right ) {
       lock();
@@ -333,17 +333,30 @@ bool Application::handle_soundmaker_input( const InputState & controls,
       unlock();
       boundary_preview_cursor = audition_boundary( edit_sound, item == 0 );
       boundary_preview_input = input;
-    } else if ( item == 2 && ( left || right ) ) {
+    } else if ( item == 2 && ( left || right || up || down ) ) {
+      ramp.press( ( right || up ) ? 1 : -1, up || down, SDL_GetTicks() );
+      held_input = input;
+      lock();
+      edit_sound.adjust_loop_point( view.scale( ramp.initial() ) );
+      unlock();
+    } else if ( item == 3 && ( left || right || up || down ) ) {
+      const int step = ( right || up ) ? 1 : -1;
+      const int mode = static_cast<int>( edit_sound.loop_mode() );
+      lock();
+      edit_sound.set_loop_mode(
+        static_cast<LoopMode>( ( mode + step + 3 ) % 3 ) );
+      unlock();
+    } else if ( item == 4 && ( left || right ) ) {
       lock();
       toggle_gate( current );
       unlock();
-    } else if ( item == 3 && ( left || right || up || down ) ) {
+    } else if ( item == 5 && ( left || right || up || down ) ) {
       ramp.press( ( right || up ) ? 1 : -1, up || down, SDL_GetTicks() );
       held_input = input;
       lock();
       adjust_pitch( current, ramp.initial() );
       unlock();
-    } else if ( ( item == 4 || item == 5 ) &&
+    } else if ( ( item == 6 || item == 7 ) &&
                 ( left || right || up || down ) ) {
       ramp.press( ( right || up ) ? 1 : -1, up || down, SDL_GetTicks() );
       held_input = input;
@@ -354,9 +367,9 @@ bool Application::handle_soundmaker_input( const InputState & controls,
                current.row_sampler().pad( current.row_sampler().active_pad() ) )
           target = &pad->sound;
       const int delta = ramp.initial();
-      adjust_envelope( current, *target, item == 4, delta );
+      adjust_envelope( current, *target, item == 6, delta );
       unlock();
-    } else if ( item == 6 && ( left || right || up || down ) ) {
+    } else if ( item == 8 && ( left || right || up || down ) ) {
       ramp.press( ( right || up ) ? 1 : -1, up || down, SDL_GetTicks() );
       held_input = input;
       lock();
@@ -367,7 +380,7 @@ bool Application::handle_soundmaker_input( const InputState & controls,
           target = &pad->sound;
       adjust_gain( current, *target, ramp.initial() );
       unlock();
-    } else if ( item == 7 && ( left || right || up || down ) ) {
+    } else if ( item == 9 && ( left || right || up || down ) ) {
       ramp.press( ( right || up ) ? 1 : -1, up || down, SDL_GetTicks() );
       held_input = input;
       lock();
