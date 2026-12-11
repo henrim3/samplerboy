@@ -32,6 +32,7 @@ struct Project {
   std::vector<std::array<DriveSettings, 4>> track_drive;
   std::vector<std::array<ClipperSettings, 4>> track_clipper;
   std::vector<std::array<MaximizerSettings, 4>> track_maximizer;
+  std::vector<std::array<ReverbSettings, 4>> track_reverb;
   std::array<int, 4> master_effects{};
   std::array<bool, 4> master_effect_enabled{ true, true, true, true };
   std::array<int, 4> master_pre_gain{};
@@ -41,6 +42,7 @@ struct Project {
   std::array<DriveSettings, 4> master_drive{};
   std::array<ClipperSettings, 4> master_clipper{};
   std::array<MaximizerSettings, 4> master_maximizer{};
+  std::array<ReverbSettings, 4> master_reverb{};
   std::vector<Project> soundmakers;
   std::vector<Project> pads;
   std::string name;

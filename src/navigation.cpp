@@ -76,6 +76,8 @@ const char * page_title( Page page ) {
       return "Clipper";
     case Page::Maximizer:
       return "Maximizer";
+    case Page::Reverb:
+      return "Reverb";
     case Page::FileExplorer:
       return "File Explorer";
     case Page::Bounce:

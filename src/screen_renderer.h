@@ -147,6 +147,9 @@ struct ScreenState {
   bool soundmaker_one_shot = false;
   bool soundmaker_gated = false;
   int sequencer_menu_section = 0;
+  ReverbSettings reverb_settings;
+  int reverb_parameter = 0;
+  bool reverb_editing = false;
 };
 
 class ScreenRenderer {

@@ -3,6 +3,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 
 enum class Effect : int {
   None,
@@ -12,7 +13,8 @@ enum class Effect : int {
   Sidechain,
   Drive,
   Clipper,
-  Maximizer
+  Maximizer,
+  Reverb
 };
 
 struct CompressorSettings {
@@ -57,6 +59,13 @@ struct MaximizerSettings {
   int release_ms = 316;
   bool soft_knee = false;
   int makeup_gain_db = 0;
+};
+
+struct ReverbSettings {
+  int mix = 25;
+  int decay = 60;
+  int size = 50;
+  int tone = 50;
 };
 
 struct MixerLevels {
@@ -134,6 +143,8 @@ public:
   MaximizerSettings maximizer_settings( size_t slot ) const;
   void set_maximizer_settings( size_t slot,
                                const MaximizerSettings & settings );
+  ReverbSettings reverb_settings( size_t slot ) const;
+  void set_reverb_settings( size_t slot, const ReverbSettings & settings );
   EffectMeters take_effect_meters( size_t slot );
   void process( float * stereo, size_t frames,
                 const float * const * sidechains = nullptr,
@@ -145,6 +156,12 @@ public:
   AudioSpectrum spectrum() const;
 
 private:
+  struct ReverbState {
+    std::array<std::array<std::array<std::array<float, 1024>, 4>, 2>, 4>
+      buffer{};
+    std::array<std::array<std::array<size_t, 4>, 2>, 4> index{};
+    std::array<std::array<std::array<float, 4>, 2>, 4> damping{};
+  };
   std::atomic<int> _track_db{ 0 }, _master_db{ 0 };
   std::atomic<bool> _muted{ false }, _solo{ false };
   std::atomic<int> _track_gain{ 1000000 }, _master_gain{ 1000000 };
@@ -168,6 +185,10 @@ private:
     _maximizer_soft_knee{}, _maximizer_makeup_gain_db{},
     _maximizer_makeup_gain{ 1000000, 1000000, 1000000, 1000000 };
   std::array<float, 4> _maximizer_envelope{};
+  std::unique_ptr<ReverbState> _reverb_state;
+  std::array<std::atomic<int>, 4> _reverb_mix{ 25, 25, 25, 25 },
+    _reverb_decay{ 60, 60, 60, 60 }, _reverb_size{ 50, 50, 50, 50 },
+    _reverb_tone{ 50, 50, 50, 50 };
   std::array<std::atomic<int>, 4> _sidechain_source{},
     _sidechain_threshold_db{}, _sidechain_ratio_tenths{},
     _sidechain_attack_ms{}, _sidechain_release_ms{},

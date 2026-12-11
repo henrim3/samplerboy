@@ -18,7 +18,7 @@ static void maximum( std::atomic<int> & meter, int value ) {
   }
 }
 
-Mixer::Mixer() {
+Mixer::Mixer() : _reverb_state( std::make_unique<ReverbState>() ) {
   for ( size_t slot = 0; slot < 4; ++slot ) {
     set_compressor_settings( slot, {} );
     set_equalizer_settings( slot, {} );
@@ -72,9 +72,15 @@ void Mixer::swap_effects( size_t first, size_t second ) {
   const auto first_maximizer = maximizer_settings( first );
   set_maximizer_settings( first, maximizer_settings( second ) );
   set_maximizer_settings( second, first_maximizer );
+  const auto first_reverb = reverb_settings( first );
+  set_reverb_settings( first, reverb_settings( second ) );
+  set_reverb_settings( second, first_reverb );
   std::swap( _compressor_envelope[first], _compressor_envelope[second] );
   std::swap( _sidechain_envelope[first], _sidechain_envelope[second] );
   std::swap( _maximizer_envelope[first], _maximizer_envelope[second] );
+  std::swap( _reverb_state->buffer[first], _reverb_state->buffer[second] );
+  std::swap( _reverb_state->index[first], _reverb_state->index[second] );
+  std::swap( _reverb_state->damping[first], _reverb_state->damping[second] );
   for ( size_t channel = 0; channel < 2; ++channel )
     std::swap( _eq_state[channel][first], _eq_state[channel][second] );
 }
@@ -209,6 +215,17 @@ MaximizerSettings Mixer::maximizer_settings( size_t slot ) const {
            _maximizer_soft_knee.at( slot ).load() != 0,
            _maximizer_makeup_gain_db.at( slot ).load() };
 }
+ReverbSettings Mixer::reverb_settings( size_t slot ) const {
+  return { _reverb_mix.at( slot ).load(), _reverb_decay.at( slot ).load(),
+           _reverb_size.at( slot ).load(), _reverb_tone.at( slot ).load() };
+}
+void Mixer::set_reverb_settings( size_t slot,
+                                 const ReverbSettings & settings ) {
+  _reverb_mix.at( slot ).store( std::clamp( settings.mix, 0, 100 ) );
+  _reverb_decay.at( slot ).store( std::clamp( settings.decay, 0, 100 ) );
+  _reverb_size.at( slot ).store( std::clamp( settings.size, 0, 100 ) );
+  _reverb_tone.at( slot ).store( std::clamp( settings.tone, 0, 100 ) );
+}
 void Mixer::set_maximizer_settings( size_t slot,
                                     const MaximizerSettings & settings ) {
   const int threshold = std::clamp( settings.threshold_db, -40, 0 );
@@ -262,6 +279,9 @@ void Mixer::process( float * stereo, size_t frames,
   std::array<float, 4> maximizer_makeup_gain{};
   std::array<int, 4> maximizer_threshold{};
   std::array<bool, 4> maximizer_soft_knee{};
+  std::array<float, 4> reverb_mix{}, reverb_feedback{}, reverb_tone{};
+  std::array<std::array<size_t, 4>, 4> reverb_delays{};
+  constexpr size_t base_reverb_delays[]{ 521, 613, 733, 887 };
   std::uint64_t spectrum_write =
     _spectrum_write_index.load( std::memory_order_relaxed );
   const int spectrum_slot = _spectrum_slot.load( std::memory_order_relaxed );
@@ -311,6 +331,17 @@ void Mixer::process( float * stereo, size_t frames,
     maximizer_makeup_gain[slot] =
       _maximizer_makeup_gain[slot].load( std::memory_order_relaxed ) /
       1000000.0f;
+    reverb_mix[slot] =
+      _reverb_mix[slot].load( std::memory_order_relaxed ) / 100.0f;
+    reverb_feedback[slot] =
+      0.3f + _reverb_decay[slot].load( std::memory_order_relaxed ) * 0.0058f;
+    const float size =
+      0.55f + _reverb_size[slot].load( std::memory_order_relaxed ) * 0.006f;
+    reverb_tone[slot] =
+      0.15f + _reverb_tone[slot].load( std::memory_order_relaxed ) * 0.008f;
+    for ( size_t line = 0; line < 4; ++line )
+      reverb_delays[slot][line] =
+        static_cast<size_t>( base_reverb_delays[line] * size );
   }
   std::array<std::array<std::array<float, 5>, 3>, 4> eq_coefficients{};
   for ( size_t slot = 0; slot < _effects.size(); ++slot )
@@ -401,6 +432,27 @@ void Mixer::process( float * stereo, size_t frames,
         }
         l *= drive_post_gain[slot];
         r *= drive_post_gain[slot];
+      } else if ( effect_enabled[slot] && _effects[slot] == Effect::Reverb ) {
+        float * channels[]{ &l, &r };
+        for ( size_t channel = 0; channel < 2; ++channel ) {
+          const float input = *channels[channel];
+          float wet = 0;
+          for ( size_t line = 0; line < 4; ++line ) {
+            auto & index = _reverb_state->index[slot][channel][line];
+            auto & buffer = _reverb_state->buffer[slot][channel][line];
+            const size_t delay = reverb_delays[slot][line];
+            if ( index >= delay )
+              index %= delay;
+            const float delayed = buffer[index];
+            auto & damping = _reverb_state->damping[slot][channel][line];
+            damping += reverb_tone[slot] * ( delayed - damping );
+            buffer[index] = input + damping * reverb_feedback[slot];
+            index = ( index + 1 ) % delay;
+            wet += delayed;
+          }
+          *channels[channel] = input * ( 1.0f - reverb_mix[slot] ) +
+                               wet * ( reverb_mix[slot] * 0.25f );
+        }
       } else if ( effect_enabled[slot] && _effects[slot] == Effect::Clipper ) {
         l *= pre_gain[slot];
         r *= pre_gain[slot];
@@ -473,7 +525,8 @@ void Mixer::process( float * stereo, size_t frames,
          _effects[slot] == Effect::Compressor ||
          _effects[slot] == Effect::Sidechain ||
          _effects[slot] == Effect::Clipper ||
-         _effects[slot] == Effect::Maximizer ) {
+         _effects[slot] == Effect::Maximizer ||
+         _effects[slot] == Effect::Reverb ) {
       peak( _effect_input[slot], input_peaks[slot] );
       peak( _effect_output[slot], output_peaks[slot] );
       maximum( _effect_reduction[slot],

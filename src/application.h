@@ -184,6 +184,8 @@ private:
   bool clipper_editing = false;
   int maximizer_parameter = 0;
   bool maximizer_editing = false;
+  int reverb_parameter = 0;
+  bool reverb_editing = false;
   size_t sequence_row = 0, sequence_column = 0;
   size_t sequence_step_edit_column = 0, sequence_step_edit_cursor = 0;
   size_t sequence_row_height = 14;

@@ -187,6 +187,8 @@ bool save_project( const std::filesystem::path & path, const Project & project,
            project.track_clipper.size() != project.track_gains.size() ) ||
          ( !project.track_maximizer.empty() &&
            project.track_maximizer.size() != project.track_gains.size() ) ||
+         ( !project.track_reverb.empty() &&
+           project.track_reverb.size() != project.track_gains.size() ) ||
          project.soundmakers.size() > 256 ||
          ( !project.soundmakers.empty() &&
            project.selected >= project.soundmakers.size() ) ||
@@ -201,12 +203,12 @@ bool save_project( const std::filesystem::path & path, const Project & project,
       }
     for ( const auto & slots : project.track_effects )
       for ( int effect : slots )
-        if ( effect < 0 || effect > 7 ) {
+        if ( effect < 0 || effect > 8 ) {
           error = "Invalid track effect";
           return false;
         }
     for ( int effect : project.master_effects )
-      if ( effect < 0 || effect > 7 ) {
+      if ( effect < 0 || effect > 8 ) {
         error = "Invalid master effect";
         return false;
       }
@@ -319,6 +321,22 @@ bool save_project( const std::filesystem::path & path, const Project & project,
         error = "Invalid master maximizer settings";
         return false;
       }
+    auto valid_reverb = []( const ReverbSettings & settings ) {
+      return settings.mix >= 0 && settings.mix <= 100 && settings.decay >= 0 &&
+             settings.decay <= 100 && settings.size >= 0 &&
+             settings.size <= 100 && settings.tone >= 0 && settings.tone <= 100;
+    };
+    for ( const auto & slots : project.track_reverb )
+      for ( const auto & settings : slots )
+        if ( !valid_reverb( settings ) ) {
+          error = "Invalid reverb settings";
+          return false;
+        }
+    for ( const auto & settings : project.master_reverb )
+      if ( !valid_reverb( settings ) ) {
+        error = "Invalid master reverb settings";
+        return false;
+      }
     for ( const auto & slots : project.track_pre_gain )
       for ( int db : slots )
         if ( db < -24 || db > 24 ) {
@@ -386,7 +404,7 @@ bool save_project( const std::filesystem::path & path, const Project & project,
     return false;
   }
   if ( project.multi ) {
-    out << "SAMPLERBOY 39\n"
+    out << "SAMPLERBOY 41\n"
         << project.soundmakers.size() << ' ' << project.track_gains.size()
         << ' ' << project.selected << ' ' << project.master_db << '\n';
     for ( int gain : project.track_gains )
@@ -520,6 +538,20 @@ bool save_project( const std::filesystem::path & path, const Project & project,
     for ( const auto & settings : project.master_maximizer )
       write_maximizer( settings );
     out << '\n';
+    auto write_reverb = [&]( const ReverbSettings & settings ) {
+      out << settings.mix << ' ' << settings.decay << ' ' << settings.size
+          << ' ' << settings.tone << ' ';
+    };
+    for ( size_t track = 0; track < project.track_gains.size(); ++track ) {
+      for ( size_t slot = 0; slot < 4; ++slot )
+        write_reverb( project.track_reverb.empty()
+                        ? ReverbSettings{}
+                        : project.track_reverb[track][slot] );
+      out << '\n';
+    }
+    for ( const auto & settings : project.master_reverb )
+      write_reverb( settings );
+    out << '\n';
     for ( const auto & maker : project.soundmakers ) {
       std::ostringstream payload( std::ios::binary | std::ios::out );
       write_single( payload, maker );
@@ -591,7 +623,7 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
   };
   if ( !( in >> magic >> version ) || magic != "SAMPLERBOY" )
     return fail();
-  if ( version > 39 ) {
+  if ( version > 41 ) {
     error = "Project was saved by a newer version";
     return false;
   }
@@ -637,7 +669,8 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
       for ( auto & slots : candidate.track_effects )
         for ( auto & effect : slots )
           if ( !( in >> effect ) || effect < 0 ||
-               effect > ( version >= 38   ? 7
+               effect > ( version >= 40   ? 8
+                          : version >= 38 ? 7
                           : version >= 35 ? 6
                           : version >= 32 ? 5
                           : version >= 29 ? 4
@@ -646,7 +679,8 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
             return fail();
       for ( auto & effect : candidate.master_effects )
         if ( !( in >> effect ) || effect < 0 ||
-             effect > ( version >= 38   ? 7
+             effect > ( version >= 40   ? 8
+                        : version >= 38 ? 7
                         : version >= 35 ? 6
                         : version >= 32 ? 5
                         : version >= 29 ? 4
@@ -824,6 +858,27 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
               return fail();
         for ( auto & settings : candidate.master_maximizer )
           if ( !read_maximizer( settings ) )
+            return fail();
+      }
+      if ( version >= 40 ) {
+        candidate.track_reverb.resize( buses );
+        auto read_reverb = [&]( ReverbSettings & settings ) {
+          if ( !( in >> settings.mix >> settings.decay ) || settings.mix < 0 ||
+               settings.mix > 100 || settings.decay < 0 ||
+               settings.decay > 100 )
+            return false;
+          if ( version >= 41 && ( !( in >> settings.size >> settings.tone ) ||
+                                  settings.size < 0 || settings.size > 100 ||
+                                  settings.tone < 0 || settings.tone > 100 ) )
+            return false;
+          return true;
+        };
+        for ( auto & slots : candidate.track_reverb )
+          for ( auto & settings : slots )
+            if ( !read_reverb( settings ) )
+              return fail();
+        for ( auto & settings : candidate.master_reverb )
+          if ( !read_reverb( settings ) )
             return fail();
       }
     }

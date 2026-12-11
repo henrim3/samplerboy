@@ -73,6 +73,7 @@ int main() {
   effects.multi = true;
   effects.track_gains = { 0, -6 };
   effects.track_effects = { { 1, 2, 5, 7 }, { 0, 1, 0, 0 } };
+  effects.track_effects[1][3] = static_cast<int>( Effect::Reverb );
   effects.track_effect_enabled = { { false, true, true, true },
                                    { true, false, true, true } };
   effects.track_pre_gain = { { 12, 0, 0, 0 }, { 0, -3, 0, 0 } };
@@ -93,6 +94,9 @@ int main() {
   effects.track_maximizer.resize( 2 );
   effects.track_maximizer[0][3] = { -15, -4, 800, true, 7 };
   effects.master_maximizer[0] = { -24, -2, 1200, false, 4 };
+  effects.track_reverb.resize( 2 );
+  effects.track_reverb[1][3] = { 68, 82, 35, 72 };
+  effects.master_reverb[0] = { 45, 37, 88, 24 };
   auto effects_path = dir / "effects.samplerboy";
   assert( save_project( effects_path, effects, error ) );
   Project restored_effects;
@@ -120,6 +124,14 @@ int main() {
           restored_effects.master_maximizer[0].release_ms == 1200 &&
           !restored_effects.master_maximizer[0].soft_knee &&
           restored_effects.master_maximizer[0].makeup_gain_db == 4 );
+  assert( restored_effects.track_reverb[1][3].mix == 68 &&
+          restored_effects.track_reverb[1][3].decay == 82 &&
+          restored_effects.track_reverb[1][3].size == 35 &&
+          restored_effects.track_reverb[1][3].tone == 72 &&
+          restored_effects.master_reverb[0].mix == 45 &&
+          restored_effects.master_reverb[0].decay == 37 &&
+          restored_effects.master_reverb[0].size == 88 &&
+          restored_effects.master_reverb[0].tone == 24 );
   assert( restored_effects.master_effect_enabled ==
           effects.master_effect_enabled );
   assert( restored_effects.master_drive[0].drive == 91 &&

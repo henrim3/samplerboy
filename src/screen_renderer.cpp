@@ -321,8 +321,8 @@ void ScreenRenderer::draw(
                 maximizer_meters, sequence_row_height, autosave,
                 startup_autosave_available, chop_grid_cursor,
                 multisampler_grid_cursor, preview_one_shot, preview_gated,
-                soundmaker_one_shot, soundmaker_gated, sequencer_menu_section] =
-    state;
+                soundmaker_one_shot, soundmaker_gated, sequencer_menu_section,
+                reverb_settings, reverb_parameter, reverb_editing] = state;
   if ( navigation.page() == Page::Chop && sampler &&
        chop_mode != ChopMode::Lazy && !lazy_chop_edit ) {
     if ( _preview_sampler != sampler ||
@@ -636,7 +636,8 @@ void ScreenRenderer::draw(
               navigation.page() == Page::Sidechain ||
               navigation.page() == Page::Drive ||
               navigation.page() == Page::Clipper ||
-              navigation.page() == Page::Maximizer ) {
+              navigation.page() == Page::Maximizer ||
+              navigation.page() == Page::Reverb ) {
     draw_mixer_screens( renderer, navigation, state, _meter, _effect_meter );
   } else
     line( 110, navigation.title() );

@@ -21,6 +21,7 @@ enum class Page {
   Drive,
   Clipper,
   Maximizer,
+  Reverb,
   FileExplorer,
   Bounce
 };

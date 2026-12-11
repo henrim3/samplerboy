@@ -227,4 +227,20 @@ int main() {
           clamped_maximizer.ceiling_db == -20 &&
           clamped_maximizer.release_ms == 10 && clamped_maximizer.soft_knee &&
           clamped_maximizer.makeup_gain_db == 24 );
+
+  Mixer reverb;
+  reverb.set_effect( 0, Effect::Reverb );
+  reverb.set_reverb_settings( 0, { 50, 60 } );
+  float impulse[]{ 1.0f, -1.0f };
+  reverb.process( impulse, 1 );
+  assert( std::abs( impulse[0] - 0.5f ) < 0.001f &&
+          std::abs( impulse[1] + 0.5f ) < 0.001f );
+  std::array<float, 1800> silence{};
+  reverb.process( silence.data(), silence.size() / 2 );
+  assert( silence[882] > 0 && silence[883] < 0 );
+  reverb.set_reverb_settings( 0, { 101, -1, 120, -5 } );
+  assert( reverb.reverb_settings( 0 ).mix == 100 &&
+          reverb.reverb_settings( 0 ).decay == 0 &&
+          reverb.reverb_settings( 0 ).size == 100 &&
+          reverb.reverb_settings( 0 ).tone == 0 );
 }

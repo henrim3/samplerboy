@@ -89,6 +89,10 @@ void Application::handle_effects_input( const InputState & controls ) {
         maximizer_parameter = 0;
         maximizer_editing = false;
         navigation.show( Page::Maximizer );
+      } else if ( effect == Effect::Reverb ) {
+        reverb_parameter = 0;
+        reverb_editing = false;
+        navigation.show( Page::Reverb );
       }
     } else if ( confirm && !controls.confirm_held ) {
       lock();
@@ -107,7 +111,7 @@ void Application::handle_effects_input( const InputState & controls ) {
     if ( back )
       navigation.show( Page::TrackEffects );
     else if ( up || down || repeat_up || repeat_down )
-      effect_option = ( effect_option + ( up || repeat_up ? 7 : 1 ) ) % 8;
+      effect_option = ( effect_option + ( up || repeat_up ? 8 : 1 ) ) % 9;
     else if ( confirm ) {
       lock();
       Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
@@ -129,6 +133,8 @@ void Application::handle_effects_input( const InputState & controls ) {
         : effect_option == static_cast<int>( Effect::Clipper ) ? "Clipper added"
         : effect_option == static_cast<int>( Effect::Maximizer )
           ? "Maximizer added"
+        : effect_option == static_cast<int>( Effect::Reverb )
+          ? "Reverb added"
           : "Effect removed";
     }
   } else if ( navigation.page() == Page::Limiter ) {
@@ -352,6 +358,41 @@ void Application::handle_effects_input( const InputState & controls ) {
         settings.release_ms += fine + coarse * 100;
       bus.set_maximizer_settings( static_cast<size_t>( effect_slot ),
                                   settings );
+      unlock();
+    }
+  } else if ( navigation.page() == Page::Reverb ) {
+    if ( back ) {
+      if ( reverb_editing )
+        reverb_editing = false;
+      else
+        navigation.show( Page::TrackEffects );
+    } else if ( !reverb_editing &&
+                ( up || down || repeat_up || repeat_down ) ) {
+      reverb_parameter = ( reverb_parameter + ( up || repeat_up ? 3 : 1 ) ) % 4;
+    } else if ( confirm ) {
+      reverb_editing = !reverb_editing;
+    } else if ( reverb_editing &&
+                ( left || right || up || down || repeat_left || repeat_right ||
+                  repeat_up || repeat_down ) ) {
+      const int delta = ( right || repeat_right ? 1
+                          : left || repeat_left ? -1
+                          : up || repeat_up     ? 10
+                          : down || repeat_down ? -10
+                                                : 0 );
+      lock();
+      Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
+                      ? *tracks.tracks[mixer_item]
+                      : tracks.master;
+      auto settings = bus.reverb_settings( static_cast<size_t>( effect_slot ) );
+      if ( reverb_parameter == 0 )
+        settings.mix += delta;
+      else if ( reverb_parameter == 1 )
+        settings.decay += delta;
+      else if ( reverb_parameter == 2 )
+        settings.size += delta;
+      else
+        settings.tone += delta;
+      bus.set_reverb_settings( static_cast<size_t>( effect_slot ), settings );
       unlock();
     }
   } else if ( navigation.page() == Page::Equalizer ) {

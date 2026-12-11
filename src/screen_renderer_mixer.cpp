@@ -153,6 +153,7 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
                           : effects[slot] == Effect::Drive      ? "Drive"
                           : effects[slot] == Effect::Clipper    ? "Clipper"
                           : effects[slot] == Effect::Maximizer  ? "Maximizer"
+                          : effects[slot] == Effect::Reverb     ? "Reverb"
                                                                 : "Empty";
       line(
         68.0f + slot * 28,
@@ -165,9 +166,9 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
       line( 220, "Y+U/D: Move  Y: On/Off  A: Choose  X: Open" );
   } else if ( navigation.page() == Page::EffectSelector ) {
     line( 4, "Choose effect" );
-    const std::array<const char *, 8> names{
-      "None",      "Limiter", "Compressor", "3-Band EQ",
-      "Sidechain", "Drive",   "Clipper",    "Maximizer" };
+    const std::array<const char *, 9> names{
+      "None",  "Limiter", "Compressor", "3-Band EQ", "Sidechain",
+      "Drive", "Clipper", "Maximizer",  "Reverb" };
     for ( size_t i = 0; i < names.size(); ++i )
       line( 80.0f + i * 17,
             std::string( state.effect_option == static_cast<int>( i ) ? "> "
@@ -551,5 +552,21 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
       line( 220, state.maximizer_editing
                    ? "L/R Fine  U/D Coarse  A: Done  B: Back"
                    : "U/D: Parameter  A: Edit  B: Effects" );
+  } else if ( navigation.page() == Page::Reverb ) {
+    line( 4, "Reverb" );
+    const std::array<std::string, 4> parameters{
+      "Mix: " + std::to_string( state.reverb_settings.mix ) + "%",
+      "Decay: " + std::to_string( state.reverb_settings.decay ) + "%",
+      "Size: " + std::to_string( state.reverb_settings.size ) + "%",
+      "Tone: " + std::to_string( state.reverb_settings.tone ) + "%" };
+    for ( size_t i = 0; i < parameters.size(); ++i )
+      line( 38.0f + i * 24,
+            std::string( state.reverb_parameter == static_cast<int>( i )
+                           ? ( state.reverb_editing ? "* " : "> " )
+                           : "  " ) +
+              parameters[i] );
+    if ( state.show_controls )
+      line( 220, state.reverb_editing ? "L/R: 1  U/D: 10  A/B: Done"
+                                      : "U/D: Select  A: Edit  B: Back" );
   }
 }

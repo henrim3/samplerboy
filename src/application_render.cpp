@@ -147,6 +147,14 @@ void Application::draw_frame( SequenceView sequence ) {
     screen_state.maximizer_editing = maximizer_editing;
     screen_state.maximizer_meters =
       bus.take_effect_meters( static_cast<size_t>( effect_slot ) );
+  } else if ( navigation.page() == Page::Reverb ) {
+    Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
+                    ? *tracks.tracks[mixer_item]
+                    : tracks.master;
+    screen_state.reverb_settings =
+      bus.reverb_settings( static_cast<size_t>( effect_slot ) );
+    screen_state.reverb_parameter = reverb_parameter;
+    screen_state.reverb_editing = reverb_editing;
   }
   screen_state.selected_soundmaker = tracks.selected;
   screen_state.soundmaker_count = tracks.soundmakers.size();

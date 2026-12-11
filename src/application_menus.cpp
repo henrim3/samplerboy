@@ -28,6 +28,7 @@ Project Application::snapshot_project() {
     std::array<DriveSettings, 4> drive{};
     std::array<ClipperSettings, 4> clipper{};
     std::array<MaximizerSettings, 4> maximizer{};
+    std::array<ReverbSettings, 4> reverb{};
     for ( size_t slot = 0; slot < 4; ++slot ) {
       effects[slot] = static_cast<int>( bus->effect( slot ) );
       effect_enabled[slot] = bus->effect_enabled( slot );
@@ -38,6 +39,7 @@ Project Application::snapshot_project() {
       drive[slot] = bus->drive_settings( slot );
       clipper[slot] = bus->clipper_settings( slot );
       maximizer[slot] = bus->maximizer_settings( slot );
+      reverb[slot] = bus->reverb_settings( slot );
     }
     project.track_effects.push_back( effects );
     project.track_effect_enabled.push_back( effect_enabled );
@@ -48,6 +50,7 @@ Project Application::snapshot_project() {
     project.track_drive.push_back( drive );
     project.track_clipper.push_back( clipper );
     project.track_maximizer.push_back( maximizer );
+    project.track_reverb.push_back( reverb );
   }
   for ( size_t slot = 0; slot < 4; ++slot ) {
     project.master_effects[slot] =
@@ -60,6 +63,7 @@ Project Application::snapshot_project() {
     project.master_drive[slot] = tracks.master.drive_settings( slot );
     project.master_clipper[slot] = tracks.master.clipper_settings( slot );
     project.master_maximizer[slot] = tracks.master.maximizer_settings( slot );
+    project.master_reverb[slot] = tracks.master.reverb_settings( slot );
   }
   lock();
   for ( const auto & maker : tracks.soundmakers ) {

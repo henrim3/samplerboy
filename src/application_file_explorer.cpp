@@ -397,6 +397,7 @@ void Application::handle_file_explorer_input( const InputState & controls,
                 bus->set_drive_settings( slot, {} );
                 bus->set_clipper_settings( slot, {} );
                 bus->set_maximizer_settings( slot, {} );
+                bus->set_reverb_settings( slot, {} );
               }
             }
             if ( project.multi ) {
@@ -439,6 +440,10 @@ void Application::handle_file_explorer_input( const InputState & controls,
                   for ( size_t slot = 0; slot < 4; ++slot )
                     tracks.tracks[i]->set_maximizer_settings(
                       slot, project.track_maximizer[i][slot] );
+                if ( i < project.track_reverb.size() )
+                  for ( size_t slot = 0; slot < 4; ++slot )
+                    tracks.tracks[i]->set_reverb_settings(
+                      slot, project.track_reverb[i][slot] );
               }
               std::array<Effect, 4> effects{};
               for ( size_t slot = 0; slot < effects.size(); ++slot )
@@ -469,6 +474,9 @@ void Application::handle_file_explorer_input( const InputState & controls,
               for ( size_t slot = 0; slot < 4; ++slot )
                 tracks.master.set_maximizer_settings(
                   slot, project.master_maximizer[slot] );
+              for ( size_t slot = 0; slot < 4; ++slot )
+                tracks.master.set_reverb_settings(
+                  slot, project.master_reverb[slot] );
             }
             tracks.master.set_master_db( project.master_db );
             tracks.master.set_muted( project.master_muted );
