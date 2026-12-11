@@ -279,22 +279,23 @@ void ScreenRenderer::draw(
                 menu, sequence, save_name, save_error, keyboard_row,
                 keyboard_column, keyboard_uppercase, mixer_item, track_db,
                 master_db, effect_slot, effect_option, mixer_levels,
-                track_gains, track_effects, track_effect_enabled,
-                master_effects, master_effect_enabled, track_levels,
-                selected_soundmaker, soundmaker_count, routed_track,
-                soundmaker_name, sample_filename, sample_index, sample_count,
-                cherry_pick, cherry_pending, cherry_exit, cherry_menu,
-                cherry_menu_editing, cherry_create_chops,
-                cherry_chops_available, cherry_menu_item, cherry_start,
-                cherry_position, cherry_selected, cherry_regions, sampler_group,
-                sampler_group_size, group_edit, chop_selection_page,
-                chop_selection, chop_selection_index, selected_chop_count,
-                batch_chop_stretch, batch_stretch_mode, batch_stretch_algorithm,
-                batch_stretch_percent, batch_stretch_beats, batch_mode_mixed,
-                batch_algorithm_mixed, batch_percent_mixed, batch_beats_mixed,
-                delete_prompt, multisampler, multisampler_page,
-                multisampler_main, multisampler_names, multisampler_pitches,
-                multisampler_playing, multisampler_item, multisampler_pitch,
+                mixer_parameter, track_gains, track_pans, master_pan,
+                track_effects, track_effect_enabled, master_effects,
+                master_effect_enabled, track_levels, selected_soundmaker,
+                soundmaker_count, routed_track, soundmaker_name,
+                sample_filename, sample_index, sample_count, cherry_pick,
+                cherry_pending, cherry_exit, cherry_menu, cherry_menu_editing,
+                cherry_create_chops, cherry_chops_available, cherry_menu_item,
+                cherry_start, cherry_position, cherry_selected, cherry_regions,
+                sampler_group, sampler_group_size, group_edit,
+                chop_selection_page, chop_selection, chop_selection_index,
+                selected_chop_count, batch_chop_stretch, batch_stretch_mode,
+                batch_stretch_algorithm, batch_stretch_percent,
+                batch_stretch_beats, batch_mode_mixed, batch_algorithm_mixed,
+                batch_percent_mixed, batch_beats_mixed, delete_prompt,
+                multisampler, multisampler_page, multisampler_main,
+                multisampler_names, multisampler_pitches, multisampler_playing,
+                multisampler_item, multisampler_pitch,
                 multisampler_pitch_editing, multisampler_pitch_mixed,
                 multisampler_polyphonic, sample_polyphonic, load_option,
                 load_append_available, load_replace_available, boundary_preview,
@@ -306,14 +307,15 @@ void ScreenRenderer::draw(
                 equalizer_settings, spectrum, equalizer_band, equalizer_editing,
                 sidechain_settings, sidechain_parameter, sidechain_editing,
                 drive_settings, drive_parameter, drive_editing, attack_ms,
-                release_ms, gain_db, tone, chromatic, selected_chop_settings,
-                selected_chop_gated, selected_chop_gate_mixed,
-                selected_chop_polyphonic, selected_chop_poly_mixed,
-                selected_chop_pitch, selected_chop_attack_ms,
-                selected_chop_release_ms, selected_chop_gain_db,
-                selected_chop_tone, selected_chop_pitch_mixed,
-                selected_chop_attack_mixed, selected_chop_release_mixed,
-                selected_chop_gain_mixed, selected_chop_tone_mixed, track_mutes,
+                release_ms, gain_db, tone, pan, chromatic,
+                selected_chop_settings, selected_chop_gated,
+                selected_chop_gate_mixed, selected_chop_polyphonic,
+                selected_chop_poly_mixed, selected_chop_pitch,
+                selected_chop_attack_ms, selected_chop_release_ms,
+                selected_chop_gain_db, selected_chop_tone, selected_chop_pan,
+                selected_chop_pitch_mixed, selected_chop_attack_mixed,
+                selected_chop_release_mixed, selected_chop_gain_mixed,
+                selected_chop_tone_mixed, selected_chop_pan_mixed, track_mutes,
                 track_solos, master_muted, mixer_editing, bounce_target,
                 bounce_item, bounce_effects, bounce_sequence, clipper_settings,
                 clipper_parameter, clipper_editing, clipper_meters,
@@ -521,15 +523,10 @@ void ScreenRenderer::draw(
                             preview_view.begin() + preview_view.length() ) -
                 preview_view.begin() ) /
               preview_view.length() );
-      if ( !preview_playing || state.play_indicator_visible ) {
-        draw_color( renderer, ThemeColor::Highlight );
-        SDL_RenderLine( renderer, playhead, 160, playhead, 200 );
-      }
+      draw_color( renderer, ThemeColor::Highlight );
+      SDL_RenderLine( renderer, playhead, 160, playhead, 200 );
       draw_color( renderer, ThemeColor::Text );
-      line( 204, std::string( preview_playing ? state.play_indicator_visible
-                                                  ? "Playing"
-                                                  : "       "
-                                              : "Paused" ) +
+      line( 204, std::string( preview_playing ? "Playing" : "Paused" ) +
                    ( show_controls ? "  U/I: Zoom" : "" ) );
     }
     if ( popup ) {
@@ -800,6 +797,8 @@ void ScreenRenderer::draw(
                                                 : "Play/Stop" ),
             std::string( "Follow playhead: " ) +
               ( sequence.follow_playhead ? "On" : "Off" ) };
+          if ( sampler && sampler->chop_count() )
+            options.push_back( "Edit step at cursor" );
         } else if ( section == 1 ) {
           title = "Sequences";
           options = { "New sequence",
@@ -827,8 +826,9 @@ void ScreenRenderer::draw(
           static_cast<int>(
             first_menu_row( context, menu_item, options.size(), 8 ) ),
           menu_editing, show_controls, section == 0,
-          section == 0 && menu_item == 1   ? "A: Tap  Up/Down: Select"
-          : section == 0 && menu_item == 4 ? "A: Open  Up/Down: Select"
+          section == 0 && menu_item == 1    ? "A: Tap  Up/Down: Select"
+          : section == 0 && menu_item == 4  ? "A: Open  Up/Down: Select"
+          : section == 0 && menu_item == 10 ? "A: Edit step  Up/Down: Select"
           : section == 1 && menu_item == 3 && menu_editing
             ? "A: Apply  Left/Right: Choose"
             : nullptr,

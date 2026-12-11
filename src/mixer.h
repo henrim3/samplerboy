@@ -87,6 +87,10 @@ public:
   int master_db() const {
     return _master_db.load();
   }
+  int pan() const {
+    return _pan.load();
+  }
+  void set_pan( int pan );
   void set_track_db( int db );
   void set_master_db( int db );
   bool muted() const {
@@ -162,7 +166,7 @@ private:
     std::array<std::array<std::array<size_t, 4>, 2>, 4> index{};
     std::array<std::array<std::array<float, 4>, 2>, 4> damping{};
   };
-  std::atomic<int> _track_db{ 0 }, _master_db{ 0 };
+  std::atomic<int> _track_db{ 0 }, _master_db{ 0 }, _pan{ 0 };
   std::atomic<bool> _muted{ false }, _solo{ false };
   std::atomic<int> _track_gain{ 1000000 }, _master_gain{ 1000000 };
   std::atomic<int> _track_left{ 0 }, _track_right{ 0 }, _master_left{ 0 },

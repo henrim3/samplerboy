@@ -114,10 +114,12 @@ void Application::handle_page_menu_input( const InputState & controls,
     }
   } else if ( navigation.page() == Page::Sequencer ) {
     if ( sequencer_menu_section == 0 ) {
-      menu_item = std::clamp( menu_item, 0, 9 );
+      const int last_item =
+        current.is_sampler && current.sampler.chop_count() ? 10 : 9;
+      menu_item = std::clamp( menu_item, 0, last_item );
       if ( !menu_editing && ( up || repeat_up ) && menu_item > 0 )
         --menu_item;
-      if ( !menu_editing && ( down || repeat_down ) && menu_item < 9 )
+      if ( !menu_editing && ( down || repeat_down ) && menu_item < last_item )
         ++menu_item;
       if ( confirm && !menu_editing && menu_item >= 5 && menu_item <= 7 ) {
         sequencer_menu_section = menu_item == 5 ? 1 : menu_item == 6 ? 2 : 3;
@@ -152,6 +154,30 @@ void Application::handle_page_menu_input( const InputState & controls,
         menu = Menu::SequencerMetronome;
         menu_item = 0;
         menu_editing = false;
+      } else if ( confirm && !menu_editing && menu_item == 10 &&
+                  current.is_sampler && current.sampler.chop_count() ) {
+        lock();
+        const auto event =
+          sequence_event_at( timeline, sequence_row, sequence_column,
+                             snap_options[snap_index].ticks );
+        if ( event.first < timeline.sequence_rows() )
+          sequence_column = event.second;
+        sequence_step_edit_column = sequence_column;
+        sequence_step_edit_before = timeline.sequence_state();
+        sequence_step_edit_chops.assign( current.sampler.chop_count(), false );
+        for ( size_t row = 0; row < sequence_step_edit_chops.size(); ++row )
+          sequence_step_edit_chops[row] =
+            timeline.event_length( row, sequence_step_edit_column ) != 0;
+        sequence_step_edit_cursor =
+          sequence_row < sequence_step_edit_chops.size() ? sequence_row : 0;
+        sequence_marquee = sequence_move_held = sequence_note_move = false;
+        sequence_note_moved = event_drag = false;
+        sequence_selection.clear();
+        sequence_step_edit = true;
+        menu = Menu::None;
+        menu_item = 0;
+        menu_editing = false;
+        unlock();
       } else if ( menu_item == 0 || menu_item == 2 || menu_item == 3 ||
                   menu_item == 8 || menu_item == 9 ) {
         if ( confirm )

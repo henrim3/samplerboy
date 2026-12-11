@@ -79,7 +79,7 @@ bool valid_project_name( const std::string & name ) {
 
 static void write_single( std::ostream & out, const Project & project ) {
   const auto & s = project.sound;
-  out << "SAMPLERBOY 44\n"
+  out << "SAMPLERBOY 45\n"
       << project.preferences.soundmaker_audition << ' '
       << project.preferences.sequencer_audition << ' '
       << project.preferences.preview_audition << ' '
@@ -95,7 +95,7 @@ static void write_single( std::ostream & out, const Project & project ) {
       << ' ' << s.stretch_beats << ' ' << s.sample_rate_reduction << ' '
       << s.attack_ms << ' ' << s.release_ms << ' ' << s.gain_db << ' ' << s.tone
       << ' ' << static_cast<int>( s.loop_mode ) << ' ' << s.loop_point << ' '
-      << s.reverse << '\n'
+      << s.reverse << ' ' << s.pan << '\n'
       << s.cherry_regions.size() << '\n';
   for ( const auto & region : s.cherry_regions )
     out << region.first << ' ' << region.second << '\n';
@@ -110,7 +110,8 @@ static void write_single( std::ostream & out, const Project & project ) {
         << params.stretch_percent << ' ' << params.stretch_beats << ' '
         << params.attack_ms << ' ' << params.release_ms << ' ' << params.gain_db
         << ' ' << params.tone << ' ' << static_cast<int>( params.loop_mode )
-        << ' ' << params.loop_point << ' ' << params.reverse << '\n';
+        << ' ' << params.loop_point << ' ' << params.reverse << ' '
+        << params.pan << '\n';
   size_t count = 0;
   for ( const auto & row : s.events )
     for ( auto length : row )
@@ -208,16 +209,24 @@ bool save_project( const std::filesystem::path & path, const Project & project,
            project.track_maximizer.size() != project.track_gains.size() ) ||
          ( !project.track_reverb.empty() &&
            project.track_reverb.size() != project.track_gains.size() ) ||
+         ( !project.track_pans.empty() &&
+           project.track_pans.size() != project.track_gains.size() ) ||
          project.soundmakers.size() > 256 ||
          ( !project.soundmakers.empty() &&
            project.selected >= project.soundmakers.size() ) ||
-         project.master_db < -60 || project.master_db > 12 ) {
+         project.master_db < -60 || project.master_db > 12 ||
+         project.master_pan < -100 || project.master_pan > 100 ) {
       error = "Invalid project";
       return false;
     }
     for ( int gain : project.track_gains )
       if ( gain < -60 || gain > 12 ) {
         error = "Invalid track gain";
+        return false;
+      }
+    for ( int pan : project.track_pans )
+      if ( pan < -100 || pan > 100 ) {
+        error = "Invalid track pan";
         return false;
       }
     for ( const auto & slots : project.track_effects )
@@ -423,7 +432,7 @@ bool save_project( const std::filesystem::path & path, const Project & project,
     return false;
   }
   if ( project.multi ) {
-    out << "SAMPLERBOY 44\n"
+    out << "SAMPLERBOY 45\n"
         << project.preferences.soundmaker_audition << ' '
         << project.preferences.sequencer_audition << ' '
         << project.preferences.preview_audition << ' '
@@ -576,6 +585,11 @@ bool save_project( const std::filesystem::path & path, const Project & project,
     for ( const auto & settings : project.master_reverb )
       write_reverb( settings );
     out << '\n';
+    for ( size_t track = 0; track < project.track_gains.size(); ++track )
+      out << ( track < project.track_pans.size() ? project.track_pans[track]
+                                                 : 0 )
+          << ' ';
+    out << project.master_pan << '\n';
     for ( const auto & maker : project.soundmakers ) {
       std::ostringstream payload( std::ios::binary | std::ios::out );
       write_single( payload, maker );
@@ -647,7 +661,7 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
   };
   if ( !( in >> magic >> version ) || magic != "SAMPLERBOY" )
     return fail();
-  if ( version > 44 ) {
+  if ( version > 45 ) {
     error = "Project was saved by a newer version";
     return false;
   }
@@ -925,6 +939,15 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
             return fail();
       }
     }
+    if ( version >= 45 ) {
+      candidate.track_pans.resize( buses );
+      for ( auto & pan : candidate.track_pans )
+        if ( !( in >> pan ) || pan < -100 || pan > 100 )
+          return fail();
+      if ( !( in >> candidate.master_pan ) || candidate.master_pan < -100 ||
+           candidate.master_pan > 100 )
+        return fail();
+    }
     for ( size_t i = 0; i < makers; ++i ) {
       size_t route, length, group = 0;
       std::string name, filename;
@@ -974,7 +997,8 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
          version != 12 && version != 14 && version != 15 && version != 16 &&
          version != 17 && version != 18 && version != 19 && version != 26 &&
          version != 27 && version != 28 && version != 34 && version != 35 &&
-         version != 36 && version != 42 && version != 43 && version != 44 ) ||
+         version != 36 && version != 42 && version != 43 && version != 44 &&
+         version != 45 ) ||
        !( in >> std::quoted( sample ) ) || sample.size() > 32768 ||
        !( in >> sampler ) ||
        ( version >= 12 && !( in >> candidate.multisampler ) ) ||
@@ -1040,6 +1064,10 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
       return fail();
     candidate.sound.reverse = reverse != 0;
   }
+  if ( version >= 45 &&
+       ( !( in >> candidate.sound.pan ) || candidate.sound.pan < -100 ||
+         candidate.sound.pan > 100 ) )
+    return fail();
   if ( version >= 19 ) {
     candidate.sound.stretch_mode = static_cast<StretchMode>( stretch_mode );
   } else {
@@ -1152,6 +1180,9 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
           return fail();
         params.reverse = reverse != 0;
       }
+      if ( version >= 45 &&
+           ( !( in >> params.pan ) || params.pan < -100 || params.pan > 100 ) )
+        return fail();
       params.gated = gated != 0;
       params.polyphonic = polyphonic != 0;
       if ( version >= 19 ) {

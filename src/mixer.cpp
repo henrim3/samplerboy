@@ -38,6 +38,9 @@ void Mixer::set_master_db( int db ) {
     static_cast<int>( std::pow( 10.0, db / 20.0 ) * 1000000 ) );
   _master_db.store( db );
 }
+void Mixer::set_pan( int pan ) {
+  _pan.store( std::clamp( pan, -100, 100 ) );
+}
 void Mixer::set_pre_gain_db( size_t slot, int db ) {
   db = std::clamp( db, -24, 24 );
   _pre_gain.at( slot ).store(
@@ -265,6 +268,9 @@ void Mixer::process( float * stereo, size_t frames,
                      const float * const * sidechains, bool audible ) {
   float track = _track_gain.load( std::memory_order_relaxed ) / 1000000.0f;
   float master = _master_gain.load( std::memory_order_relaxed ) / 1000000.0f;
+  const int pan = _pan.load( std::memory_order_relaxed );
+  const float left_pan = pan > 0 ? 1.0f - pan / 100.0f : 1.0f;
+  const float right_pan = pan < 0 ? 1.0f + pan / 100.0f : 1.0f;
   float tl = 0, tr = 0, ml = 0, mr = 0;
   std::array<float, 4> pre_gain{}, post_gain{}, attack{}, release{};
   std::array<int, 4> threshold{}, ratio{};
@@ -352,7 +358,8 @@ void Mixer::process( float * stereo, size_t frames,
             std::memory_order_relaxed ) /
           1000000.0f;
   for ( size_t i = 0; i < frames; ++i ) {
-    float l = stereo[2 * i] * track, r = stereo[2 * i + 1] * track;
+    float l = stereo[2 * i] * track * left_pan;
+    float r = stereo[2 * i + 1] * track * right_pan;
     tl = std::max( tl, std::abs( l ) );
     tr = std::max( tr, std::abs( r ) );
     l *= master;

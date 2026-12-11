@@ -25,9 +25,11 @@ Project Application::snapshot_project() {
   project.multi = true;
   project.selected = tracks.selected;
   project.master_db = tracks.master.master_db();
+  project.master_pan = tracks.master.pan();
   project.master_muted = tracks.master.muted();
   for ( const auto & bus : tracks.tracks ) {
     project.track_gains.push_back( bus->track_db() );
+    project.track_pans.push_back( bus->pan() );
     project.track_mutes.push_back( bus->muted() );
     project.track_solos.push_back( bus->solo() );
     std::array<int, 4> effects{};

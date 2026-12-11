@@ -59,8 +59,10 @@ void Application::draw_frame( SequenceView sequence ) {
   if ( current.is_multisampler )
     screen_state.multisampler_grid_cursor = current.multisampler.active_pad();
   screen_state.mixer_editing = mixer_editing;
+  screen_state.mixer_parameter = mixer_parameter;
   for ( auto & bus : tracks.tracks ) {
     screen_state.track_gains.push_back( bus->track_db() );
+    screen_state.track_pans.push_back( bus->pan() );
     screen_state.track_mutes.push_back( bus->muted() );
     screen_state.track_solos.push_back( bus->solo() );
     screen_state.track_effects.push_back( bus->effects() );
@@ -71,6 +73,7 @@ void Application::draw_frame( SequenceView sequence ) {
     screen_state.track_levels.push_back(
       bus.get() == &mixer ? mixer_levels : bus->take_levels() );
   }
+  screen_state.master_pan = tracks.master.pan();
   screen_state.master_muted = tracks.master.muted();
   screen_state.master_effects = tracks.master.effects();
   for ( size_t slot = 0; slot < screen_state.master_effect_enabled.size();
@@ -204,12 +207,14 @@ void Application::draw_frame( SequenceView sequence ) {
       screen_state.sample_polyphonic = pad->sound.polyphonic();
       screen_state.gain_db = pad->sound.gain_db();
       screen_state.tone = pad->sound.tone();
+      screen_state.pan = pad->sound.pan();
     }
   } else {
     screen_state.attack_ms = edit_sound.attack_ms();
     screen_state.release_ms = edit_sound.release_ms();
     screen_state.gain_db = edit_sound.gain_db();
     screen_state.tone = edit_sound.tone();
+    screen_state.pan = edit_sound.pan();
   }
   screen_state.load_append_available =
     popup && multi_sampler && !startup_file_browser;
@@ -264,6 +269,7 @@ void Application::draw_frame( SequenceView sequence ) {
         screen_state.selected_chop_release_ms = value.release_ms;
         screen_state.selected_chop_gain_db = value.gain_db;
         screen_state.selected_chop_tone = value.tone;
+        screen_state.selected_chop_pan = value.pan;
         first = false;
         continue;
       }
@@ -282,6 +288,8 @@ void Application::draw_frame( SequenceView sequence ) {
         screen_state.selected_chop_gain_db != value.gain_db;
       screen_state.selected_chop_tone_mixed |=
         screen_state.selected_chop_tone != value.tone;
+      screen_state.selected_chop_pan_mixed |=
+        screen_state.selected_chop_pan != value.pan;
     }
   }
   screen_state.batch_chop_stretch = batch_chop_stretch;

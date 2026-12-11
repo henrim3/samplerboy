@@ -24,6 +24,7 @@ SoundState AudioSoundmaker::state() const {
   result.pitch = _pitch;
   result.gain_db = _gain_db;
   result.tone = _tone;
+  result.pan = _pan;
   result.tempo = _tempo;
   result.sequence_bars = _sequence_bars;
   result.gated = _gated;
@@ -46,9 +47,9 @@ bool AudioSoundmaker::apply_state( const SoundState & state ) {
        static_cast<int>( state.loop_mode ) < 0 ||
        static_cast<int>( state.loop_mode ) > 2 || state.pitch < -24 ||
        state.pitch > 24 || state.gain_db < -60 || state.gain_db > 12 ||
-       state.tone < -100 || state.tone > 100 || state.tempo < 40 ||
-       state.tempo > 240 || state.sequence_bars < 1 ||
-       state.sequence_bars > 128 ||
+       state.tone < -100 || state.tone > 100 || state.pan < -100 ||
+       state.pan > 100 || state.tempo < 40 || state.tempo > 240 ||
+       state.sequence_bars < 1 || state.sequence_bars > 128 ||
        static_cast<int>( state.stretch_mode ) < 0 ||
        static_cast<int>( state.stretch_mode ) > 2 ||
        static_cast<int>( state.stretch_algorithm ) < 0 ||
@@ -111,6 +112,7 @@ bool AudioSoundmaker::apply_state( const SoundState & state ) {
   _tempo = state.tempo;
   _gain_db = state.gain_db;
   _tone = state.tone;
+  _pan = state.pan;
   _sequence_bars = state.sequence_bars;
   _gated = state.gated;
   _polyphonic = state.polyphonic;
@@ -273,6 +275,7 @@ void AudioSoundmaker::press( bool preview_end ) {
   _play_attack_ms = attack_ms();
   _play_release_ms = release_ms();
   _play_gain = std::pow( 10.0, gain_db() / 20.0 );
+  _play_pan = pan();
   _play_tone = tone();
   _play_filter_alpha = tone_filter_alpha( _play_tone, _sample_rate );
   _filter_x = _filter_y = {};
@@ -307,6 +310,7 @@ void AudioSoundmaker::preview( size_t start, size_t end ) {
   _play_attack_ms = attack_ms();
   _play_release_ms = release_ms();
   _play_gain = std::pow( 10.0, gain_db() / 20.0 );
+  _play_pan = pan();
   _play_tone = tone();
   _play_filter_alpha = tone_filter_alpha( _play_tone, _sample_rate );
   _filter_x = _filter_y = {};
@@ -344,6 +348,7 @@ void AudioSoundmaker::audition( size_t row, bool gated, bool one_shot ) {
   _play_attack_ms = attack_ms_for_row( row );
   _play_release_ms = release_ms_for_row( row );
   _play_gain = std::pow( 10.0, gain_db_for_playback( row ) / 20.0 );
+  _play_pan = pan_for_row( row );
   _play_tone = tone_for_playback( row );
   _play_filter_alpha = tone_filter_alpha( _play_tone, _sample_rate );
   _filter_x = _filter_y = {};
@@ -422,6 +427,7 @@ void AudioSoundmaker::preserve_voice( bool allow_more_voices ) {
   voice->loop_mode = _play_loop_mode;
   voice->loop_point = _play_loop_point;
   voice->reverse = _play_reverse;
+  voice->pan = _play_pan;
 }
 
 void AudioSoundmaker::fade_out() {
@@ -768,6 +774,7 @@ void AudioSoundmaker::render( float * output, size_t count, int output_rate ) {
           _play_attack_ms = attack_ms_for_row( row );
           _play_release_ms = release_ms_for_row( row );
           _play_gain = std::pow( 10.0, gain_db_for_playback( row ) / 20.0 );
+          _play_pan = pan_for_row( row );
           _play_tone = tone_for_playback( row );
           _play_filter_alpha = tone_filter_alpha( _play_tone, _sample_rate );
           _filter_x = _filter_y = {};
@@ -787,7 +794,7 @@ void AudioSoundmaker::render( float * output, size_t count, int output_rate ) {
                              TimeStretch::State & stretch_state,
                              double & gate_release_elapsed,
                              bool & gate_release_active, LoopMode loop_mode,
-                             size_t loop_point, bool & reverse ) {
+                             size_t loop_point, bool & reverse, int pan ) {
       if ( loop_mode != LoopMode::Off && loop_point >= start &&
            loop_point < end ) {
         if ( !reverse && position >= end ) {
@@ -812,6 +819,8 @@ void AudioSoundmaker::render( float * output, size_t count, int output_rate ) {
               0.0, 1.0 - ( gate_release_elapsed + 1 ) /
                            std::max( 1.0, release_ms * 0.001 * output_rate ) )
           : 1.0;
+      const double left_pan = pan > 0 ? 1.0 - pan / 100.0 : 1.0;
+      const double right_pan = pan < 0 ? 1.0 + pan / 100.0 : 1.0;
       if ( loop_mode == LoopMode::Off && stretch_mode != StretchMode::Off &&
            stretch_algorithm != StretchAlgorithm::Varispeed ) {
         const double factor = 1.0 / ( playback_rate * pitch_rate );
@@ -854,7 +863,8 @@ void AudioSoundmaker::render( float * output, size_t count, int output_rate ) {
             }
           }
           output[2 * i + channel] +=
-            static_cast<float>( value * gain * gate_gain * source_gain );
+            static_cast<float>( value * gain * gate_gain * source_gain *
+                                ( channel == 0 ? left_pan : right_pan ) );
         }
         elapsed += 1;
         if ( gate_release_active &&
@@ -899,7 +909,8 @@ void AudioSoundmaker::render( float * output, size_t count, int output_rate ) {
             value = high;
           }
         }
-        output[2 * i + channel] += value * envelope * gate_gain * source_gain;
+        output[2 * i + channel] += value * envelope * gate_gain * source_gain *
+                                   ( channel == 0 ? left_pan : right_pan );
       }
       if ( reverse )
         position -= pitch_rate * playback_rate * _sample_rate / output_rate;
@@ -921,7 +932,7 @@ void AudioSoundmaker::render( float * output, size_t count, int output_rate ) {
         _play_attack_ms, _play_release_ms, _play_gain, _play_tone,
         _play_filter_alpha, _filter_x, _filter_y, _stretch_state,
         _event_release_elapsed, _event_release_active, _play_loop_mode,
-        _play_loop_point, _play_reverse );
+        _play_loop_point, _play_reverse, _play_pan );
     }
     for ( size_t voice_index = 0; voice_index < _voice_count; ++voice_index ) {
       auto & voice = _voices[voice_index];
@@ -933,7 +944,7 @@ void AudioSoundmaker::render( float * output, size_t count, int output_rate ) {
           voice.gain, voice.tone, voice.filter_alpha, voice.filter_x,
           voice.filter_y, voice.stretch_state, voice.release_elapsed,
           voice.release_active, voice.loop_mode, voice.loop_point,
-          voice.reverse );
+          voice.reverse, voice.pan );
     }
     while ( _voice_count && !_voices[_voice_count - 1].playing )
       --_voice_count;

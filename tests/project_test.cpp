@@ -34,6 +34,7 @@ int main() {
   std::string error;
   SamplerSoundmaker original;
   assert( load_sound( wav, original, 0, error ) );
+  original.set_pan( 40 );
   original.set_stretch_mode( StretchMode::Percent );
   original.set_gain_db( 4 );
   original.set_attack_ms( 23 );
@@ -42,6 +43,7 @@ int main() {
   original.adjust_stretch_percent( 25 );
   original.chop( 2 );
   original.select_chop( 1 );
+  original.set_pan( -55 );
   original.set_gain_db( -5 );
   original.set_stretch_mode( StretchMode::Beats );
   original.set_stretch_algorithm( StretchAlgorithm::Varispeed );
@@ -78,6 +80,7 @@ int main() {
           read.preferences.snap_index == 4 &&
           read.preferences.follow_playhead );
   assert( read.sound.gain_db == 4 );
+  assert( read.sound.pan == 40 && read.sound.chop_parameters[0].pan == -55 );
   assert( read.sound.chop_parameters[0].gain_db == -5 );
   Project effects;
   effects.multi = true;
@@ -88,6 +91,8 @@ int main() {
   effects.preferences.snap_index = 6;
   effects.preferences.follow_playhead = true;
   effects.track_gains = { 0, -6 };
+  effects.track_pans = { -100, 75 };
+  effects.master_pan = -25;
   effects.soundmakers.resize( 2 );
   effects.soundmakers[0].sound.sequences.resize( 1 );
   effects.soundmakers[1].sound.sequences.resize( 2 );
@@ -131,6 +136,8 @@ int main() {
           restored_effects.soundmakers[1].sound.active_sequence == 1 &&
           restored_effects.soundmakers[1].sound.sequences.size() == 2 );
   assert( restored_effects.track_effects == effects.track_effects );
+  assert( restored_effects.track_pans == effects.track_pans &&
+          restored_effects.master_pan == effects.master_pan );
   assert( restored_effects.track_effect_enabled ==
           effects.track_effect_enabled );
   assert( restored_effects.track_drive[0][2].drive == 72 &&

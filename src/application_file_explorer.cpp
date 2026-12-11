@@ -389,6 +389,11 @@ void Application::handle_file_explorer_input( const InputState & controls,
                 project.multi && i < project.track_gains.size()
                   ? project.track_gains[i]
                   : ( i == 0 ? project.track_db : 0 ) );
+            for ( size_t i = 0; i < tracks.tracks.size(); ++i )
+              tracks.tracks[i]->set_pan( project.multi &&
+                                             i < project.track_pans.size()
+                                           ? project.track_pans[i]
+                                           : 0 );
             for ( size_t i = 0; i < tracks.tracks.size(); ++i ) {
               tracks.tracks[i]->set_muted( i < project.track_mutes.size() &&
                                            project.track_mutes[i] );
@@ -487,6 +492,7 @@ void Application::handle_file_explorer_input( const InputState & controls,
                   slot, project.master_reverb[slot] );
             }
             tracks.master.set_master_db( project.master_db );
+            tracks.master.set_pan( project.multi ? project.master_pan : 0 );
             tracks.master.set_muted( project.master_muted );
             tracks.master.set_solo( false );
             unlock();

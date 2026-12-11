@@ -782,7 +782,7 @@ int Application::run() {
       }
     }
     if ( navigation.page() == Page::Soundmaker && editing &&
-         ( item == 4 || item == 5 ) ) {
+         ( item == 6 || item == 7 ) ) {
       const int delta = ramp.poll( SDL_GetTicks() );
       if ( delta ) {
         lock();
@@ -791,11 +791,11 @@ int Application::run() {
           if ( auto * pad = current.row_sampler().pad(
                  current.row_sampler().active_pad() ) )
             target = &pad->sound;
-        adjust_envelope( current, *target, item == 4, delta );
+        adjust_envelope( current, *target, item == 6, delta );
         unlock();
       }
     }
-    if ( navigation.page() == Page::Soundmaker && editing && item == 6 ) {
+    if ( navigation.page() == Page::Soundmaker && editing && item == 8 ) {
       const int delta = ramp.poll( SDL_GetTicks() );
       if ( delta ) {
         lock();
@@ -808,7 +808,7 @@ int Application::run() {
         unlock();
       }
     }
-    if ( navigation.page() == Page::Soundmaker && editing && item == 7 ) {
+    if ( navigation.page() == Page::Soundmaker && editing && item == 9 ) {
       const int delta = ramp.poll( SDL_GetTicks() );
       if ( delta ) {
         lock();
@@ -818,6 +818,19 @@ int Application::run() {
                  current.row_sampler().active_pad() ) )
             target = &pad->sound;
         adjust_tone( current, *target, delta );
+        unlock();
+      }
+    }
+    if ( navigation.page() == Page::Soundmaker && editing && item == 11 ) {
+      const int delta = ramp.poll( SDL_GetTicks() );
+      if ( delta ) {
+        lock();
+        AudioSoundmaker * target = &edit_sound;
+        if ( multi_sampler )
+          if ( auto * pad = current.row_sampler().pad(
+                 current.row_sampler().active_pad() ) )
+            target = &pad->sound;
+        adjust_pan( current, *target, delta );
         unlock();
       }
     }

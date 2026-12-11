@@ -239,7 +239,7 @@ bool Application::handle_soundmaker_input( const InputState & controls,
       view.zoom( zoom_in, cherry_cursor );
     return true;
   }
-  int last_item = 10;
+  int last_item = 11;
   if ( ( sampler || multi_sampler ) && r2 ) {
     if ( left || right || repeat_left || repeat_right ) {
       lock();
@@ -396,6 +396,17 @@ bool Application::handle_soundmaker_input( const InputState & controls,
     } else if ( item == 10 && ( left || right || up || down ) ) {
       lock();
       edit_sound.set_reverse( !edit_sound.reverse() );
+      unlock();
+    } else if ( item == 11 && ( left || right || up || down ) ) {
+      ramp.press( ( right || up ) ? 1 : -1, up || down, SDL_GetTicks() );
+      held_input = input;
+      lock();
+      AudioSoundmaker * target = &edit_sound;
+      if ( multi_sampler )
+        if ( auto * pad =
+               current.row_sampler().pad( current.row_sampler().active_pad() ) )
+          target = &pad->sound;
+      adjust_pan( current, *target, ramp.initial() );
       unlock();
     }
   }

@@ -126,6 +126,7 @@ bool copy_sound( const AudioSoundmaker & source, AudioSoundmaker & target,
 static void copy_mixer( const Mixer & source, Mixer & target, bool effects ) {
   target.set_track_db( source.track_db() );
   target.set_master_db( source.master_db() );
+  target.set_pan( source.pan() );
   target.set_muted( source.muted() );
   target.set_solo( source.solo() );
   for ( size_t slot = 0; slot < 4; ++slot ) {

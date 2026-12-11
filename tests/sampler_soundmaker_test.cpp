@@ -55,6 +55,20 @@ int main() {
   chop_gain.render( quiet_chop, 1, 48000 );
   assert( std::abs( quiet_chop[0] - 0.501187f ) < 0.001f );
 
+  SamplerSoundmaker chop_pan;
+  chop_pan.set_samples( std::vector<float>( 8, 1 ) );
+  chop_pan.set_chops( { { 0, 2 }, { 2, 4 } } );
+  chop_pan.set_pan( 35 );
+  chop_pan.set_chop_pan( 0, -100 );
+  chop_pan.audition( 0, false );
+  float left_chop[2];
+  chop_pan.render( left_chop, 1 );
+  assert( std::abs( left_chop[0] - 1.0f ) < 0.001f &&
+          std::abs( left_chop[1] ) < 0.001f );
+  const auto chop_pan_state = chop_pan.state();
+  assert( chop_pan_state.pan == 35 &&
+          chop_pan_state.chop_parameters[0].pan == -100 );
+
   SamplerSoundmaker source;
   source.set_samples( { 1, 1, 2, 2, 3, 3, 4, 4 } );
   source.set_sample_rate( 44100 );

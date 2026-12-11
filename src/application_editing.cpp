@@ -382,3 +382,24 @@ void Application::adjust_tone( Soundmaker & maker, AudioSoundmaker & target,
     } );
   }
 }
+
+void Application::adjust_pan( Soundmaker & maker, AudioSoundmaker & target,
+                              int delta ) {
+  if ( has_selected_chops( maker ) ) {
+    const auto & params = maker.sampler.chop_parameters();
+    const auto first =
+      std::find( chop_selection.begin(), chop_selection.end(), true );
+    const size_t index = static_cast<size_t>( first - chop_selection.begin() );
+    const int pan = std::clamp( params[index].pan + delta, -100, 100 );
+    each_selected_chop(
+      maker, [&]( size_t chop ) { maker.sampler.set_chop_pan( chop, pan ); } );
+    return;
+  }
+  target.set_pan( target.pan() + delta );
+  if ( group_edit && maker.is_sampler && maker.group ) {
+    const int pan = target.pan();
+    each_sampler_in_group( maker.group, [&]( Soundmaker & member ) {
+      member.edit_sound().set_pan( pan );
+    } );
+  }
+}

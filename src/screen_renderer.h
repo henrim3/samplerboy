@@ -48,7 +48,10 @@ struct ScreenState {
   int mixer_item, track_db, master_db;
   int effect_slot = 0, effect_option = 0;
   MixerLevels mixer_levels;
+  int mixer_parameter = 0;
   std::vector<int> track_gains;
+  std::vector<int> track_pans;
+  int master_pan = 0;
   std::vector<std::array<Effect, 4>> track_effects;
   std::vector<std::array<bool, 4>> track_effect_enabled;
   std::array<Effect, 4> master_effects{};
@@ -114,17 +117,17 @@ struct ScreenState {
   DriveSettings drive_settings;
   int drive_parameter = 0;
   bool drive_editing = false;
-  int attack_ms = 0, release_ms = 0, gain_db = 0, tone = 0;
+  int attack_ms = 0, release_ms = 0, gain_db = 0, tone = 0, pan = 0;
   bool chromatic = false;
   bool selected_chop_settings = false;
   bool selected_chop_gated = false, selected_chop_gate_mixed = false;
   bool selected_chop_polyphonic = false, selected_chop_poly_mixed = false;
   int selected_chop_pitch = 0, selected_chop_attack_ms = 0,
       selected_chop_release_ms = 0, selected_chop_gain_db = 0,
-      selected_chop_tone = 0;
+      selected_chop_tone = 0, selected_chop_pan = 0;
   bool selected_chop_pitch_mixed = false, selected_chop_attack_mixed = false,
        selected_chop_release_mixed = false, selected_chop_gain_mixed = false,
-       selected_chop_tone_mixed = false;
+       selected_chop_tone_mixed = false, selected_chop_pan_mixed = false;
   std::vector<bool> track_mutes, track_solos;
   bool master_muted = false;
   bool mixer_editing = false;

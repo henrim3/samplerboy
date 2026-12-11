@@ -30,6 +30,9 @@ public:
   }
   int gain_db() const override;
   void set_gain_db( int db ) override;
+  int pan() const override;
+  void set_pan( int pan ) override;
+  int pan_for_row( size_t row ) const override;
   int tone() const override;
   void set_tone( int tone ) override;
   int tone_for_row( size_t row ) const override;
@@ -75,6 +78,7 @@ public:
   }
   void set_chop_pitch( size_t index, int pitch );
   void set_chop_gain_db( size_t index, int db );
+  void set_chop_pan( size_t index, int pan );
   void set_chop_tone( size_t index, int tone );
   void set_chop_gate( size_t index, bool gated );
   void set_chop_polyphonic( size_t index, bool polyphonic );
@@ -114,7 +118,7 @@ private:
   size_t _main_loop_point = 0;
   LoopMode _main_loop_mode = LoopMode::Off;
   bool _main_reverse = false;
-  int _main_pitch = 0, _main_gain_db = 0, _main_tone = 0;
+  int _main_pitch = 0, _main_gain_db = 0, _main_tone = 0, _main_pan = 0;
   StretchMode _main_stretch_mode = StretchMode::Off;
   StretchAlgorithm _main_stretch_algorithm = StretchAlgorithm::Varispeed;
   int _main_stretch_percent = 100;

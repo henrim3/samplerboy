@@ -23,6 +23,7 @@ struct SoundState {
   int pitch = 0, tempo = 88, sequence_bars = 4;
   int gain_db = 0;
   int tone = 0;
+  int pan = 0;
   bool gated = false, chop_link = false, polyphonic = true;
   StretchMode stretch_mode = StretchMode::Off;
   StretchAlgorithm stretch_algorithm = StretchAlgorithm::Varispeed;
@@ -50,6 +51,7 @@ struct SoundState {
     size_t loop_point = 0;
     LoopMode loop_mode = LoopMode::Off;
     bool reverse = false;
+    int pan = 0;
   };
   std::vector<ChopParameters> chop_parameters;
   std::vector<SampleRegion> cherry_regions;
@@ -103,6 +105,12 @@ public:
   virtual void set_gain_db( int db ) {
     _gain_db = std::clamp( db, -60, 12 );
   }
+  virtual int pan() const {
+    return _pan;
+  }
+  virtual void set_pan( int pan ) {
+    _pan = std::clamp( pan, -100, 100 );
+  }
   virtual int tone() const {
     return _tone;
   }
@@ -114,6 +122,9 @@ public:
   }
   virtual int gain_db_for_row( size_t ) const {
     return gain_db();
+  }
+  virtual int pan_for_row( size_t ) const {
+    return pan();
   }
   virtual StretchMode stretch_mode() const {
     return _stretch_mode;
@@ -335,6 +346,7 @@ protected:
     LoopMode loop_mode = LoopMode::Off;
     size_t loop_point = 0;
     bool reverse = false;
+    int pan = 0;
   };
   void preserve_voice( bool allow_more_voices = false );
   void fade_out();
@@ -369,6 +381,7 @@ protected:
   double _playback_rate = 1;
   int _pitch = 0;
   int _gain_db = 0;
+  int _pan = 0, _play_pan = 0;
   int _tone = 0, _play_tone = 0;
   double _play_filter_alpha = 1;
   std::array<double, 2> _filter_x{}, _filter_y{};

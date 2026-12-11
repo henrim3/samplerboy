@@ -461,14 +461,21 @@ void Application::handle_effects_input( const InputState & controls ) {
                             : down || repeat_down ? -10
                                                   : 0 );
         lock();
-        if ( mixer_item < static_cast<int>( tracks.tracks.size() ) ) {
-          auto & bus = *tracks.tracks[mixer_item];
-          bus.set_track_db( bus.track_db() + delta );
+        Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
+                        ? *tracks.tracks[mixer_item]
+                        : tracks.master;
+        if ( mixer_parameter == 0 ) {
+          if ( mixer_item < static_cast<int>( tracks.tracks.size() ) )
+            bus.set_track_db( bus.track_db() + delta );
+          else
+            bus.set_master_db( bus.master_db() + delta );
         } else
-          tracks.master.set_master_db( tracks.master.master_db() + delta );
+          bus.set_pan( bus.pan() + delta );
         unlock();
       }
     } else {
+      if ( up || down || repeat_up || repeat_down )
+        mixer_parameter = up || repeat_up ? 0 : 1;
       if ( left || repeat_left )
         mixer_item = std::max( 0, mixer_item - 1 );
       if ( right || repeat_right )

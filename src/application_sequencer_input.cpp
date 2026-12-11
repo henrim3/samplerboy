@@ -26,7 +26,7 @@ void Application::handle_sequence_step_edit_input( const InputState & controls,
   const size_t count = current.sampler.chop_count();
   const size_t columns = chop_grid_column_count( count );
   sequence_step_edit_cursor = std::min( sequence_step_edit_cursor, count - 1 );
-  if ( controls.back || controls.f2 ) {
+  if ( controls.back ) {
     lock();
     bool overlap = false;
     for ( size_t row = 0; row < count; ++row ) {
@@ -105,30 +105,6 @@ void Application::handle_sequencer_input( const InputState & controls,
   }
   if ( sequence_step_edit ) {
     handle_sequence_step_edit_input( controls, current );
-    return;
-  }
-  if ( controls.f2 ) {
-    if ( current.is_sampler && current.sampler.chop_count() ) {
-      lock();
-      const auto event = sequence_event_at(
-        sound, sequence_row, sequence_column, snap_options[snap_index].ticks );
-      if ( event.first < sound.sequence_rows() )
-        sequence_column = event.second;
-      sequence_step_edit_column = sequence_column;
-      sequence_step_edit_before = sound.sequence_state();
-      sequence_step_edit_chops.assign( current.sampler.chop_count(), false );
-      for ( size_t row = 0; row < sequence_step_edit_chops.size(); ++row )
-        sequence_step_edit_chops[row] =
-          sound.event_length( row, sequence_step_edit_column ) != 0;
-      sequence_step_edit_cursor =
-        sequence_row < sequence_step_edit_chops.size() ? sequence_row : 0;
-      sequence_marquee = sequence_move_held = sequence_note_move = false;
-      sequence_note_moved = event_drag = false;
-      sequence_selection.clear();
-      sequence_step_edit = true;
-      unlock();
-    } else
-      message = "Step edit needs sampler chops";
     return;
   }
   if ( ( controls.focus_lost || controls.gamepad_removed ) &&

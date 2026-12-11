@@ -18,9 +18,11 @@ struct Project {
   std::vector<float> audio;
   std::shared_ptr<const std::vector<float>> shared_audio;
   int track_db = 0, master_db = 0;
+  int master_pan = 0;
   bool multi = false;
   size_t selected = 0, route = 0, group = 0;
   std::vector<int> track_gains;
+  std::vector<int> track_pans;
   std::vector<bool> track_mutes, track_solos;
   bool master_muted = false;
   std::vector<std::array<int, 4>> track_effects;

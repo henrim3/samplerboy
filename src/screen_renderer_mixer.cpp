@@ -117,21 +117,32 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
     const int gain =
       master ? state.master_db
              : state.track_gains[static_cast<size_t>( state.mixer_item )];
+    const int pan =
+      master ? state.master_pan
+             : state.track_pans[static_cast<size_t>( state.mixer_item )];
     const bool muted =
       master ? state.master_muted
              : state.track_mutes[static_cast<size_t>( state.mixer_item )];
     const bool solo =
       !master && state.track_solos[static_cast<size_t>( state.mixer_item )];
-    line( 184, std::string( state.mixer_editing ? "> " : "  " ) +
-                 "Gain: " + std::to_string( gain ) + " dB" +
-                 ( state.mixer_editing ? " *" : "" ) );
-    line( 198, "  Mute: " + std::string( muted ? "On" : "Off" ) );
-    line( 212, std::string( "  Solo: " ) + ( master ? "N/A"
-                                             : solo ? "On"
-                                                    : "Off" ) );
+    const std::string marker = state.mixer_editing ? "* " : "> ";
+    line( 184, std::string( state.mixer_parameter == 0 ? marker : "  " ) +
+                 "Gain: " + std::to_string( gain ) + " dB" );
+    const std::string pan_value = pan < 0   ? "L " + std::to_string( -pan )
+                                  : pan > 0 ? "R " + std::to_string( pan )
+                                            : "Center";
+    line( 198, std::string( state.mixer_parameter == 1 ? marker : "  " ) +
+                 "Pan: " + pan_value );
+    line( 212, "  Mute: " + std::string( muted ? "On" : "Off" ) + "  Solo: " +
+                 ( master ? "N/A"
+                   : solo ? "On"
+                          : "Off" ) );
     if ( state.show_controls )
-      line( 228, state.mixer_editing ? "L/R: 1 dB  U/D: 10 dB  A/B: Done"
-                                     : "A: Gain  R2+A: Solo  R2+B: Mute" );
+      line( 228, state.mixer_editing
+                   ? state.mixer_parameter == 0
+                       ? "L/R: 1 dB  U/D: 10 dB  A/B: Done"
+                       : "L/R: 1  U/D: 10  A/B: Done"
+                   : "U/D: Gain/Pan  A: Edit  R2: Solo/Mute" );
   } else if ( navigation.page() == Page::TrackEffects ) {
     const bool master =
       state.mixer_item >= static_cast<int>( state.track_gains.size() );

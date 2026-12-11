@@ -14,7 +14,6 @@ struct InputState {
        repeat_right = false;
   bool y = false, y_held = false, y_up = false;
   bool cancel_save = false, start = false, select = false, select_up = false;
-  bool f1 = false, f2 = false;
   bool zoom_in = false, zoom_out = false, released = false;
   bool focus_lost = false, gamepad_removed = false, r2 = false;
   std::uint64_t id = 0;

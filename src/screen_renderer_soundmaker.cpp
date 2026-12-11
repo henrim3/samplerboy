@@ -373,7 +373,7 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
         if ( range_locked )
           draw_color( renderer, ThemeColor::Muted );
         auto row = [&]( int index, const std::string & value ) {
-          line( 134 + index * 9,
+          line( 134 + index * 8,
                 std::string( state.item == index
                                ? ( state.editing ? "* " : "> " )
                                : "  " ) +
@@ -451,12 +451,26 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
                           " chops)"
                       : "" ) );
         row( 10, "Reverse: " + std::string( sound.reverse() ? "On" : "Off" ) );
+        const int pan =
+          state.selected_chop_settings ? state.selected_chop_pan : state.pan;
+        const std::string pan_value =
+          state.selected_chop_settings && state.selected_chop_pan_mixed
+            ? "Mixed"
+          : pan < 0 ? "L " + std::to_string( -pan )
+          : pan > 0 ? "R " + std::to_string( pan )
+                    : "Center";
+        row( 11, "Pan: " + pan_value +
+                   ( state.selected_chop_settings
+                       ? " (" + std::to_string( state.selected_chop_count ) +
+                           " chops)"
+                       : "" ) );
         if ( state.show_controls )
           line(
             230,
             state.editing && state.item == 2   ? "A/B: Done  L/R: Move point"
             : state.editing && state.item == 3 ? "A/B: Done  L/R: Change loop"
-            : state.editing && state.item >= 6 && state.item <= 9
+            : state.editing && state.item >= 6 && state.item <= 9 ||
+                state.editing && state.item == 11
               ? "A/B: Done  L/R: Fine  U/D: Coarse"
             : state.editing && state.item == 10 ? "A/B: Done  L/R: Toggle"
             : state.multisampler && !state.multisampler_main
@@ -507,16 +521,15 @@ void draw_chop_grid_screen( SDL_Renderer * renderer,
       SDL_FRect tile{ static_cast<float>( left + column * ( cell + gap ) ),
                       static_cast<float>( top + row * ( cell + gap ) ),
                       static_cast<float>( cell ), static_cast<float>( cell ) };
-      if ( playing && state.play_indicator_visible )
+      if ( playing )
         draw_color( renderer, ThemeColor::AccentStrong );
       else
         draw_color( renderer, ThemeColor::SurfaceAlt );
       SDL_RenderFillRect( renderer, &tile );
       if ( state.chop_grid_cursor == index )
         draw_contrasting_cursor( renderer, tile );
-      draw_color( renderer, playing && state.play_indicator_visible
-                              ? ThemeColor::Background
-                              : ThemeColor::Text );
+      draw_color( renderer,
+                  playing ? ThemeColor::Background : ThemeColor::Text );
       const std::string label = std::to_string( index + 1 );
       SDL_RenderDebugText( renderer, tile.x + 1, tile.y + 5, label.c_str() );
     }
@@ -559,15 +572,12 @@ void draw_multisampler_grid_screen( SDL_Renderer * renderer,
     SDL_FRect tile{ static_cast<float>( left + column * ( cell + gap ) ),
                     static_cast<float>( top + row * ( cell + gap ) ),
                     static_cast<float>( cell ), static_cast<float>( cell ) };
-    draw_color( renderer, playing && state.play_indicator_visible
-                            ? ThemeColor::AccentStrong
-                            : ThemeColor::SurfaceAlt );
+    draw_color( renderer,
+                playing ? ThemeColor::AccentStrong : ThemeColor::SurfaceAlt );
     SDL_RenderFillRect( renderer, &tile );
     if ( state.multisampler_grid_cursor == index )
       draw_contrasting_cursor( renderer, tile );
-    draw_color( renderer, playing && state.play_indicator_visible
-                            ? ThemeColor::Background
-                            : ThemeColor::Text );
+    draw_color( renderer, playing ? ThemeColor::Background : ThemeColor::Text );
     const std::string label = std::to_string( index + 1 );
     SDL_RenderDebugText( renderer, tile.x + 1, tile.y + 5, label.c_str() );
   }

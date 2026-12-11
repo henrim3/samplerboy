@@ -66,7 +66,7 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
       SDL_RenderDebugText( renderer, 4, 216,
                            "D-pad: Move  A: Toggle  X: Audition" );
       SDL_RenderDebugText( renderer, 4, 230,
-                           "Y: All/Clear  B/F2: Apply and return" );
+                           "Y: All/Clear  B: Apply and return" );
     }
     return;
   }
@@ -219,8 +219,7 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
   }
   if ( !state.sequence.rows )
     line( 55, "No soundmakers - load a WAV" );
-  if ( state.sequence.playing && state.play_indicator_visible &&
-       state.sequence.play_step >= first_col &&
+  if ( state.sequence.playing && state.sequence.play_step >= first_col &&
        state.sequence.play_step < first_col + state.sequence_zoom ) {
     float x =
       36.0f + static_cast<float>( state.sequence.play_step - first_col ) * cell;
@@ -273,8 +272,10 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
                  ? "R2+Y: Paste"
                  : "Y: Marquee  R2+Y: Paste" );
     line( 218, sampler && sampler->chop_count()
-                 ? "R2+L/R Seq  R2+X Snap  F2 Edit"
+                 ? "R2+L/R Seq  R2+X Snap"
                  : "R2+L/R Seq R2+X Free Hold R2+L1/L2 Rows" );
-    line( 232, "R2+A: Select row  A: Place/Delete" );
+    line( 232, sampler && sampler->chop_count()
+                 ? "R2+A: Row  Select menu: Step edit"
+                 : "R2+A: Select row  A: Place/Delete" );
   }
 }

@@ -73,6 +73,7 @@ private:
   void adjust_pitch( Soundmaker & maker, int delta );
   void adjust_gain( Soundmaker & maker, AudioSoundmaker & target, int delta );
   void adjust_tone( Soundmaker & maker, AudioSoundmaker & target, int delta );
+  void adjust_pan( Soundmaker & maker, AudioSoundmaker & target, int delta );
   int normalized_gain( const AudioSoundmaker & target, size_t start,
                        size_t end ) const;
   bool normalize_gain( AudioSoundmaker & target, size_t start, size_t end );
@@ -164,6 +165,7 @@ private:
   int multisampler_page = 0, multisampler_item = 0, multisampler_pitch = 0;
   bool multisampler_pitch_editing = false;
   int mixer_item = 0;
+  int mixer_parameter = 0;
   bool mixer_editing = false;
   int effect_slot = 0;
   int effect_option = 0;

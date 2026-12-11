@@ -101,6 +101,17 @@ int main() {
   gain.render( gained, 1, 1000 );
   assert( std::abs( gained[0] - 1.995262f ) < 0.001f );
 
+  AudioSoundmaker panned_voice;
+  panned_voice.set_samples( { 0.75f, 0.75f } );
+  panned_voice.set_pan( -100 );
+  panned_voice.press();
+  float panned_audio[2];
+  panned_voice.render( panned_audio, 1 );
+  assert( std::abs( panned_audio[0] - 0.75f ) < 0.001f &&
+          std::abs( panned_audio[1] ) < 0.001f );
+  panned_voice.set_pan( 100 );
+  assert( panned_voice.pan() == 100 );
+
   envelope.set_gate( true );
   envelope.press();
   envelope.render( enveloped, 4, 1000 );

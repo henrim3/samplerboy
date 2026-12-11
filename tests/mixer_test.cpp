@@ -110,6 +110,18 @@ int main() {
   assert( std::abs( levels.master_left - 1 ) < 0.001f );
   assert( std::abs( levels.master_right - 0.5f ) < 0.001f );
   assert( mixer.take_levels().track_left == 0 );
+  Mixer panned_track;
+  panned_track.set_pan( 100 );
+  float right_panned[]{ 0.5f, 0.5f };
+  panned_track.process( right_panned, 1 );
+  assert( std::abs( right_panned[0] ) < 0.001f &&
+          std::abs( right_panned[1] - 0.5f ) < 0.001f );
+  panned_track.set_pan( -100 );
+  assert( panned_track.pan() == -100 );
+  float left_panned[]{ 0.5f, 0.5f };
+  panned_track.process( left_panned, 1 );
+  assert( std::abs( left_panned[0] - 0.5f ) < 0.001f &&
+          std::abs( left_panned[1] ) < 0.001f );
   AudioSoundmaker sound;
   sound.set_samples( { 0.8f, -0.4f, 0.2f, -0.1f } );
   sound.press();
