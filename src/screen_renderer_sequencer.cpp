@@ -9,10 +9,10 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
                             size_t first_sequence_row ) {
   if ( state.sequence.step_edit && sampler ) {
     const size_t count = sampler->chop_count();
-    const size_t rows = ( count + chop_grid_columns - 1 ) / chop_grid_columns;
+    const size_t columns = chop_grid_column_count( count );
+    const size_t rows = ( count + columns - 1 ) / columns;
     const size_t grid_width =
-      chop_grid_columns * ( chop_grid_cell_size + chop_grid_gap ) -
-      chop_grid_gap;
+      columns * ( chop_grid_cell_size + chop_grid_gap ) - chop_grid_gap;
     const size_t grid_height =
       rows ? rows * ( chop_grid_cell_size + chop_grid_gap ) - chop_grid_gap : 0;
     const size_t left = ( 320 - grid_width ) / 2;
@@ -35,8 +35,8 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
       ( std::to_string( selected ) + " chops selected" ).c_str() );
     const auto & positions = state.sequence.sample_positions;
     for ( size_t index = 0; index < count; ++index ) {
-      const size_t row = index / chop_grid_columns;
-      const size_t grid_column = index % chop_grid_columns;
+      const size_t row = index / columns;
+      const size_t grid_column = index % columns;
       const auto & region = sampler->chops()[index];
       const bool playing = std::any_of(
         positions.begin(), positions.end(), [&]( size_t position ) {

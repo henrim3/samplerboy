@@ -484,7 +484,7 @@ void Application::handle_page_menu_input( const InputState & controls,
         }
       } else if ( confirm && !menu_editing && menu_item == split_chop_item ) {
         const size_t available =
-          std::min<size_t>( 64 - sampler_sound.chop_count() + 1,
+          std::min<size_t>( max_sampler_chops - sampler_sound.chop_count() + 1,
                             sampler_sound.end() - sampler_sound.start() );
         if ( available < 2 )
           message = "Chop cannot be split further";
@@ -630,8 +630,8 @@ void Application::handle_page_menu_input( const InputState & controls,
         lock();
         auto duplicate = sampler_sound.state();
         const size_t source = sampler_sound.chop_index() - 1;
-        if ( duplicate.chops.size() >= 64 ) {
-          message = "Sampler holds up to 64 chops";
+        if ( duplicate.chops.size() >= max_sampler_chops ) {
+          message = "Sampler holds up to 128 chops";
         } else {
           duplicate.chops.push_back( duplicate.chops[source] );
           duplicate.chop_parameters.push_back(

@@ -1,4 +1,5 @@
 #include "chop_marker_editor.h"
+#include "sampler_soundmaker.h"
 #include <algorithm>
 
 bool ChopMarkerEditor::erase_selected() {
@@ -27,7 +28,7 @@ bool ChopMarkerEditor::mark( size_t start, size_t end, size_t & cursor ) {
       std::lower_bound( _markers.begin(), _markers.end(), position );
     _markers.insert( at, position );
     select_end();
-  } else if ( _markers.size() < 64 ) {
+  } else if ( _markers.size() < max_sampler_chops ) {
     const size_t first_new_start =
       _markers.empty() ? low : std::max( low + 1, _markers.front() + 1 );
     if ( first_new_start > high )

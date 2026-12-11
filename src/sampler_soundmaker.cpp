@@ -587,7 +587,7 @@ void SamplerSoundmaker::set_chops( std::vector<SampleRegion> regions ) {
 bool SamplerSoundmaker::replace_chop( size_t index,
                                       std::vector<SampleRegion> regions ) {
   if ( index >= _chops.size() || regions.size() < 2 ||
-       regions.size() > 64 - _chops.size() + 1 )
+       regions.size() > max_sampler_chops - _chops.size() + 1 )
     return false;
   const auto original = _chops[index];
   for ( const auto & region : regions )
@@ -693,7 +693,8 @@ void SamplerSoundmaker::clear_chops() {
 }
 bool SamplerSoundmaker::add_chops(
   const std::vector<std::pair<size_t, size_t>> & regions ) {
-  if ( _chop_index || regions.empty() || regions.size() > 64 - _chops.size() )
+  if ( _chop_index || regions.empty() ||
+       regions.size() > max_sampler_chops - _chops.size() )
     return false;
   for ( const auto & region : regions )
     if ( region.first >= region.second || region.second > frames() )

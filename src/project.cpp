@@ -1,4 +1,5 @@
 #include "project.h"
+#include "sampler_soundmaker.h"
 #include <array>
 #include <cmath>
 #include <cstring>
@@ -1076,7 +1077,8 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
        candidate.master_db < -60 || candidate.master_db > 12 )
     return fail();
   if ( candidate.sound.sequence_bars < 1 ||
-       candidate.sound.sequence_bars > 128 || !( in >> count ) || count > 64 )
+       candidate.sound.sequence_bars > 128 || !( in >> count ) ||
+       count > max_sampler_chops )
     return fail();
   candidate.sampler = sampler != 0;
   candidate.sound.gated = gated != 0;

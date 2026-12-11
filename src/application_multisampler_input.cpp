@@ -101,11 +101,11 @@ void Application::handle_multisampler_grid_input( const InputState & controls,
   else if ( ( controls.right || controls.repeat_right ) && cursor + 1 < count )
     ++cursor;
   else if ( ( controls.up || controls.repeat_up ) &&
-            cursor >= chop_grid_columns )
-    cursor -= chop_grid_columns;
+            cursor >= multisampler_grid_columns )
+    cursor -= multisampler_grid_columns;
   else if ( ( controls.down || controls.repeat_down ) &&
-            cursor + chop_grid_columns < count )
-    cursor += chop_grid_columns;
+            cursor + multisampler_grid_columns < count )
+    cursor += multisampler_grid_columns;
 
   lock();
   multi.select_pad( static_cast<int>( cursor ) -

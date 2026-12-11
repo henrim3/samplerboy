@@ -123,12 +123,13 @@ void Application::adjust_chop_count( int delta ) {
                     : tracks.soundmakers[tracks.selected]->sampler;
   const int minimum = chop_split_selected ? 2 : 1;
   const size_t available =
-    chop_split_selected ? std::min<size_t>( 64 - target.chop_count() + 1,
-                                            target.end() - target.start() )
-                        : std::max<size_t>( 1, target.end() - target.start() );
-  chop_count =
-    std::clamp( chop_count + delta, minimum,
-                static_cast<int>( std::min<size_t>( 64, available ) ) );
+    chop_split_selected
+      ? std::min<size_t>( max_sampler_chops - target.chop_count() + 1,
+                          target.end() - target.start() )
+      : std::max<size_t>( 1, target.end() - target.start() );
+  chop_count = std::clamp(
+    chop_count + delta, minimum,
+    static_cast<int>( std::min<size_t>( max_sampler_chops, available ) ) );
 }
 
 void Application::adjust_chop_mode( int delta ) {

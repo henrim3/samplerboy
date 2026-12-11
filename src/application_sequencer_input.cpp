@@ -24,6 +24,7 @@ void Application::handle_sequence_step_edit_input( const InputState & controls,
   }
   auto & sound = current.sound();
   const size_t count = current.sampler.chop_count();
+  const size_t columns = chop_grid_column_count( count );
   sequence_step_edit_cursor = std::min( sequence_step_edit_cursor, count - 1 );
   if ( controls.back || controls.f2 ) {
     lock();
@@ -59,11 +60,11 @@ void Application::handle_sequence_step_edit_input( const InputState & controls,
             sequence_step_edit_cursor + 1 < count )
     ++sequence_step_edit_cursor;
   else if ( ( controls.up || controls.repeat_up ) &&
-            sequence_step_edit_cursor >= chop_grid_columns )
-    sequence_step_edit_cursor -= chop_grid_columns;
+            sequence_step_edit_cursor >= columns )
+    sequence_step_edit_cursor -= columns;
   else if ( ( controls.down || controls.repeat_down ) &&
-            sequence_step_edit_cursor + chop_grid_columns < count )
-    sequence_step_edit_cursor += chop_grid_columns;
+            sequence_step_edit_cursor + columns < count )
+    sequence_step_edit_cursor += columns;
   else if ( controls.confirm )
     sequence_step_edit_chops[sequence_step_edit_cursor] =
       !sequence_step_edit_chops[sequence_step_edit_cursor];

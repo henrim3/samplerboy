@@ -479,9 +479,9 @@ void draw_chop_grid_screen( SDL_Renderer * renderer,
   const size_t count = sampler.chop_count();
   const size_t cell = chop_grid_cell_size;
   const size_t gap = chop_grid_gap;
-  const size_t total_rows =
-    ( count + chop_grid_columns - 1 ) / chop_grid_columns;
-  const size_t grid_width = chop_grid_columns * ( cell + gap ) - gap;
+  const size_t columns = chop_grid_column_count( count );
+  const size_t total_rows = ( count + columns - 1 ) / columns;
+  const size_t grid_width = columns * ( cell + gap ) - gap;
   const size_t grid_height = total_rows ? total_rows * ( cell + gap ) - gap : 0;
   const size_t left = ( 320 - grid_width ) / 2;
   const size_t top = 38 + ( 168 - grid_height ) / 2;
@@ -492,8 +492,8 @@ void draw_chop_grid_screen( SDL_Renderer * renderer,
 
   const auto & positions = state.sequence.sample_positions;
   for ( size_t row = 0; row < total_rows; ++row ) {
-    for ( size_t column = 0; column < chop_grid_columns; ++column ) {
-      const size_t index = row * chop_grid_columns + column;
+    for ( size_t column = 0; column < columns; ++column ) {
+      const size_t index = row * columns + column;
       if ( index >= count )
         break;
       const auto & region = sampler.chops()[index];
@@ -528,8 +528,9 @@ void draw_multisampler_grid_screen( SDL_Renderer * renderer,
   const size_t count = state.multisampler_names.size();
   const size_t cell = chop_grid_cell_size;
   const size_t gap = chop_grid_gap;
-  const size_t rows = ( count + chop_grid_columns - 1 ) / chop_grid_columns;
-  const size_t grid_width = chop_grid_columns * ( cell + gap ) - gap;
+  const size_t rows =
+    ( count + multisampler_grid_columns - 1 ) / multisampler_grid_columns;
+  const size_t grid_width = multisampler_grid_columns * ( cell + gap ) - gap;
   const size_t grid_height = rows ? rows * ( cell + gap ) - gap : 0;
   const size_t left = ( 320 - grid_width ) / 2;
   const size_t top = 38 + ( 168 - grid_height ) / 2;
@@ -543,8 +544,8 @@ void draw_multisampler_grid_screen( SDL_Renderer * renderer,
       .c_str() );
 
   for ( size_t index = 0; index < count; ++index ) {
-    const size_t row = index / chop_grid_columns;
-    const size_t column = index % chop_grid_columns;
+    const size_t row = index / multisampler_grid_columns;
+    const size_t column = index % multisampler_grid_columns;
     const bool playing = index < state.multisampler_playing.size() &&
                          state.multisampler_playing[index];
     SDL_FRect tile{ static_cast<float>( left + column * ( cell + gap ) ),

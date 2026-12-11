@@ -66,8 +66,9 @@ bool Application::handle_soundmaker_input( const InputState & controls,
       } else if ( confirm ) {
         if ( cherry_menu_item == create_item && !cherry_regions.empty() ) {
           std::vector<std::unique_ptr<Soundmaker>> created;
-          if ( cherry_create_chops && cherry_regions.size() > 64 ) {
-            message = "Chops are limited to 64";
+          if ( cherry_create_chops &&
+               cherry_regions.size() > max_sampler_chops ) {
+            message = "Chops are limited to 128";
             return true;
           }
           if ( cherry_create_chops ) {

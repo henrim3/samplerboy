@@ -14,6 +14,7 @@ void Application::handle_chop_grid_input( const InputState & controls,
   if ( controls.back )
     return;
   const size_t count = sampler_sound.chop_count();
+  const size_t columns = chop_grid_column_count( count );
   chop_grid_cursor = std::min( chop_grid_cursor, count - 1 );
   if ( ( controls.left || controls.repeat_left ) && chop_grid_cursor )
     --chop_grid_cursor;
@@ -21,11 +22,11 @@ void Application::handle_chop_grid_input( const InputState & controls,
             chop_grid_cursor + 1 < count )
     ++chop_grid_cursor;
   else if ( controls.up || controls.repeat_up ) {
-    if ( chop_grid_cursor >= chop_grid_columns )
-      chop_grid_cursor -= chop_grid_columns;
+    if ( chop_grid_cursor >= columns )
+      chop_grid_cursor -= columns;
   } else if ( controls.down || controls.repeat_down ) {
-    if ( chop_grid_cursor + chop_grid_columns < count )
-      chop_grid_cursor += chop_grid_columns;
+    if ( chop_grid_cursor + columns < count )
+      chop_grid_cursor += columns;
   }
   lock();
   const size_t target = chop_grid_cursor + 1;

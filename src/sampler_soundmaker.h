@@ -2,6 +2,8 @@
 #include "audio_soundmaker.h"
 #include <utility>
 
+inline constexpr size_t max_sampler_chops = 128;
+
 enum class ChopMode { Lazy, Equal, Transient };
 
 class SamplerSoundmaker : public AudioSoundmaker {
