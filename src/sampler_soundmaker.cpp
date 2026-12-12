@@ -2,6 +2,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <numeric>
+#include <random>
 #include <utility>
 
 SoundState SamplerSoundmaker::state() const {
@@ -673,6 +675,46 @@ bool SamplerSoundmaker::replace_chop( size_t index,
     _chop_index += added_rows;
   return true;
 }
+
+bool SamplerSoundmaker::randomize_chops( size_t & selected_chop ) {
+  if ( _chops.size() < 2 || selected_chop >= _chops.size() )
+    return false;
+
+  std::vector<size_t> order( _chops.size() );
+  std::iota( order.begin(), order.end(), 0 );
+  std::mt19937 generator( std::random_device{}() );
+  std::shuffle( order.begin(), order.end(), generator );
+  if ( std::is_sorted( order.begin(), order.end() ) )
+    std::rotate( order.begin(), order.begin() + 1, order.end() );
+
+  std::vector<size_t> destinations( order.size() );
+  std::vector<SampleRegion> chops( order.size() );
+  std::vector<SoundState::ChopParameters> parameters( order.size() );
+  for ( size_t destination = 0; destination < order.size(); ++destination ) {
+    const size_t source = order[destination];
+    destinations[source] = destination;
+    chops[destination] = _chops[source];
+    parameters[destination] = _chop_parameters[source];
+  }
+
+  for ( auto & sequence : _sequences ) {
+    SequenceEvents reordered{};
+    for ( size_t source = 0; source < order.size(); ++source )
+      reordered[destinations[source]] = std::move( sequence[source] );
+    sequence = std::move( reordered );
+  }
+
+  selected_chop = destinations[selected_chop];
+  if ( _chop_index ) {
+    _chop_index = destinations[_chop_index - 1] + 1;
+    _start = chops[_chop_index - 1].first;
+    _end = chops[_chop_index - 1].second;
+  }
+  _chops = std::move( chops );
+  _chop_parameters = std::move( parameters );
+  return true;
+}
+
 bool SamplerSoundmaker::delete_chop( size_t index ) {
   if ( index >= _chops.size() )
     return false;

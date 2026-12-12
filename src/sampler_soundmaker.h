@@ -72,6 +72,7 @@ public:
   SamplerSoundmaker extract_current_range() const;
   void set_chops( std::vector<SampleRegion> regions );
   bool replace_chop( size_t index, std::vector<SampleRegion> regions );
+  bool randomize_chops( size_t & selected_chop );
   bool delete_chop( size_t index );
   const std::vector<SoundState::ChopParameters> & chop_parameters() const {
     return _chop_parameters;

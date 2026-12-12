@@ -767,12 +767,16 @@ void ScreenRenderer::draw(
                        menu_item, 0, menu_editing, show_controls );
       } else if ( navigation.page() == Page::ChopGrid ||
                   navigation.page() == Page::MultiSamplerGrid ) {
-        settings_menu( renderer,
-                       { std::string( "Audition: " ) +
-                         ( state.soundmaker_gated      ? "Gated"
-                           : state.soundmaker_one_shot ? "One shot"
-                                                       : "Play/Pause" ) },
-                       menu_item, 0, menu_editing, show_controls );
+        std::vector<std::string> options{ std::string( "Audition: " ) +
+                                          ( state.soundmaker_gated ? "Gated"
+                                            : state.soundmaker_one_shot
+                                              ? "One shot"
+                                              : "Play/Pause" ) };
+        if ( navigation.page() == Page::ChopGrid )
+          options.push_back( "Randomize chops" );
+        settings_menu( renderer, options, menu_item,
+                       static_cast<int>( options.size() ) - 1, menu_editing,
+                       show_controls );
       } else if ( navigation.page() == Page::FileExplorer ) {
         const char * names[] = { "Alphabetical", "Created", "Updated",
                                  "Random" };
