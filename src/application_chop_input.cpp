@@ -29,7 +29,9 @@ void Application::handle_chop_grid_input( const InputState & controls,
       chop_grid_cursor += columns;
   }
   lock();
-  const size_t target = chop_grid_cursor + 1;
+  const size_t selected_chop =
+    sampler_sound.chop_at_display_index( chop_grid_cursor );
+  const size_t target = selected_chop + 1;
   while ( sampler_sound.chop_index() != target )
     sampler_sound.select_chop( sampler_sound.chop_index() < target ? 1 : -1 );
   unlock();
@@ -37,7 +39,7 @@ void Application::handle_chop_grid_input( const InputState & controls,
     view.reset( sampler_sound.frames() );
     view.fit( sampler_sound.start(), sampler_sound.end() );
     if ( controls.trigger ) {
-      const auto & region = sampler_sound.chops()[chop_grid_cursor];
+      const auto & region = sampler_sound.chops()[selected_chop];
       const auto positions = sampler_sound.play_positions();
       const bool playing_selected = std::any_of(
         positions.begin(), positions.end(), [&]( size_t position ) {
@@ -80,7 +82,8 @@ void Application::handle_chop_input( const InputState & controls,
             sound.toggle_preview();
           else {
             cherry_play_start = cherry_cursor;
-            sound.preview( cherry_cursor, sound.end() );
+            sound.preview( cherry_cursor, chop_markers.next_after(
+                                            cherry_cursor, sound.end() ) );
           }
           unlock();
         } else if ( back ) {
@@ -116,7 +119,8 @@ void Application::handle_chop_input( const InputState & controls,
           cherry_cursor =
             std::clamp( cherry_cursor, sound.start(), sound.end() );
           cherry_play_start = cherry_cursor;
-          sound.preview( cherry_cursor, sound.end() );
+          sound.preview( cherry_cursor, chop_markers.next_after(
+                                          cherry_cursor, sound.end() ) );
         }
         unlock();
       } else if ( confirm ) {

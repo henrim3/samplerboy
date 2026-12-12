@@ -772,8 +772,11 @@ void ScreenRenderer::draw(
                                             : state.soundmaker_one_shot
                                               ? "One shot"
                                               : "Play/Pause" ) };
-        if ( navigation.page() == Page::ChopGrid )
-          options.push_back( "Randomize chops" );
+        if ( navigation.page() == Page::ChopGrid ) {
+          options.push_back( "Randomize display order" );
+          if ( sampler && sampler->chop_display_order_randomized() )
+            options.push_back( "Restore chop order" );
+        }
         settings_menu( renderer, options, menu_item,
                        static_cast<int>( options.size() ) - 1, menu_editing,
                        show_controls );

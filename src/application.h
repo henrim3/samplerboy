@@ -240,6 +240,7 @@ private:
          sequence_record_start = 0, sequence_record_step = 0;
   SequenceEvents sequence_record_before{};
   std::vector<bool> sequence_step_edit_chops;
+  std::vector<size_t> sequence_step_edit_lengths;
   SequenceEvents sequence_step_edit_before;
   std::array<Uint32, 4> tap_tempo_intervals{};
   size_t tap_tempo_count = 0, tap_tempo_next = 0;

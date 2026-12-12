@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <limits>
 #include <numeric>
 #include <random>
 #include <utility>
@@ -10,6 +11,8 @@ SoundState SamplerSoundmaker::state() const {
   SoundState result = AudioSoundmaker::state();
   result.chop_link = _chop_link;
   result.chops = _chops;
+  result.chop_generations = _chop_generations;
+  result.chop_display_order = _chop_display_order;
   result.chop_parameters = _chop_parameters;
   result.pitch = _main_pitch;
   result.gain_db = _main_gain_db;
@@ -43,6 +46,21 @@ bool SamplerSoundmaker::apply_state( const SoundState & state ) {
   if ( !state.chop_parameters.empty() &&
        state.chop_parameters.size() != state.chops.size() )
     return false;
+  if ( !state.chop_generations.empty() &&
+       state.chop_generations.size() != state.chops.size() )
+    return false;
+  if ( !state.chop_display_order.empty() &&
+       state.chop_display_order.size() != state.chops.size() )
+    return false;
+  std::vector<bool> display_seen( state.chops.size(), false );
+  for ( const size_t index : state.chop_display_order ) {
+    if ( index >= display_seen.size() || display_seen[index] )
+      return false;
+    display_seen[index] = true;
+  }
+  for ( const size_t generation : state.chop_generations )
+    if ( !generation )
+      return false;
   for ( const auto & params : state.chop_parameters )
     if ( params.pitch < -24 || params.pitch > 24 || params.gain_db < -60 ||
          params.gain_db > 12 || params.tone < -100 || params.tone > 100 ||
@@ -61,6 +79,14 @@ bool SamplerSoundmaker::apply_state( const SoundState & state ) {
   if ( !AudioSoundmaker::apply_state( state ) )
     return false;
   _chops = state.chops;
+  _chop_generations = state.chop_generations;
+  if ( _chop_generations.empty() )
+    _chop_generations.assign( _chops.size(), 1 );
+  _chop_display_order = state.chop_display_order;
+  if ( _chop_display_order.empty() ) {
+    _chop_display_order.resize( _chops.size() );
+    std::iota( _chop_display_order.begin(), _chop_display_order.end(), 0 );
+  }
   _chop_parameters = state.chop_parameters;
   if ( _chop_parameters.empty() )
     _chop_parameters.resize(
@@ -474,6 +500,8 @@ void SamplerSoundmaker::set_samples( std::vector<float> samples ) {
   AudioSoundmaker::set_samples( std::move( samples ) );
   AudioSoundmaker::set_polyphonic( false );
   _chops.clear();
+  _chop_generations.clear();
+  _chop_display_order.clear();
   _chop_parameters.clear();
   _chop_index = 0;
   _chop_link = true;
@@ -496,6 +524,8 @@ void SamplerSoundmaker::share_samples( const AudioSoundmaker & other ) {
   AudioSoundmaker::share_samples( other );
   AudioSoundmaker::set_polyphonic( false );
   _chops.clear();
+  _chop_generations.clear();
+  _chop_display_order.clear();
   _chop_parameters.clear();
   _chop_index = 0;
   _chop_link = true;
@@ -626,6 +656,9 @@ void SamplerSoundmaker::set_chops( std::vector<SampleRegion> regions ) {
   _sequences = { SequenceEvents{} };
   _active_sequence = 0;
   _chops = std::move( regions );
+  _chop_generations.assign( _chops.size(), 1 );
+  _chop_display_order.resize( _chops.size() );
+  std::iota( _chop_display_order.begin(), _chop_display_order.end(), 0 );
   _chop_parameters.assign(
     _chops.size(),
     { _main_pitch, _main_gated, _main_polyphonic, _main_stretch_mode,
@@ -650,6 +683,21 @@ bool SamplerSoundmaker::replace_chop( size_t index,
       return false;
 
   const size_t added_rows = regions.size() - 1;
+  const size_t child_generation =
+    _chop_generations[index] == std::numeric_limits<size_t>::max()
+      ? _chop_generations[index]
+      : _chop_generations[index] + 1;
+  std::vector<size_t> display_order;
+  display_order.reserve( _chop_display_order.size() + added_rows );
+  for ( const size_t chop : _chop_display_order ) {
+    if ( chop < index )
+      display_order.push_back( chop );
+    else if ( chop == index ) {
+      for ( size_t child = 0; child < regions.size(); ++child )
+        display_order.push_back( index + child );
+    } else
+      display_order.push_back( chop + added_rows );
+  }
   for ( auto & sequence : _sequences ) {
     SequenceEvents shifted{};
     for ( size_t row = 0; row < index; ++row )
@@ -661,6 +709,10 @@ bool SamplerSoundmaker::replace_chop( size_t index,
 
   _chops.erase( _chops.begin() + index );
   _chops.insert( _chops.begin() + index, regions.begin(), regions.end() );
+  _chop_generations.erase( _chop_generations.begin() + index );
+  _chop_generations.insert( _chop_generations.begin() + index, regions.size(),
+                            child_generation );
+  _chop_display_order = std::move( display_order );
   const auto parameters = _chop_parameters[index];
   _chop_parameters.erase( _chop_parameters.begin() + index );
   _chop_parameters.insert( _chop_parameters.begin() + index, regions.size(),
@@ -676,49 +728,49 @@ bool SamplerSoundmaker::replace_chop( size_t index,
   return true;
 }
 
-bool SamplerSoundmaker::randomize_chops( size_t & selected_chop ) {
-  if ( _chops.size() < 2 || selected_chop >= _chops.size() )
+bool SamplerSoundmaker::randomize_chop_display_order() {
+  if ( _chops.size() < 2 )
     return false;
-
-  std::vector<size_t> order( _chops.size() );
-  std::iota( order.begin(), order.end(), 0 );
   std::mt19937 generator( std::random_device{}() );
-  std::shuffle( order.begin(), order.end(), generator );
-  if ( std::is_sorted( order.begin(), order.end() ) )
-    std::rotate( order.begin(), order.begin() + 1, order.end() );
-
-  std::vector<size_t> destinations( order.size() );
-  std::vector<SampleRegion> chops( order.size() );
-  std::vector<SoundState::ChopParameters> parameters( order.size() );
-  for ( size_t destination = 0; destination < order.size(); ++destination ) {
-    const size_t source = order[destination];
-    destinations[source] = destination;
-    chops[destination] = _chops[source];
-    parameters[destination] = _chop_parameters[source];
-  }
-
-  for ( auto & sequence : _sequences ) {
-    SequenceEvents reordered{};
-    for ( size_t source = 0; source < order.size(); ++source )
-      reordered[destinations[source]] = std::move( sequence[source] );
-    sequence = std::move( reordered );
-  }
-
-  selected_chop = destinations[selected_chop];
-  if ( _chop_index ) {
-    _chop_index = destinations[_chop_index - 1] + 1;
-    _start = chops[_chop_index - 1].first;
-    _end = chops[_chop_index - 1].second;
-  }
-  _chops = std::move( chops );
-  _chop_parameters = std::move( parameters );
+  std::shuffle( _chop_display_order.begin(), _chop_display_order.end(),
+                generator );
+  if ( !chop_display_order_randomized() )
+    std::rotate( _chop_display_order.begin(), _chop_display_order.begin() + 1,
+                 _chop_display_order.end() );
   return true;
+}
+
+void SamplerSoundmaker::restore_chop_display_order() {
+  _chop_display_order.resize( _chops.size() );
+  std::iota( _chop_display_order.begin(), _chop_display_order.end(), 0 );
+}
+
+bool SamplerSoundmaker::chop_display_order_randomized() const {
+  for ( size_t index = 0; index < _chop_display_order.size(); ++index )
+    if ( _chop_display_order[index] != index )
+      return true;
+  return false;
+}
+
+size_t SamplerSoundmaker::chop_display_index( size_t chop ) const {
+  const auto found =
+    std::find( _chop_display_order.begin(), _chop_display_order.end(), chop );
+  return found == _chop_display_order.end()
+           ? chop
+           : static_cast<size_t>( found - _chop_display_order.begin() );
 }
 
 bool SamplerSoundmaker::delete_chop( size_t index ) {
   if ( index >= _chops.size() )
     return false;
   _chops.erase( _chops.begin() + index );
+  _chop_generations.erase( _chop_generations.begin() + index );
+  _chop_display_order.erase( std::remove( _chop_display_order.begin(),
+                                          _chop_display_order.end(), index ),
+                             _chop_display_order.end() );
+  for ( size_t & chop : _chop_display_order )
+    if ( chop > index )
+      --chop;
   _chop_parameters.erase( _chop_parameters.begin() + index );
   if ( _chop_index == index + 1 ) {
     _chop_index = 0;
@@ -783,6 +835,8 @@ void SamplerSoundmaker::clear_chops() {
     AudioSoundmaker::set_stretch_beats( _main_stretch_beats );
   }
   _chops.clear();
+  _chop_generations.clear();
+  _chop_display_order.clear();
   _chop_parameters.clear();
   _chop_index = 0;
   _sequences = { SequenceEvents{} };
@@ -797,6 +851,10 @@ bool SamplerSoundmaker::add_chops(
     if ( region.first >= region.second || region.second > frames() )
       return false;
   _chops.insert( _chops.end(), regions.begin(), regions.end() );
+  _chop_generations.insert( _chop_generations.end(), regions.size(), 1 );
+  for ( size_t index = _chop_display_order.size(); index < _chops.size();
+        ++index )
+    _chop_display_order.push_back( index );
   _chop_parameters.resize( _chops.size(),
                            { _main_pitch, _main_gated, _main_polyphonic,
                              _main_stretch_mode, _main_stretch_algorithm,

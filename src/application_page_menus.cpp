@@ -24,20 +24,28 @@ void Application::handle_page_menu_input( const InputState & controls,
   if ( navigation.page() == Page::ChopGrid ||
        navigation.page() == Page::MultiSamplerGrid ) {
     const int mode = soundmaker_gated ? 2 : soundmaker_one_shot ? 1 : 0;
-    const int last_item = navigation.page() == Page::ChopGrid ? 1 : 0;
+    const int last_item =
+      navigation.page() == Page::ChopGrid
+        ? sampler_sound.chop_display_order_randomized() ? 2 : 1
+        : 0;
     menu_item = std::clamp( menu_item, 0, last_item );
     const bool was_editing = menu_editing;
     select_menu_item( menu_item, menu_editing, last_item, up || repeat_up,
                       down || repeat_down, confirm );
     if ( confirm && !was_editing && navigation.page() == Page::ChopGrid &&
-         menu_item == 1 ) {
-      size_t selected_chop = chop_grid_cursor;
+         menu_item > 0 ) {
+      const size_t selected_chop =
+        sampler_sound.chop_at_display_index( chop_grid_cursor );
       lock();
-      const bool randomized = sampler_sound.randomize_chops( selected_chop );
+      if ( menu_item == 1 )
+        sampler_sound.randomize_chop_display_order();
+      else
+        sampler_sound.restore_chop_display_order();
       unlock();
-      if ( randomized ) {
-        chop_grid_cursor = selected_chop;
-        message = "Chops randomized with sequences";
+      if ( sampler_sound.chop_count() > 1 ) {
+        chop_grid_cursor = sampler_sound.chop_display_index( selected_chop );
+        message = menu_item == 1 ? "Chop display order randomized"
+                                 : "Chop display order restored";
       } else
         message = "Need at least two chops to randomize";
       menu = Menu::None;
@@ -186,9 +194,12 @@ void Application::handle_page_menu_input( const InputState & controls,
         sequence_step_edit_column = sequence_column;
         sequence_step_edit_before = timeline.sequence_state();
         sequence_step_edit_chops.assign( current.sampler.chop_count(), false );
-        for ( size_t row = 0; row < sequence_step_edit_chops.size(); ++row )
-          sequence_step_edit_chops[row] =
-            timeline.event_length( row, sequence_step_edit_column ) != 0;
+        sequence_step_edit_lengths.assign( current.sampler.chop_count(), 0 );
+        for ( size_t row = 0; row < sequence_step_edit_chops.size(); ++row ) {
+          sequence_step_edit_lengths[row] =
+            timeline.event_length( row, sequence_step_edit_column );
+          sequence_step_edit_chops[row] = sequence_step_edit_lengths[row] != 0;
+        }
         sequence_step_edit_cursor =
           sequence_row < sequence_step_edit_chops.size() ? sequence_row : 0;
         sequence_marquee = sequence_move_held = sequence_note_move = false;

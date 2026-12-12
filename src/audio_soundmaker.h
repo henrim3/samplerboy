@@ -37,6 +37,8 @@ struct SoundState {
   std::vector<SequenceEvents> sequences;
   size_t active_sequence = 0;
   std::vector<std::pair<size_t, size_t>> chops;
+  std::vector<size_t> chop_generations;
+  std::vector<size_t> chop_display_order;
   struct ChopParameters {
     int pitch = 0;
     bool gated = false;

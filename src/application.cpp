@@ -268,6 +268,10 @@ int Application::run() {
         chop_edit = false;
         menu_editing = false;
         menu_item = 0;
+        if ( menu == Menu::Page && navigation.page() == Page::ChopGrid &&
+             current.is_sampler &&
+             current.sampler.chop_display_order_randomized() )
+          menu_item = 2;
         if ( menu == Menu::Page && navigation.page() == Page::Soundmaker )
           soundmaker_menu_section = 0;
         if ( navigation.page() == Page::Sequencer )
@@ -627,15 +631,15 @@ int Application::run() {
       if ( delta ) {
         const size_t step = std::max<size_t>( 1, preview_view.length() / 312 );
         SDL_LockAudioDevice( preview_stream );
-        const bool continue_full_playback =
-          preview_full_playback && preview_sound.sample_playing();
-        if ( preview_full_playback && !continue_full_playback ) {
+        if ( preview_sound.sample_playing() ) {
           preview_seek_cursor = preview_sound.play_position();
-          preview_full_playback = false;
+          preview_sound.stop();
         }
+        preview_full_playback = false;
+        preview_gated_held = false;
         preview_seek_cursor =
           seek_sample( preview_sound, preview_seek_cursor, delta, step, 0,
-                       preview_sound.frames(), continue_full_playback );
+                       preview_sound.frames(), false, false );
         SDL_UnlockAudioDevice( preview_stream );
       }
     }
@@ -903,11 +907,13 @@ int Application::run() {
          cherry_menu_item < 3 && cherry_regions.size() ) {
       int delta = ramp.poll( SDL_GetTicks() );
       if ( delta ) {
-        if ( cherry_menu_item == 0 )
+        if ( cherry_menu_item == 0 ) {
           cherry_selected = static_cast<size_t>( std::clamp<long long>(
             static_cast<long long>( cherry_selected ) + delta, 0,
             static_cast<long long>( cherry_regions.size() - 1 ) ) );
-        else {
+          const auto & region = cherry_regions[cherry_selected];
+          view.fit( region.first, region.second );
+        } else {
           auto & region = cherry_regions[cherry_selected];
           adjust_region_boundary( sound, region, { 0, sound.frames() },
                                   cherry_menu_item == 1, delta );

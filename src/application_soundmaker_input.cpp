@@ -48,18 +48,27 @@ bool Application::handle_soundmaker_input( const InputState & controls,
           cherry_menu = false;
         ramp.release();
         held_input = 0;
-      } else if ( trigger && cherry_menu_item == 2 && !cherry_regions.empty() &&
-                  sound.frames() ) {
+      } else if ( trigger && !cherry_regions.empty() && sound.frames() ) {
         lock();
-        if ( sound.sample_playing() ) {
-          sound.toggle_preview();
-          cherry_end_follow_playback = false;
+        if ( cherry_menu_item == 2 && cherry_menu_editing &&
+             cherry_selected < cherry_regions.size() ) {
+          if ( sound.sample_playing() ) {
+            sound.toggle_preview();
+            cherry_end_follow_playback = false;
+          } else {
+            cherry_follow_end_index = cherry_selected;
+            cherry_cursor = cherry_regions[cherry_selected].second;
+            cherry_play_start = cherry_cursor;
+            sound.preview( cherry_cursor, sound.frames() );
+            cherry_end_follow_playback = true;
+          }
         } else {
-          cherry_follow_end_index = cherry_selected;
-          cherry_cursor = cherry_regions[cherry_selected].second;
-          cherry_play_start = cherry_cursor;
-          sound.preview( cherry_cursor, sound.frames() );
-          cherry_end_follow_playback = true;
+          const auto & region = cherry_regions[cherry_selected];
+          cherry_end_follow_playback = false;
+          if ( sound.sample_playing() )
+            sound.toggle_preview();
+          else
+            sound.preview( region.first, region.second );
         }
         unlock();
       } else if ( cherry_menu_editing && cherry_menu_item == output_item &&
@@ -69,11 +78,13 @@ bool Application::handle_soundmaker_input( const InputState & controls,
                   cherry_regions.size() && ( left || right || up || down ) ) {
         ramp.press( ( right || up ) ? 1 : -1, up || down, SDL_GetTicks() );
         held_input = input;
-        if ( cherry_menu_item == 0 )
+        if ( cherry_menu_item == 0 ) {
           cherry_selected = static_cast<size_t>( std::clamp<long long>(
             static_cast<long long>( cherry_selected ) + ramp.initial(), 0,
             static_cast<long long>( cherry_regions.size() - 1 ) ) );
-        else {
+          const auto & region = cherry_regions[cherry_selected];
+          view.fit( region.first, region.second );
+        } else {
           auto & region = cherry_regions[cherry_selected];
           adjust_region_boundary( sound, region, { 0, sound.frames() },
                                   cherry_menu_item == 1, ramp.initial() );
@@ -332,7 +343,7 @@ bool Application::handle_soundmaker_input( const InputState & controls,
       if ( !editing && sampler && sampler_sound.chop_count() ) {
         chop_grid_cursor =
           sampler_sound.chop_index()
-            ? sampler_sound.chop_index() - 1
+            ? sampler_sound.chop_display_index( sampler_sound.chop_index() - 1 )
             : std::min( chop_grid_cursor, sampler_sound.chop_count() - 1 );
         navigation.show( Page::ChopGrid );
         ramp.release();

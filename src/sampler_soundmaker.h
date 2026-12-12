@@ -72,7 +72,9 @@ public:
   SamplerSoundmaker extract_current_range() const;
   void set_chops( std::vector<SampleRegion> regions );
   bool replace_chop( size_t index, std::vector<SampleRegion> regions );
-  bool randomize_chops( size_t & selected_chop );
+  bool randomize_chop_display_order();
+  void restore_chop_display_order();
+  bool chop_display_order_randomized() const;
   bool delete_chop( size_t index );
   const std::vector<SoundState::ChopParameters> & chop_parameters() const {
     return _chop_parameters;
@@ -108,12 +110,22 @@ public:
   size_t chop_count() const {
     return _chops.size();
   }
+  size_t chop_generation( size_t index ) const {
+    return index < _chop_generations.size() ? _chop_generations[index] : 1;
+  }
+  size_t chop_at_display_index( size_t index ) const {
+    return index < _chop_display_order.size() ? _chop_display_order[index]
+                                              : index;
+  }
+  size_t chop_display_index( size_t chop ) const;
   const std::vector<std::pair<size_t, size_t>> & chops() const {
     return _chops;
   }
 
 private:
   std::vector<std::pair<size_t, size_t>> _chops;
+  std::vector<size_t> _chop_generations;
+  std::vector<size_t> _chop_display_order;
   std::vector<SoundState::ChopParameters> _chop_parameters;
   size_t _chop_index = 0, _main_start = 0, _main_end = 0;
   size_t _main_loop_point = 0;

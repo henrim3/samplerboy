@@ -131,13 +131,17 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
                   labels[row] );
         if ( state.show_controls )
           line( 218, state.cherry_menu_editing
-                       ? ( state.cherry_menu_item == 2
+                       ? ( state.cherry_menu_item == 0
+                             ? "X: Preview  L/R: Select  U/D: Coarse"
+                           : state.cherry_menu_item == 2
                              ? "X: Play  L/R: Fine  U/D: Coarse"
                            : state.cherry_menu_item == 4
                              ? "L/R: Change  A/B: Done"
                              : "L/R: Fine  U/D: Coarse  A/B: Done" )
                      : state.cherry_menu_item == 3
                        ? "A: Delete  Up/Down: Select  B: Back"
+                     : state.cherry_menu_item == 0
+                       ? "X: Preview  A: Edit  B: Back"
                      : state.cherry_menu_item == 2
                        ? "X: Play  A: Edit  B: Back"
                        : "Up/Down: Select  A: Edit  B: Back" );
@@ -517,7 +521,8 @@ void draw_chop_grid_screen( SDL_Renderer * renderer,
       const size_t index = row * columns + column;
       if ( index >= count )
         break;
-      const auto & region = sampler.chops()[index];
+      const size_t chop_index = sampler.chop_at_display_index( index );
+      const auto & region = sampler.chops()[chop_index];
       const bool playing = std::any_of(
         positions.begin(), positions.end(), [&]( size_t position ) {
           return position >= region.first && position < region.second;
@@ -534,8 +539,13 @@ void draw_chop_grid_screen( SDL_Renderer * renderer,
         draw_contrasting_cursor( renderer, tile );
       draw_color( renderer,
                   playing ? ThemeColor::Background : ThemeColor::Text );
-      const std::string label = std::to_string( index + 1 );
-      SDL_RenderDebugText( renderer, tile.x + 1, tile.y + 5, label.c_str() );
+      const std::string label = std::to_string( chop_index + 1 );
+      SDL_RenderDebugText( renderer, tile.x + 1, tile.y + 1, label.c_str() );
+      draw_color( renderer, ThemeColor::SurfaceDark );
+      const std::string generation =
+        "G" + std::to_string( sampler.chop_generation( chop_index ) );
+      SDL_RenderDebugText( renderer, tile.x + 1, tile.y + 9,
+                           generation.c_str() );
     }
   }
   if ( state.show_controls ) {

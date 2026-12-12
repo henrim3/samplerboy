@@ -5,6 +5,7 @@
 #include <cstring>
 #include <fstream>
 #include <iomanip>
+#include <numeric>
 #include <random>
 #include <sstream>
 #include <system_error>
@@ -79,7 +80,7 @@ bool valid_project_name( const std::string & name ) {
 
 static void write_single( std::ostream & out, const Project & project ) {
   const auto & s = project.sound;
-  out << "SAMPLERBOY 45\n"
+  out << "SAMPLERBOY 47\n"
       << project.preferences.soundmaker_audition << ' '
       << project.preferences.sequencer_audition << ' '
       << project.preferences.preview_audition << ' '
@@ -102,6 +103,12 @@ static void write_single( std::ostream & out, const Project & project ) {
   out << s.chops.size() << '\n';
   for ( const auto & chop : s.chops )
     out << chop.first << ' ' << chop.second << '\n';
+  out << s.chop_generations.size() << '\n';
+  for ( const size_t generation : s.chop_generations )
+    out << generation << '\n';
+  out << s.chop_display_order.size() << '\n';
+  for ( const size_t chop : s.chop_display_order )
+    out << chop << '\n';
   out << s.chop_parameters.size() << '\n';
   for ( const auto & params : s.chop_parameters )
     out << params.pitch << ' ' << params.gated << ' ' << params.polyphonic
@@ -432,7 +439,7 @@ bool save_project( const std::filesystem::path & path, const Project & project,
     return false;
   }
   if ( project.multi ) {
-    out << "SAMPLERBOY 45\n"
+    out << "SAMPLERBOY 47\n"
         << project.preferences.soundmaker_audition << ' '
         << project.preferences.sequencer_audition << ' '
         << project.preferences.preview_audition << ' '
@@ -661,7 +668,7 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
   };
   if ( !( in >> magic >> version ) || magic != "SAMPLERBOY" )
     return fail();
-  if ( version > 45 ) {
+  if ( version > 47 ) {
     error = "Project was saved by a newer version";
     return false;
   }
@@ -998,7 +1005,7 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
          version != 17 && version != 18 && version != 19 && version != 26 &&
          version != 27 && version != 28 && version != 34 && version != 35 &&
          version != 36 && version != 42 && version != 43 && version != 44 &&
-         version != 45 ) ||
+         version != 45 && version != 46 && version != 47 ) ||
        !( in >> std::quoted( sample ) ) || sample.size() > 32768 ||
        !( in >> sampler ) ||
        ( version >= 12 && !( in >> candidate.multisampler ) ) ||
@@ -1129,6 +1136,30 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
     if ( !( in >> a >> b ) )
       return fail();
     candidate.sound.chops.emplace_back( a, b );
+  }
+  if ( version >= 46 ) {
+    if ( !( in >> count ) || count != candidate.sound.chops.size() )
+      return fail();
+    candidate.sound.chop_generations.resize( count );
+    for ( size_t & generation : candidate.sound.chop_generations )
+      if ( !( in >> generation ) || !generation || generation > 1000000 )
+        return fail();
+  } else
+    candidate.sound.chop_generations.assign( candidate.sound.chops.size(), 1 );
+  if ( version >= 47 ) {
+    if ( !( in >> count ) || count != candidate.sound.chops.size() )
+      return fail();
+    candidate.sound.chop_display_order.resize( count );
+    std::vector<bool> display_seen( count, false );
+    for ( size_t & chop : candidate.sound.chop_display_order ) {
+      if ( !( in >> chop ) || chop >= count || display_seen[chop] )
+        return fail();
+      display_seen[chop] = true;
+    }
+  } else {
+    candidate.sound.chop_display_order.resize( candidate.sound.chops.size() );
+    std::iota( candidate.sound.chop_display_order.begin(),
+               candidate.sound.chop_display_order.end(), 0 );
   }
   if ( version >= 15 ) {
     if ( !( in >> count ) || count != candidate.sound.chops.size() )

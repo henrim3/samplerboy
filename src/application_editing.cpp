@@ -267,10 +267,8 @@ void Application::adjust_lazy_chop_menu( SamplerSoundmaker & target,
       static_cast<long long>( low ), static_cast<long long>( high ) ) );
     cherry_cursor = starts[selected];
     cherry_seek_cursor = cherry_cursor;
-    const size_t end =
-      selected + 1 < starts.size() ? starts[selected + 1] : target.end();
-    const size_t preview_end = std::min(
-      end, cherry_cursor + std::max<size_t>( 1, target.sample_rate() / 10 ) );
+    const size_t preview_end =
+      chop_markers.next_after( cherry_cursor, target.end() );
     lock();
     target.preview( cherry_cursor, preview_end );
     unlock();

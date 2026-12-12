@@ -47,42 +47,50 @@ void Application::handle_sequence_step_edit_input( const InputState & controls,
   const size_t columns = chop_grid_column_count( count );
   sequence_step_edit_cursor = std::min( sequence_step_edit_cursor, count - 1 );
   if ( controls.back ) {
-    lock();
+    sequence_step_edit = false;
+    return;
+  }
+  auto apply_column = [&] {
     bool overlap = false;
+    lock();
     for ( size_t row = 0; row < count; ++row ) {
-      if ( sound.event_length( row, sequence_step_edit_column ) )
+      const size_t existing =
+        sound.event_length( row, sequence_step_edit_column );
+      if ( existing ) {
+        sequence_step_edit_lengths[row] = existing;
         sound.remove_event( row, sequence_step_edit_column );
+      }
+    }
+    for ( size_t row = 0; row < count; ++row ) {
       if ( !sequence_step_edit_chops[row] )
         continue;
-      const size_t old_length =
-        row < sequence_step_edit_before.size() &&
-            sequence_step_edit_column < sequence_step_edit_before[row].size()
-          ? sequence_step_edit_before[row][sequence_step_edit_column]
-          : 0;
-      const size_t length =
-        old_length ? old_length : snap_options[snap_index].ticks;
       if ( !sound.place_event( row, sequence_step_edit_column ) ) {
+        sequence_step_edit_chops[row] = false;
         overlap = true;
         continue;
       }
+      const size_t length = sequence_step_edit_lengths[row]
+                              ? sequence_step_edit_lengths[row]
+                              : snap_options[snap_index].ticks;
       sound.resize_event( row, sequence_step_edit_column, length );
+      sequence_step_edit_lengths[row] = length;
     }
     save_sequence_undo( sound, sequence_step_edit_before );
     unlock();
-    sequence_step_edit = false;
     if ( overlap )
       message = "Overlapping chops were skipped";
-    return;
-  }
+  };
   const bool step_left = controls.left || controls.repeat_left;
   const bool step_right = controls.right || controls.repeat_right;
   if ( controls.r2 && ( step_left || step_right ) ) {
     sequence_step_edit_column =
       move_sequence_column( sequence_step_edit_column, step_right ? 1 : -1,
                             snap_options[snap_index].ticks );
-    for ( size_t row = 0; row < count; ++row )
-      sequence_step_edit_chops[row] =
-        sound.event_length( row, sequence_step_edit_column ) != 0;
+    for ( size_t row = 0; row < count; ++row ) {
+      sequence_step_edit_lengths[row] =
+        sound.event_length( row, sequence_step_edit_column );
+      sequence_step_edit_chops[row] = sequence_step_edit_lengths[row] != 0;
+    }
   } else if ( step_left && sequence_step_edit_cursor )
     --sequence_step_edit_cursor;
   else if ( step_right && sequence_step_edit_cursor + 1 < count )
@@ -93,16 +101,18 @@ void Application::handle_sequence_step_edit_input( const InputState & controls,
   else if ( ( controls.down || controls.repeat_down ) &&
             sequence_step_edit_cursor + columns < count )
     sequence_step_edit_cursor += columns;
-  else if ( controls.confirm )
+  else if ( controls.confirm ) {
     sequence_step_edit_chops[sequence_step_edit_cursor] =
       !sequence_step_edit_chops[sequence_step_edit_cursor];
-  else if ( controls.y ) {
+    apply_column();
+  } else if ( controls.y ) {
     const bool select_all =
       std::find( sequence_step_edit_chops.begin(),
                  sequence_step_edit_chops.end(),
                  false ) != sequence_step_edit_chops.end();
     std::fill( sequence_step_edit_chops.begin(), sequence_step_edit_chops.end(),
                select_all );
+    apply_column();
   } else if ( controls.trigger ) {
     lock();
     sound.audition( sequence_step_edit_cursor, gated_audition,

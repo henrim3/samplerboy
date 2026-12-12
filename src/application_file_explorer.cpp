@@ -231,16 +231,16 @@ void Application::handle_file_explorer_input( const InputState & controls,
       const int amount = preview_seek_ramp.initial();
       const size_t step = std::max<size_t>( 1, preview_view.length() / 312 );
       SDL_LockAudioDevice( preview_stream );
-      const bool continue_full_playback =
-        preview_full_playback && preview_sound.sample_playing();
-      if ( preview_full_playback && !continue_full_playback ) {
+      if ( preview_sound.sample_playing() ) {
         preview_seek_cursor = preview_sound.play_position();
-        preview_full_playback = false;
-      } else if ( new_seek && continue_full_playback )
+        preview_sound.stop();
+      } else if ( new_seek && preview_full_playback )
         preview_seek_cursor = preview_sound.play_position();
+      preview_full_playback = false;
+      preview_gated_held = false;
       preview_seek_cursor =
         seek_sample( preview_sound, preview_seek_cursor, amount, step, 0,
-                     preview_sound.frames(), continue_full_playback );
+                     preview_sound.frames(), false, false );
       SDL_UnlockAudioDevice( preview_stream );
     }
     if ( preview_selected && ( zoom_in || zoom_out ) ) {
@@ -253,8 +253,14 @@ void Application::handle_file_explorer_input( const InputState & controls,
       explorer_input = input;
       explorer.move( explorer_ramp.initial() );
     }
-    if ( back )
-      explorer.back();
+    if ( back ) {
+      if ( startup_file_browser ) {
+        startup_file_browser = false;
+        navigation.show( Page::Startup );
+        message.clear();
+      } else
+        explorer.back();
+    }
     if ( confirm && !explorer.entries().empty() ) {
       auto entry = explorer.entries()[explorer.selected()];
       std::error_code error;
