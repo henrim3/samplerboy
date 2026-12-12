@@ -17,6 +17,9 @@ enum class Effect : int {
   Reverb
 };
 
+inline constexpr size_t effect_count =
+  static_cast<size_t>( Effect::Reverb ) + 1;
+
 struct CompressorSettings {
   int threshold_db = -18;
   int ratio_tenths = 40;

@@ -1,4 +1,5 @@
 #include "application.h"
+#include "effect_catalog.h"
 #include <algorithm>
 #include <array>
 
@@ -44,6 +45,7 @@ void Application::draw_frame( SequenceView sequence ) {
                             tracks.master.master_db(),
                             effect_slot,
                             effect_option,
+                            effect_editors,
                             mixer_levels };
   screen_state.play_indicator_visible = ( SDL_GetTicks() / 500 ) % 2 == 0;
   screen_state.autosave = settings.autosave;
@@ -81,85 +83,49 @@ void Application::draw_frame( SequenceView sequence ) {
         ++slot )
     screen_state.master_effect_enabled[slot] =
       tracks.master.effect_enabled( slot );
-  screen_state.limiter_editing = limiter_editing;
-  if ( navigation.page() == Page::Limiter ) {
+  if ( const auto * descriptor =
+         effect_descriptor_for_page( navigation.page() ) ) {
     Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
                     ? *tracks.tracks[mixer_item]
                     : tracks.master;
-    screen_state.limiter_pre_gain =
-      bus.pre_gain_db( static_cast<size_t>( effect_slot ) );
-    screen_state.limiter_meters =
-      bus.take_effect_meters( static_cast<size_t>( effect_slot ) );
-  } else if ( navigation.page() == Page::Compressor ) {
-    Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
-                    ? *tracks.tracks[mixer_item]
-                    : tracks.master;
-    screen_state.limiter_pre_gain =
-      bus.pre_gain_db( static_cast<size_t>( effect_slot ) );
-    screen_state.compressor_settings =
-      bus.compressor_settings( static_cast<size_t>( effect_slot ) );
-    screen_state.compressor_parameter = compressor_parameter;
-    screen_state.compressor_editing = compressor_editing;
-    screen_state.compressor_meters =
-      bus.take_effect_meters( static_cast<size_t>( effect_slot ) );
-  } else if ( navigation.page() == Page::Equalizer ) {
-    Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
-                    ? *tracks.tracks[mixer_item]
-                    : tracks.master;
-    screen_state.equalizer_settings =
-      bus.equalizer_settings( static_cast<size_t>( effect_slot ) );
-    bus.set_spectrum_slot( static_cast<size_t>( effect_slot ) );
-    screen_state.spectrum = bus.spectrum();
-    screen_state.equalizer_band = equalizer_band;
-    screen_state.equalizer_editing = equalizer_editing;
-  } else if ( navigation.page() == Page::Sidechain ) {
-    Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
-                    ? *tracks.tracks[mixer_item]
-                    : tracks.master;
-    screen_state.sidechain_settings =
-      bus.sidechain_settings( static_cast<size_t>( effect_slot ) );
-    screen_state.sidechain_parameter = sidechain_parameter;
-    screen_state.sidechain_editing = sidechain_editing;
-    screen_state.compressor_meters =
-      bus.take_effect_meters( static_cast<size_t>( effect_slot ) );
-  } else if ( navigation.page() == Page::Drive ) {
-    Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
-                    ? *tracks.tracks[mixer_item]
-                    : tracks.master;
-    screen_state.drive_settings =
-      bus.drive_settings( static_cast<size_t>( effect_slot ) );
-    screen_state.drive_parameter = drive_parameter;
-    screen_state.drive_editing = drive_editing;
-  } else if ( navigation.page() == Page::Clipper ) {
-    Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
-                    ? *tracks.tracks[mixer_item]
-                    : tracks.master;
-    screen_state.limiter_pre_gain =
-      bus.pre_gain_db( static_cast<size_t>( effect_slot ) );
-    screen_state.clipper_settings =
-      bus.clipper_settings( static_cast<size_t>( effect_slot ) );
-    screen_state.clipper_parameter = clipper_parameter;
-    screen_state.clipper_editing = clipper_editing;
-    screen_state.clipper_meters =
-      bus.take_effect_meters( static_cast<size_t>( effect_slot ) );
-  } else if ( navigation.page() == Page::Maximizer ) {
-    Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
-                    ? *tracks.tracks[mixer_item]
-                    : tracks.master;
-    screen_state.maximizer_settings =
-      bus.maximizer_settings( static_cast<size_t>( effect_slot ) );
-    screen_state.maximizer_parameter = maximizer_parameter;
-    screen_state.maximizer_editing = maximizer_editing;
-    screen_state.maximizer_meters =
-      bus.take_effect_meters( static_cast<size_t>( effect_slot ) );
-  } else if ( navigation.page() == Page::Reverb ) {
-    Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
-                    ? *tracks.tracks[mixer_item]
-                    : tracks.master;
-    screen_state.reverb_settings =
-      bus.reverb_settings( static_cast<size_t>( effect_slot ) );
-    screen_state.reverb_parameter = reverb_parameter;
-    screen_state.reverb_editing = reverb_editing;
+    const size_t slot = static_cast<size_t>( effect_slot );
+    switch ( descriptor->effect ) {
+      case Effect::Limiter:
+        screen_state.limiter_pre_gain = bus.pre_gain_db( slot );
+        screen_state.limiter_meters = bus.take_effect_meters( slot );
+        break;
+      case Effect::Compressor:
+        screen_state.limiter_pre_gain = bus.pre_gain_db( slot );
+        screen_state.compressor_settings = bus.compressor_settings( slot );
+        screen_state.compressor_meters = bus.take_effect_meters( slot );
+        break;
+      case Effect::Equalizer:
+        screen_state.equalizer_settings = bus.equalizer_settings( slot );
+        bus.set_spectrum_slot( slot );
+        screen_state.spectrum = bus.spectrum();
+        break;
+      case Effect::Sidechain:
+        screen_state.sidechain_settings = bus.sidechain_settings( slot );
+        screen_state.compressor_meters = bus.take_effect_meters( slot );
+        break;
+      case Effect::Drive:
+        screen_state.drive_settings = bus.drive_settings( slot );
+        break;
+      case Effect::Clipper:
+        screen_state.limiter_pre_gain = bus.pre_gain_db( slot );
+        screen_state.clipper_settings = bus.clipper_settings( slot );
+        screen_state.clipper_meters = bus.take_effect_meters( slot );
+        break;
+      case Effect::Maximizer:
+        screen_state.maximizer_settings = bus.maximizer_settings( slot );
+        screen_state.maximizer_meters = bus.take_effect_meters( slot );
+        break;
+      case Effect::Reverb:
+        screen_state.reverb_settings = bus.reverb_settings( slot );
+        break;
+      case Effect::None:
+        break;
+    }
   }
   screen_state.selected_soundmaker = tracks.selected;
   screen_state.soundmaker_count = tracks.soundmakers.size();

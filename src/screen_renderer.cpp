@@ -1,4 +1,5 @@
 #include "screen_renderer.h"
+#include "effect_catalog.h"
 #include "name_keyboard.h"
 #include "screen_renderer_pages.h"
 #include "sequencer_controls.h"
@@ -278,9 +279,9 @@ void ScreenRenderer::draw(
                 sequence_row, sequence_column, sequence_zoom, sequence_snap,
                 menu, sequence, save_name, save_error, keyboard_row,
                 keyboard_column, keyboard_uppercase, mixer_item, track_db,
-                master_db, effect_slot, effect_option, mixer_levels,
-                mixer_parameter, track_gains, track_pans, master_pan,
-                track_effects, track_effect_enabled, master_effects,
+                master_db, effect_slot, effect_option, effect_editors,
+                mixer_levels, mixer_parameter, track_gains, track_pans,
+                master_pan, track_effects, track_effect_enabled, master_effects,
                 master_effect_enabled, track_levels, selected_soundmaker,
                 soundmaker_count, routed_track, soundmaker_name,
                 sample_filename, sample_index, sample_count, cherry_pick,
@@ -302,13 +303,10 @@ void ScreenRenderer::draw(
                 lazy_chop_edit, chop_split_selected, lazy_chop_menu,
                 lazy_chop_menu_editing, lazy_chop_menu_item, chop_markers,
                 chop_marker_selected, chop_cursor, limiter_pre_gain,
-                limiter_editing, limiter_meters, compressor_settings,
-                compressor_parameter, compressor_editing, compressor_meters,
-                equalizer_settings, spectrum, equalizer_band, equalizer_editing,
-                sidechain_settings, sidechain_parameter, sidechain_editing,
-                drive_settings, drive_parameter, drive_editing, attack_ms,
-                release_ms, gain_db, tone, pan, chromatic,
-                selected_chop_settings, selected_chop_gated,
+                limiter_meters, compressor_settings, compressor_meters,
+                equalizer_settings, spectrum, sidechain_settings,
+                drive_settings, attack_ms, release_ms, gain_db, tone, pan,
+                chromatic, selected_chop_settings, selected_chop_gated,
                 selected_chop_gate_mixed, selected_chop_polyphonic,
                 selected_chop_poly_mixed, selected_chop_pitch,
                 selected_chop_attack_ms, selected_chop_release_ms,
@@ -318,15 +316,13 @@ void ScreenRenderer::draw(
                 selected_chop_tone_mixed, selected_chop_pan_mixed, track_mutes,
                 track_solos, master_muted, mixer_editing, bounce_target,
                 bounce_item, bounce_effects, bounce_sequence, clipper_settings,
-                clipper_parameter, clipper_editing, clipper_meters,
-                maximizer_settings, maximizer_parameter, maximizer_editing,
-                maximizer_meters, sequence_row_height, autosave,
-                startup_autosave_available, chop_grid_cursor,
-                multisampler_grid_cursor, preview_one_shot, preview_gated,
-                soundmaker_one_shot, soundmaker_gated, play_indicator_visible,
-                sequencer_menu_section, soundmaker_menu_section,
-                reverb_settings, reverb_parameter, reverb_editing,
-                switcher_visible, soundmaker_options] = state;
+                clipper_meters, maximizer_settings, maximizer_meters,
+                sequence_row_height, autosave, startup_autosave_available,
+                chop_grid_cursor, multisampler_grid_cursor, preview_one_shot,
+                preview_gated, soundmaker_one_shot, soundmaker_gated,
+                play_indicator_visible, sequencer_menu_section,
+                soundmaker_menu_section, reverb_settings, switcher_visible,
+                soundmaker_options] = state;
   if ( navigation.page() == Page::Chop && sampler &&
        chop_mode != ChopMode::Lazy && !lazy_chop_edit ) {
     if ( _preview_sampler != sampler ||
@@ -644,14 +640,7 @@ void ScreenRenderer::draw(
   } else if ( navigation.page() == Page::EffectsMixer ||
               navigation.page() == Page::TrackEffects ||
               navigation.page() == Page::EffectSelector ||
-              navigation.page() == Page::Limiter ||
-              navigation.page() == Page::Compressor ||
-              navigation.page() == Page::Equalizer ||
-              navigation.page() == Page::Sidechain ||
-              navigation.page() == Page::Drive ||
-              navigation.page() == Page::Clipper ||
-              navigation.page() == Page::Maximizer ||
-              navigation.page() == Page::Reverb ) {
+              effect_descriptor_for_page( navigation.page() ) ) {
     draw_mixer_screens( renderer, navigation, state, _meter, _effect_meter );
   } else
     line( 110, navigation.title() );
@@ -777,8 +766,7 @@ void ScreenRenderer::draw(
           if ( sampler && sampler->chop_display_order_randomized() )
             options.push_back( "Restore chop order" );
         }
-        settings_menu( renderer, options, menu_item,
-                       static_cast<int>( options.size() ) - 1, menu_editing,
+        settings_menu( renderer, options, menu_item, 0, menu_editing,
                        show_controls );
       } else if ( navigation.page() == Page::FileExplorer ) {
         const char * names[] = { "Alphabetical", "Created", "Updated",

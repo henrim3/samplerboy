@@ -1,4 +1,5 @@
 #include "navigation.h"
+#include "effect_catalog.h"
 
 void Navigation::handle( const SDL_Event & event ) {
   if ( sdl_window_focus_lost( event ) ) {
@@ -41,6 +42,8 @@ void Navigation::handle( const SDL_Event & event ) {
 }
 
 const char * page_title( Page page ) {
+  if ( const auto * effect = effect_descriptor_for_page( page ) )
+    return effect->page_title;
   switch ( page ) {
     case Page::Startup:
       return "Welcome";
@@ -62,22 +65,6 @@ const char * page_title( Page page ) {
       return "Track Effects";
     case Page::EffectSelector:
       return "Add Effect";
-    case Page::Limiter:
-      return "Limiter";
-    case Page::Compressor:
-      return "Compressor";
-    case Page::Equalizer:
-      return "Equalizer";
-    case Page::Sidechain:
-      return "Sidechain";
-    case Page::Drive:
-      return "Drive";
-    case Page::Clipper:
-      return "Clipper";
-    case Page::Maximizer:
-      return "Maximizer";
-    case Page::Reverb:
-      return "Reverb";
     case Page::FileExplorer:
       return "File Explorer";
     case Page::Bounce:

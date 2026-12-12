@@ -1,6 +1,7 @@
 #pragma once
 #include "audio_soundmaker.h"
 #include "controls.h"
+#include "effect_catalog.h"
 #include "file_explorer.h"
 #include "mixer.h"
 #include "navigation.h"
@@ -47,6 +48,7 @@ struct ScreenState {
   bool keyboard_uppercase;
   int mixer_item, track_db, master_db;
   int effect_slot = 0, effect_option = 0;
+  EffectEditorStates effect_editors{};
   MixerLevels mixer_levels;
   int mixer_parameter = 0;
   std::vector<int> track_gains;
@@ -101,22 +103,13 @@ struct ScreenState {
   std::vector<size_t> chop_markers;
   size_t chop_marker_selected = 0, chop_cursor = 0;
   int limiter_pre_gain = 0;
-  bool limiter_editing = false;
   EffectMeters limiter_meters;
   CompressorSettings compressor_settings;
-  int compressor_parameter = 0;
-  bool compressor_editing = false;
   EffectMeters compressor_meters;
   EqualizerSettings equalizer_settings;
   AudioSpectrum spectrum{};
-  int equalizer_band = 0;
-  bool equalizer_editing = false;
   SidechainSettings sidechain_settings;
-  int sidechain_parameter = 0;
-  bool sidechain_editing = false;
   DriveSettings drive_settings;
-  int drive_parameter = 0;
-  bool drive_editing = false;
   int attack_ms = 0, release_ms = 0, gain_db = 0, tone = 0, pan = 0;
   bool chromatic = false;
   bool selected_chop_settings = false;
@@ -135,12 +128,8 @@ struct ScreenState {
   bool bounce_effects = true;
   bool bounce_sequence = false;
   ClipperSettings clipper_settings;
-  int clipper_parameter = 0;
-  bool clipper_editing = false;
   EffectMeters clipper_meters;
   MaximizerSettings maximizer_settings;
-  int maximizer_parameter = 0;
-  bool maximizer_editing = false;
   EffectMeters maximizer_meters;
   size_t sequence_row_height = 14;
   bool autosave = true;
@@ -155,8 +144,6 @@ struct ScreenState {
   int sequencer_menu_section = 0;
   int soundmaker_menu_section = 0;
   ReverbSettings reverb_settings;
-  int reverb_parameter = 0;
-  bool reverb_editing = false;
   bool switcher_visible = false;
   std::vector<std::string> soundmaker_options;
 };

@@ -1,3 +1,4 @@
+#include "effect_catalog.h"
 #include "screen_renderer_pages.h"
 #include <algorithm>
 #include <cmath>
@@ -49,6 +50,22 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
                          const ScreenState & state,
                          const MixerLevels & meter_levels,
                          const EffectMeters & effect_meter ) {
+  const auto & limiter_editor =
+    effect_editor_state( state.effect_editors, Effect::Limiter );
+  const auto & compressor_editor =
+    effect_editor_state( state.effect_editors, Effect::Compressor );
+  const auto & equalizer_editor =
+    effect_editor_state( state.effect_editors, Effect::Equalizer );
+  const auto & sidechain_editor =
+    effect_editor_state( state.effect_editors, Effect::Sidechain );
+  const auto & drive_editor =
+    effect_editor_state( state.effect_editors, Effect::Drive );
+  const auto & clipper_editor =
+    effect_editor_state( state.effect_editors, Effect::Clipper );
+  const auto & maximizer_editor =
+    effect_editor_state( state.effect_editors, Effect::Maximizer );
+  const auto & reverb_editor =
+    effect_editor_state( state.effect_editors, Effect::Reverb );
   auto line = [&]( float y, const std::string & text ) {
     draw_color( renderer, ThemeColor::Text );
     SDL_RenderDebugText( renderer, 4, y, text.substr( 0, 39 ).c_str() );
@@ -157,15 +174,9 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
         ? state.master_effect_enabled
         : state.track_effect_enabled[static_cast<size_t>( state.mixer_item )];
     for ( size_t slot = 0; slot < effects.size(); ++slot ) {
-      const char * name = effects[slot] == Effect::Limiter      ? "Limiter"
-                          : effects[slot] == Effect::Compressor ? "Compressor"
-                          : effects[slot] == Effect::Equalizer  ? "3-Band EQ"
-                          : effects[slot] == Effect::Sidechain  ? "Sidechain"
-                          : effects[slot] == Effect::Drive      ? "Drive"
-                          : effects[slot] == Effect::Clipper    ? "Clipper"
-                          : effects[slot] == Effect::Maximizer  ? "Maximizer"
-                          : effects[slot] == Effect::Reverb     ? "Reverb"
-                                                                : "Empty";
+      const char * name = effects[slot] == Effect::None
+                            ? "Empty"
+                            : effect_descriptor( effects[slot] ).name;
       line(
         68.0f + slot * 28,
         std::string( state.effect_slot == static_cast<int>( slot ) ? "> "
@@ -177,19 +188,16 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
       line( 220, "Y+U/D: Move  Y: On/Off  A: Choose  X: Open" );
   } else if ( navigation.page() == Page::EffectSelector ) {
     line( 4, "Choose effect" );
-    const std::array<const char *, 9> names{
-      "None",  "Limiter", "Compressor", "3-Band EQ", "Sidechain",
-      "Drive", "Clipper", "Maximizer",  "Reverb" };
-    for ( size_t i = 0; i < names.size(); ++i )
+    for ( size_t i = 0; i < effect_catalog.size(); ++i )
       line( 80.0f + i * 17,
             std::string( state.effect_option == static_cast<int>( i ) ? "> "
                                                                       : "  " ) +
-              names[i] );
+              effect_catalog[i].name );
     if ( state.show_controls )
       line( 220, "Up/Down: Choose  A: Add  B: Back" );
   } else if ( navigation.page() == Page::Limiter ) {
     line( 4, "Limiter" );
-    line( 32, std::string( state.limiter_editing ? "* " : "> " ) +
+    line( 32, std::string( limiter_editor.editing ? "* " : "> " ) +
                 "Pre-gain: " + std::to_string( state.limiter_pre_gain ) +
                 " dB" );
     auto meter = [&]( float x, const char * label, float value, float max_value,
@@ -215,7 +223,7 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
     meter( 236, "OUTPUT", std::clamp( ( output_db + 60 ) / 66, 0.0f, 1.0f ),
            1.0f, std::to_string( static_cast<int>( output_db ) ) + " dB" );
     if ( state.show_controls )
-      line( 220, state.limiter_editing
+      line( 220, limiter_editor.editing
                    ? "L/R: 1 dB  U/D: 5 dB  A: Done  B: Back"
                    : "A: Edit pre-gain  B: Effects" );
   } else if ( navigation.page() == Page::Compressor ) {
@@ -235,8 +243,8 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
         " dB" };
     for ( size_t i = 0; i < parameters.size(); ++i )
       line( 28.0f + i * 14,
-            std::string( state.compressor_parameter == static_cast<int>( i )
-                           ? ( state.compressor_editing ? "* " : "> " )
+            std::string( compressor_editor.parameter == static_cast<int>( i )
+                           ? ( compressor_editor.editing ? "* " : "> " )
                            : "  " ) +
               parameters[i] );
     const float input_db = meter_db( effect_meter.input );
@@ -273,7 +281,7 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
                            ( std::to_string( meter_db[i] ) + " dB" ).c_str() );
     }
     if ( state.show_controls )
-      line( 220, state.compressor_editing
+      line( 220, compressor_editor.editing
                    ? "L/R Fine  U/D Coarse  A: Done  B: Back"
                    : "U/D: Parameter  A: Edit  B: Effects" );
   } else if ( navigation.page() == Page::Equalizer ) {
@@ -377,8 +385,8 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
       draw_color( renderer, ThemeColor::Text );
       SDL_RenderDebugText(
         renderer, center - 20, 170,
-        ( std::string( state.equalizer_band == band
-                         ? ( state.equalizer_editing ? "* " : "> " )
+        ( std::string( equalizer_editor.parameter == band
+                         ? ( equalizer_editor.editing ? "* " : "> " )
                          : "  " ) +
           labels[band] )
           .c_str() );
@@ -398,7 +406,7 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
       SDL_RenderLine( renderer, x, graph_bottom - 1, x, graph_bottom + 2 );
     }
     if ( state.show_controls )
-      line( 220, state.equalizer_editing
+      line( 220, equalizer_editor.editing
                    ? "U/D Gain L/R Freq X Type A Done B Back"
                    : "U/D: Band  A: Edit  B: Effects" );
   } else if ( navigation.page() == Page::Sidechain ) {
@@ -416,8 +424,8 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
         " ms" };
     for ( size_t i = 0; i < parameters.size(); ++i )
       line( 22.0f + i * 16,
-            std::string( state.sidechain_parameter == static_cast<int>( i )
-                           ? ( state.sidechain_editing ? "* " : "> " )
+            std::string( sidechain_editor.parameter == static_cast<int>( i )
+                           ? ( sidechain_editor.editing ? "* " : "> " )
                            : "  " ) +
               parameters[i] );
     const float input_db = meter_db( effect_meter.input );
@@ -454,7 +462,7 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
                            ( std::to_string( readings[i] ) + " dB" ).c_str() );
     }
     if ( state.show_controls )
-      line( 220, state.sidechain_editing
+      line( 220, sidechain_editor.editing
                    ? "L/R Fine  U/D Coarse  A: Done  B: Back"
                    : "U/D: Parameter  A: Edit  B: Effects" );
   } else if ( navigation.page() == Page::Drive ) {
@@ -466,12 +474,12 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
         " dB" };
     for ( size_t i = 0; i < parameters.size(); ++i )
       line( 38.0f + i * 24,
-            std::string( state.drive_parameter == static_cast<int>( i )
-                           ? ( state.drive_editing ? "* " : "> " )
+            std::string( drive_editor.parameter == static_cast<int>( i )
+                           ? ( drive_editor.editing ? "* " : "> " )
                            : "  " ) +
               parameters[i] );
     if ( state.show_controls )
-      line( 220, state.drive_editing
+      line( 220, drive_editor.editing
                    ? "L/R: Fine  U/D: Coarse  A: Done  B: Back"
                    : "U/D: Parameter  A: Edit  B: Effects" );
   } else if ( navigation.page() == Page::Clipper ) {
@@ -484,8 +492,8 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
         " dB" };
     for ( size_t i = 0; i < parameters.size(); ++i )
       line( 28.0f + i * 17,
-            std::string( state.clipper_parameter == static_cast<int>( i )
-                           ? ( state.clipper_editing ? "* " : "> " )
+            std::string( clipper_editor.parameter == static_cast<int>( i )
+                           ? ( clipper_editor.editing ? "* " : "> " )
                            : "  " ) +
               parameters[i] );
     const float input_db = meter_db( effect_meter.input );
@@ -513,7 +521,7 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
                            ( std::to_string( readings[i] ) + " dB" ).c_str() );
     }
     if ( state.show_controls )
-      line( 220, state.clipper_editing
+      line( 220, clipper_editor.editing
                    ? "L/R Fine  U/D Coarse  A: Done  B: Back"
                    : "U/D: Parameter  A: Edit  B: Effects" );
   } else if ( navigation.page() == Page::Maximizer ) {
@@ -531,8 +539,8 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
         " ms" };
     for ( size_t i = 0; i < parameters.size(); ++i )
       line( 28.0f + i * 17,
-            std::string( state.maximizer_parameter == static_cast<int>( i )
-                           ? ( state.maximizer_editing ? "* " : "> " )
+            std::string( maximizer_editor.parameter == static_cast<int>( i )
+                           ? ( maximizer_editor.editing ? "* " : "> " )
                            : "  " ) +
               parameters[i] );
     const float input_db = meter_db( effect_meter.input );
@@ -560,7 +568,7 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
                            ( std::to_string( readings[i] ) + " dB" ).c_str() );
     }
     if ( state.show_controls )
-      line( 220, state.maximizer_editing
+      line( 220, maximizer_editor.editing
                    ? "L/R Fine  U/D Coarse  A: Done  B: Back"
                    : "U/D: Parameter  A: Edit  B: Effects" );
   } else if ( navigation.page() == Page::Reverb ) {
@@ -572,12 +580,12 @@ void draw_mixer_screens( SDL_Renderer * renderer, Navigation & navigation,
       "Tone: " + std::to_string( state.reverb_settings.tone ) + "%" };
     for ( size_t i = 0; i < parameters.size(); ++i )
       line( 38.0f + i * 24,
-            std::string( state.reverb_parameter == static_cast<int>( i )
-                           ? ( state.reverb_editing ? "* " : "> " )
+            std::string( reverb_editor.parameter == static_cast<int>( i )
+                           ? ( reverb_editor.editing ? "* " : "> " )
                            : "  " ) +
               parameters[i] );
     if ( state.show_controls )
-      line( 220, state.reverb_editing ? "L/R: 1  U/D: 10  A/B: Done"
-                                      : "U/D: Select  A: Edit  B: Back" );
+      line( 220, reverb_editor.editing ? "L/R: 1  U/D: 10  A/B: Done"
+                                       : "U/D: Select  A: Edit  B: Back" );
   }
 }

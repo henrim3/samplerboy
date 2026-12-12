@@ -5,6 +5,7 @@
 #include "audio_soundmaker.h"
 #include "chop_marker_editor.h"
 #include "controls.h"
+#include "effect_catalog.h"
 #include "file_explorer.h"
 #include "input_mapper.h"
 #include "mixer.h"
@@ -171,25 +172,11 @@ private:
   bool mixer_editing = false;
   int effect_slot = 0;
   int effect_option = 0;
+  EffectEditorStates effect_editors{};
   int bounce_target = 0;
   bool bounce_effects = true;
   int bounce_row = 0;
   bool bounce_sequence = false;
-  bool limiter_editing = false;
-  int compressor_parameter = 0;
-  bool compressor_editing = false;
-  int equalizer_band = 0;
-  bool equalizer_editing = false;
-  int sidechain_parameter = 0;
-  bool sidechain_editing = false;
-  int drive_parameter = 0;
-  bool drive_editing = false;
-  int clipper_parameter = 0;
-  bool clipper_editing = false;
-  int maximizer_parameter = 0;
-  bool maximizer_editing = false;
-  int reverb_parameter = 0;
-  bool reverb_editing = false;
   size_t sequence_row = 0, sequence_column = 0;
   size_t sequence_step_edit_column = 0, sequence_step_edit_cursor = 0;
   size_t sequence_row_height = 14;

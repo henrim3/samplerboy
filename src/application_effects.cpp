@@ -1,4 +1,5 @@
 #include "application.h"
+#include "effect_catalog.h"
 #include <algorithm>
 
 void Application::handle_effects_input( const InputState & controls ) {
@@ -9,6 +10,36 @@ void Application::handle_effects_input( const InputState & controls ) {
              repeat_left = controls.repeat_left,
              repeat_right = controls.repeat_right, y_up = controls.y_up;
   auto & mixer = *tracks.tracks[0];
+  auto effect_bus = [&]() -> Mixer & {
+    return mixer_item < static_cast<int>( tracks.tracks.size() )
+             ? *tracks.tracks[mixer_item]
+             : tracks.master;
+  };
+  if ( const auto * descriptor =
+         effect_descriptor_for_page( navigation.page() ) ) {
+    auto & editor = effect_editor_state( effect_editors, descriptor->effect );
+    if ( back ) {
+      if ( editor.editing )
+        editor.editing = false;
+      else
+        navigation.show( Page::TrackEffects );
+      return;
+    }
+    if ( descriptor->confirm_before_navigation && confirm ) {
+      editor.editing = !editor.editing;
+      return;
+    }
+    if ( !editor.editing && ( up || down || repeat_up || repeat_down ) ) {
+      const int direction = up || repeat_up ? -1 : 1;
+      const int count = static_cast<int>( descriptor->parameter_count );
+      editor.parameter = ( editor.parameter + direction + count ) % count;
+      return;
+    }
+    if ( confirm ) {
+      editor.editing = !editor.editing;
+      return;
+    }
+  }
   if ( navigation.page() == Page::TrackEffects ) {
     if ( y_up ) {
       lock();
@@ -62,37 +93,10 @@ void Application::handle_effects_input( const InputState & controls ) {
                 static_cast<size_t>( effect_slot ) )
             : tracks.master.effect( static_cast<size_t>( effect_slot ) ) );
       unlock();
-      if ( effect == Effect::Limiter ) {
-        limiter_editing = false;
-        navigation.show( Page::Limiter );
-      } else if ( effect == Effect::Compressor ) {
-        compressor_parameter = 0;
-        compressor_editing = false;
-        navigation.show( Page::Compressor );
-      } else if ( effect == Effect::Equalizer ) {
-        equalizer_band = 0;
-        equalizer_editing = false;
-        navigation.show( Page::Equalizer );
-      } else if ( effect == Effect::Sidechain ) {
-        sidechain_parameter = 0;
-        sidechain_editing = false;
-        navigation.show( Page::Sidechain );
-      } else if ( effect == Effect::Drive ) {
-        drive_parameter = 0;
-        drive_editing = false;
-        navigation.show( Page::Drive );
-      } else if ( effect == Effect::Clipper ) {
-        clipper_parameter = 0;
-        clipper_editing = false;
-        navigation.show( Page::Clipper );
-      } else if ( effect == Effect::Maximizer ) {
-        maximizer_parameter = 0;
-        maximizer_editing = false;
-        navigation.show( Page::Maximizer );
-      } else if ( effect == Effect::Reverb ) {
-        reverb_parameter = 0;
-        reverb_editing = false;
-        navigation.show( Page::Reverb );
+      const auto & descriptor = effect_descriptor( effect );
+      if ( descriptor.has_editor ) {
+        effect_editor_state( effect_editors, effect ) = {};
+        navigation.show( descriptor.page );
       }
     } else if ( confirm && !controls.confirm_held ) {
       lock();
@@ -111,43 +115,28 @@ void Application::handle_effects_input( const InputState & controls ) {
     if ( back )
       navigation.show( Page::TrackEffects );
     else if ( up || down || repeat_up || repeat_down )
-      effect_option = ( effect_option + ( up || repeat_up ? 8 : 1 ) ) % 9;
+      effect_option =
+        ( effect_option + ( up || repeat_up
+                              ? static_cast<int>( effect_catalog.size() ) - 1
+                              : 1 ) ) %
+        static_cast<int>( effect_catalog.size() );
     else if ( controls.confirm_up ) {
       lock();
       Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
                       ? *tracks.tracks[mixer_item]
                       : tracks.master;
-      bus.set_effect( static_cast<size_t>( effect_slot ),
-                      static_cast<Effect>( effect_option ) );
+      const Effect selected =
+        effect_from_option( static_cast<size_t>( effect_option ) );
+      bus.set_effect( static_cast<size_t>( effect_slot ), selected );
       unlock();
       navigation.show( Page::TrackEffects );
-      message =
-        effect_option == static_cast<int>( Effect::Limiter ) ? "Limiter added"
-        : effect_option == static_cast<int>( Effect::Compressor )
-          ? "Compressor added"
-        : effect_option == static_cast<int>( Effect::Equalizer )
-          ? "Equalizer added"
-        : effect_option == static_cast<int>( Effect::Sidechain )
-          ? "Sidechain added"
-        : effect_option == static_cast<int>( Effect::Drive )   ? "Drive added"
-        : effect_option == static_cast<int>( Effect::Clipper ) ? "Clipper added"
-        : effect_option == static_cast<int>( Effect::Maximizer )
-          ? "Maximizer added"
-        : effect_option == static_cast<int>( Effect::Reverb )
-          ? "Reverb added"
-          : "Effect removed";
+      message = effect_descriptor( selected ).added_message;
     }
   } else if ( navigation.page() == Page::Limiter ) {
-    if ( back ) {
-      if ( limiter_editing )
-        limiter_editing = false;
-      else
-        navigation.show( Page::TrackEffects );
-    } else if ( confirm ) {
-      limiter_editing = !limiter_editing;
-    } else if ( limiter_editing &&
-                ( left || right || up || down || repeat_left || repeat_right ||
-                  repeat_up || repeat_down ) ) {
+    const auto & editor =
+      effect_editor_state( effect_editors, Effect::Limiter );
+    if ( editor.editing && ( left || right || up || down || repeat_left ||
+                             repeat_right || repeat_up || repeat_down ) ) {
       const int delta = ( right || repeat_right ? 1
                           : left || repeat_left ? -1
                                                 : 0 ) +
@@ -155,43 +144,26 @@ void Application::handle_effects_input( const InputState & controls ) {
                           : down || repeat_down ? -5
                                                 : 0 );
       lock();
-      Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
-                      ? *tracks.tracks[mixer_item]
-                      : tracks.master;
-      bus.set_pre_gain_db(
-        static_cast<size_t>( effect_slot ),
-        bus.pre_gain_db( static_cast<size_t>( effect_slot ) ) + delta );
+      Mixer & bus = effect_bus();
+      const size_t slot = static_cast<size_t>( effect_slot );
+      bus.set_pre_gain_db( slot, bus.pre_gain_db( slot ) + delta );
       unlock();
     }
   } else if ( navigation.page() == Page::Compressor ) {
-    if ( back ) {
-      if ( compressor_editing )
-        compressor_editing = false;
-      else
-        navigation.show( Page::TrackEffects );
-    } else if ( ( up || repeat_up ) && !compressor_editing ) {
-      compressor_parameter = ( compressor_parameter + 5 ) % 6;
-    } else if ( ( down || repeat_down ) && !compressor_editing ) {
-      compressor_parameter = ( compressor_parameter + 1 ) % 6;
-    } else if ( confirm ) {
-      compressor_editing = !compressor_editing;
-    } else if ( compressor_editing &&
-                ( left || right || up || down || repeat_left || repeat_right ||
-                  repeat_up || repeat_down ) ) {
+    const auto & editor =
+      effect_editor_state( effect_editors, Effect::Compressor );
+    if ( editor.editing && ( left || right || up || down || repeat_left ||
+                             repeat_right || repeat_up || repeat_down ) ) {
       const int fine = right || repeat_right ? 1 : left || repeat_left ? -1 : 0;
       const int coarse = up || repeat_up ? 1 : down || repeat_down ? -1 : 0;
       lock();
-      Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
-                      ? *tracks.tracks[mixer_item]
-                      : tracks.master;
-      auto settings =
-        bus.compressor_settings( static_cast<size_t>( effect_slot ) );
-      switch ( compressor_parameter ) {
+      Mixer & bus = effect_bus();
+      const size_t slot = static_cast<size_t>( effect_slot );
+      auto settings = bus.compressor_settings( slot );
+      switch ( editor.parameter ) {
         case 0:
-          bus.set_pre_gain_db(
-            static_cast<size_t>( effect_slot ),
-            bus.pre_gain_db( static_cast<size_t>( effect_slot ) ) + fine +
-              coarse * 5 );
+          bus.set_pre_gain_db( slot,
+                               bus.pre_gain_db( slot ) + fine + coarse * 5 );
           break;
         case 1:
           settings.threshold_db += fine + coarse * 5;
@@ -209,244 +181,166 @@ void Application::handle_effects_input( const InputState & controls ) {
           settings.post_gain_db += fine + coarse * 5;
           break;
       }
-      bus.set_compressor_settings( static_cast<size_t>( effect_slot ),
-                                   settings );
+      bus.set_compressor_settings( slot, settings );
       unlock();
     }
   } else if ( navigation.page() == Page::Sidechain ) {
-    if ( back ) {
-      if ( sidechain_editing )
-        sidechain_editing = false;
-      else
-        navigation.show( Page::TrackEffects );
-    } else if ( !sidechain_editing &&
-                ( up || down || repeat_up || repeat_down ) ) {
-      sidechain_parameter =
-        ( sidechain_parameter + ( up || repeat_up ? 4 : 1 ) ) % 5;
-    } else if ( confirm ) {
-      sidechain_editing = !sidechain_editing;
-    } else if ( sidechain_editing &&
-                ( left || right || up || down || repeat_left || repeat_right ||
-                  repeat_up || repeat_down ) ) {
+    const auto & editor =
+      effect_editor_state( effect_editors, Effect::Sidechain );
+    if ( editor.editing && ( left || right || up || down || repeat_left ||
+                             repeat_right || repeat_up || repeat_down ) ) {
       const int fine = right || repeat_right ? 1 : left || repeat_left ? -1 : 0;
       const int coarse = up || repeat_up ? 1 : down || repeat_down ? -1 : 0;
       lock();
-      Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
-                      ? *tracks.tracks[mixer_item]
-                      : tracks.master;
-      auto settings =
-        bus.sidechain_settings( static_cast<size_t>( effect_slot ) );
-      if ( sidechain_parameter == 0 ) {
+      Mixer & bus = effect_bus();
+      const size_t slot = static_cast<size_t>( effect_slot );
+      auto settings = bus.sidechain_settings( slot );
+      if ( editor.parameter == 0 ) {
         const int count = static_cast<int>( tracks.tracks.size() );
         const int source = static_cast<int>( settings.source_track );
         settings.source_track = static_cast<size_t>(
           ( source + fine + coarse * 5 + count * 100 ) % count );
-      } else if ( sidechain_parameter == 1 )
+      } else if ( editor.parameter == 1 )
         settings.threshold_db += fine + coarse * 5;
-      else if ( sidechain_parameter == 2 )
+      else if ( editor.parameter == 2 )
         settings.ratio_tenths += fine + coarse * 10;
-      else if ( sidechain_parameter == 3 )
+      else if ( editor.parameter == 3 )
         settings.attack_ms += fine + coarse * 10;
       else
         settings.release_ms += fine + coarse * 10;
-      bus.set_sidechain_settings( static_cast<size_t>( effect_slot ),
-                                  settings );
+      bus.set_sidechain_settings( slot, settings );
       unlock();
     }
   } else if ( navigation.page() == Page::Drive ) {
-    if ( back ) {
-      if ( drive_editing )
-        drive_editing = false;
-      else
-        navigation.show( Page::TrackEffects );
-    } else if ( !drive_editing && ( up || down || repeat_up || repeat_down ) ) {
-      drive_parameter = ( drive_parameter + ( up || repeat_up ? 2 : 1 ) ) % 3;
-    } else if ( confirm ) {
-      drive_editing = !drive_editing;
-    } else if ( drive_editing &&
-                ( left || right || up || down || repeat_left || repeat_right ||
-                  repeat_up || repeat_down ) ) {
+    const auto & editor = effect_editor_state( effect_editors, Effect::Drive );
+    if ( editor.editing && ( left || right || up || down || repeat_left ||
+                             repeat_right || repeat_up || repeat_down ) ) {
       const int fine = right || repeat_right ? 1 : left || repeat_left ? -1 : 0;
       const int coarse = up || repeat_up ? 1 : down || repeat_down ? -1 : 0;
       lock();
-      Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
-                      ? *tracks.tracks[mixer_item]
-                      : tracks.master;
-      auto settings = bus.drive_settings( static_cast<size_t>( effect_slot ) );
-      if ( drive_parameter == 0 )
+      Mixer & bus = effect_bus();
+      const size_t slot = static_cast<size_t>( effect_slot );
+      auto settings = bus.drive_settings( slot );
+      if ( editor.parameter == 0 )
         settings.drive += fine + coarse * 10;
-      else if ( drive_parameter == 1 )
+      else if ( editor.parameter == 1 )
         settings.mix += fine + coarse * 10;
       else
         settings.post_gain_db += fine + coarse * 5;
-      bus.set_drive_settings( static_cast<size_t>( effect_slot ), settings );
+      bus.set_drive_settings( slot, settings );
       unlock();
     }
   } else if ( navigation.page() == Page::Clipper ) {
-    if ( back ) {
-      if ( clipper_editing )
-        clipper_editing = false;
-      else
-        navigation.show( Page::TrackEffects );
-    } else if ( !clipper_editing &&
-                ( up || down || repeat_up || repeat_down ) ) {
-      clipper_parameter =
-        ( clipper_parameter + ( up || repeat_up ? 2 : 1 ) ) % 3;
-    } else if ( confirm ) {
-      clipper_editing = !clipper_editing;
-    } else if ( clipper_editing &&
-                ( left || right || up || down || repeat_left || repeat_right ||
-                  repeat_up || repeat_down ) ) {
+    const auto & editor =
+      effect_editor_state( effect_editors, Effect::Clipper );
+    if ( editor.editing && ( left || right || up || down || repeat_left ||
+                             repeat_right || repeat_up || repeat_down ) ) {
       const int fine = right || repeat_right ? 1 : left || repeat_left ? -1 : 0;
       const int coarse = up || repeat_up ? 1 : down || repeat_down ? -1 : 0;
       lock();
-      Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
-                      ? *tracks.tracks[mixer_item]
-                      : tracks.master;
-      if ( clipper_parameter == 0 )
-        bus.set_pre_gain_db(
-          static_cast<size_t>( effect_slot ),
-          bus.pre_gain_db( static_cast<size_t>( effect_slot ) ) + fine +
-            coarse * 5 );
+      Mixer & bus = effect_bus();
+      const size_t slot = static_cast<size_t>( effect_slot );
+      if ( editor.parameter == 0 )
+        bus.set_pre_gain_db( slot,
+                             bus.pre_gain_db( slot ) + fine + coarse * 5 );
       else {
-        auto settings =
-          bus.clipper_settings( static_cast<size_t>( effect_slot ) );
-        if ( clipper_parameter == 1 )
+        auto settings = bus.clipper_settings( slot );
+        if ( editor.parameter == 1 )
           settings.ceiling_db += fine + coarse * 5;
         else
           settings.post_gain_db += fine + coarse * 5;
-        bus.set_clipper_settings( static_cast<size_t>( effect_slot ),
-                                  settings );
+        bus.set_clipper_settings( slot, settings );
       }
       unlock();
     }
   } else if ( navigation.page() == Page::Maximizer ) {
-    if ( back ) {
-      if ( maximizer_editing )
-        maximizer_editing = false;
-      else
-        navigation.show( Page::TrackEffects );
-    } else if ( !maximizer_editing &&
-                ( up || down || repeat_up || repeat_down ) ) {
-      maximizer_parameter =
-        ( maximizer_parameter + ( up || repeat_up ? 4 : 1 ) ) % 5;
-    } else if ( confirm ) {
-      maximizer_editing = !maximizer_editing;
-    } else if ( maximizer_editing &&
-                ( left || right || up || down || repeat_left || repeat_right ||
-                  repeat_up || repeat_down ) ) {
+    const auto & editor =
+      effect_editor_state( effect_editors, Effect::Maximizer );
+    if ( editor.editing && ( left || right || up || down || repeat_left ||
+                             repeat_right || repeat_up || repeat_down ) ) {
       const int fine = right || repeat_right ? 1 : left || repeat_left ? -1 : 0;
       const int coarse = up || repeat_up ? 1 : down || repeat_down ? -1 : 0;
       lock();
-      Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
-                      ? *tracks.tracks[mixer_item]
-                      : tracks.master;
-      auto settings =
-        bus.maximizer_settings( static_cast<size_t>( effect_slot ) );
-      if ( maximizer_parameter == 0 )
+      Mixer & bus = effect_bus();
+      const size_t slot = static_cast<size_t>( effect_slot );
+      auto settings = bus.maximizer_settings( slot );
+      if ( editor.parameter == 0 )
         settings.threshold_db += fine + coarse * 5;
-      else if ( maximizer_parameter == 1 )
+      else if ( editor.parameter == 1 )
         settings.ceiling_db += fine + coarse * 5;
-      else if ( maximizer_parameter == 2 ) {
+      else if ( editor.parameter == 2 ) {
         if ( right || repeat_right )
           settings.soft_knee = true;
         else if ( left || repeat_left )
           settings.soft_knee = false;
-      } else if ( maximizer_parameter == 3 )
+      } else if ( editor.parameter == 3 )
         settings.makeup_gain_db += fine + coarse * 5;
       else
         settings.release_ms += fine + coarse * 100;
-      bus.set_maximizer_settings( static_cast<size_t>( effect_slot ),
-                                  settings );
+      bus.set_maximizer_settings( slot, settings );
       unlock();
     }
   } else if ( navigation.page() == Page::Reverb ) {
-    if ( back ) {
-      if ( reverb_editing )
-        reverb_editing = false;
-      else
-        navigation.show( Page::TrackEffects );
-    } else if ( !reverb_editing &&
-                ( up || down || repeat_up || repeat_down ) ) {
-      reverb_parameter = ( reverb_parameter + ( up || repeat_up ? 3 : 1 ) ) % 4;
-    } else if ( confirm ) {
-      reverb_editing = !reverb_editing;
-    } else if ( reverb_editing &&
-                ( left || right || up || down || repeat_left || repeat_right ||
-                  repeat_up || repeat_down ) ) {
+    const auto & editor = effect_editor_state( effect_editors, Effect::Reverb );
+    if ( editor.editing && ( left || right || up || down || repeat_left ||
+                             repeat_right || repeat_up || repeat_down ) ) {
       const int delta = ( right || repeat_right ? 1
                           : left || repeat_left ? -1
                           : up || repeat_up     ? 10
                           : down || repeat_down ? -10
                                                 : 0 );
       lock();
-      Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
-                      ? *tracks.tracks[mixer_item]
-                      : tracks.master;
-      auto settings = bus.reverb_settings( static_cast<size_t>( effect_slot ) );
-      if ( reverb_parameter == 0 )
+      Mixer & bus = effect_bus();
+      const size_t slot = static_cast<size_t>( effect_slot );
+      auto settings = bus.reverb_settings( slot );
+      if ( editor.parameter == 0 )
         settings.mix += delta;
-      else if ( reverb_parameter == 1 )
+      else if ( editor.parameter == 1 )
         settings.decay += delta;
-      else if ( reverb_parameter == 2 )
+      else if ( editor.parameter == 2 )
         settings.size += delta;
       else
         settings.tone += delta;
-      bus.set_reverb_settings( static_cast<size_t>( effect_slot ), settings );
+      bus.set_reverb_settings( slot, settings );
       unlock();
     }
   } else if ( navigation.page() == Page::Equalizer ) {
-    if ( back ) {
-      if ( equalizer_editing )
-        equalizer_editing = false;
-      else
-        navigation.show( Page::TrackEffects );
-    } else if ( confirm ) {
-      equalizer_editing = !equalizer_editing;
-    } else if ( equalizer_editing && trigger ) {
+    const auto & editor =
+      effect_editor_state( effect_editors, Effect::Equalizer );
+    const size_t slot = static_cast<size_t>( effect_slot );
+    if ( editor.editing && trigger ) {
       lock();
-      Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
-                      ? *tracks.tracks[mixer_item]
-                      : tracks.master;
-      auto settings =
-        bus.equalizer_settings( static_cast<size_t>( effect_slot ) );
-      auto & type = equalizer_band == 0   ? settings.low_type
-                    : equalizer_band == 1 ? settings.mid_type
-                                          : settings.high_type;
+      Mixer & bus = effect_bus();
+      auto settings = bus.equalizer_settings( slot );
+      auto & type = editor.parameter == 0   ? settings.low_type
+                    : editor.parameter == 1 ? settings.mid_type
+                                            : settings.high_type;
       type =
-        equalizer_band == 1
+        editor.parameter == 1
           ? ( type == EqBandType::Pass ? EqBandType::Peak : EqBandType::Pass )
           : static_cast<EqBandType>( ( static_cast<int>( type ) + 1 ) % 3 );
-      bus.set_equalizer_settings( static_cast<size_t>( effect_slot ),
-                                  settings );
+      bus.set_equalizer_settings( slot, settings );
       unlock();
-    } else if ( !equalizer_editing &&
-                ( up || down || repeat_up || repeat_down ) ) {
-      equalizer_band = ( equalizer_band + ( up || repeat_up ? 2 : 1 ) ) % 3;
-    } else if ( equalizer_editing &&
+    } else if ( editor.editing &&
                 ( left || right || up || down || repeat_left || repeat_right ||
                   repeat_up || repeat_down ) ) {
       lock();
-      Mixer & bus = mixer_item < static_cast<int>( tracks.tracks.size() )
-                      ? *tracks.tracks[mixer_item]
-                      : tracks.master;
-      auto settings =
-        bus.equalizer_settings( static_cast<size_t>( effect_slot ) );
+      Mixer & bus = effect_bus();
+      auto settings = bus.equalizer_settings( slot );
       int * values[]{ &settings.low_db, &settings.mid_db, &settings.high_db };
       int * frequencies[]{ &settings.low_hz, &settings.mid_hz,
                            &settings.high_hz };
-      *values[equalizer_band] += up || repeat_up       ? 1
-                                 : down || repeat_down ? -1
-                                                       : 0;
-      const int frequency = *frequencies[equalizer_band];
-      *frequencies[equalizer_band] =
+      *values[editor.parameter] += up || repeat_up       ? 1
+                                   : down || repeat_down ? -1
+                                                         : 0;
+      const int frequency = *frequencies[editor.parameter];
+      *frequencies[editor.parameter] =
         std::clamp( frequency + ( right || repeat_right ? 1
                                   : left || repeat_left ? -1
                                                         : 0 ) *
                                   std::max( 1, frequency / 20 ),
                     20, 20000 );
-      bus.set_equalizer_settings( static_cast<size_t>( effect_slot ),
-                                  settings );
+      bus.set_equalizer_settings( slot, settings );
       unlock();
     }
   } else if ( navigation.page() == Page::EffectsMixer ) {
