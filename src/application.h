@@ -36,6 +36,12 @@ private:
                                    Soundmaker & current );
   void handle_chop_grid_input( const InputState & controls,
                                Soundmaker & current );
+  void handle_combo_pads_input( const InputState & controls,
+                                Soundmaker & current );
+  void handle_combo_map_input( const InputState & controls,
+                               Soundmaker & current );
+  void handle_combo_chop_picker_input( const InputState & controls,
+                                       Soundmaker & current );
   void handle_bounce_input( const InputState & controls );
   void handle_effects_input( const InputState & controls );
   void handle_sequencer_input( const InputState & controls,
@@ -189,6 +195,13 @@ private:
   bool follow_playhead = false;
   bool group_edit = false;
   size_t chop_grid_cursor = 0;
+  size_t combo_map_cursor = 0;
+  int combo_map_value = -1;
+  bool combo_map_editing = false;
+  size_t combo_set = 0, combo_bank = 0;
+  Page combo_return_page = Page::ChopGrid;
+  std::array<Uint64, sampler_combo_pad_count> combo_pad_triggered_at{};
+  std::uint8_t combo_gated_faces = 0;
   bool menu_editing = false;
   int sequencer_menu_section = 0;
   int sequencer_menu_parent_item = 0;

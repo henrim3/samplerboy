@@ -1,8 +1,15 @@
 #include "audio_soundmaker.h"
 #include "time_stretch.h"
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <utility>
+
+static std::atomic<std::uint64_t> next_sample_generation{ 2 };
+
+static std::uint64_t new_sample_generation() {
+  return next_sample_generation.fetch_add( 1, std::memory_order_relaxed );
+}
 
 static double tone_filter_alpha( int tone, int rate ) {
   if ( !tone )
@@ -135,6 +142,7 @@ bool AudioSoundmaker::apply_state( const SoundState & state ) {
 
 void AudioSoundmaker::set_samples( std::vector<float> samples ) {
   _samples = std::make_shared<std::vector<float>>( std::move( samples ) );
+  _sample_generation = new_sample_generation();
   _sequences = { SequenceEvents{} };
   _active_sequence = 0;
   _cherry_regions.clear();
@@ -167,6 +175,7 @@ void AudioSoundmaker::set_samples( std::vector<float> samples ) {
 }
 void AudioSoundmaker::share_samples( const AudioSoundmaker & other ) {
   _samples = other._samples;
+  _sample_generation = new_sample_generation();
   _sequences = { SequenceEvents{} };
   _active_sequence = 0;
   _cherry_regions.clear();

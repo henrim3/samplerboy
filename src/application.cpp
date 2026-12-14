@@ -341,10 +341,21 @@ int Application::run() {
       }
       const bool release = controls.released;
       if ( release ) {
-        if ( soundmaker_gated_target ) {
+        if ( navigation.page() == Page::ComboPads && controls.combo_up &&
+             soundmaker_gated_target ) {
+          combo_gated_faces &= static_cast<std::uint8_t>(
+            ~( 1u << static_cast<unsigned>( controls.combo_face ) ) );
+          if ( !combo_gated_faces ) {
+            lock();
+            soundmaker_gated_target->stop_audition();
+            soundmaker_gated_target = nullptr;
+            unlock();
+          }
+        } else if ( soundmaker_gated_target && controls.released ) {
           lock();
           soundmaker_gated_target->stop_audition();
           soundmaker_gated_target = nullptr;
+          combo_gated_faces = 0;
           unlock();
         }
         if ( audition_held && gated_audition ) {
@@ -375,13 +386,20 @@ int Application::run() {
              event.type == SDL_EVENT_GAMEPAD_REMOVED ||
              ( navigation.page() != Page::Soundmaker &&
                navigation.page() != Page::ChopGrid &&
+               navigation.page() != Page::ComboPads &&
+               navigation.page() != Page::ComboMap &&
+               navigation.page() != Page::ComboChopPicker &&
                navigation.page() != Page::MultiSamplerGrid &&
                navigation.page() != Page::Sequencer && !lazy_chop_edit ) )
           for ( auto & maker : tracks.soundmakers )
             maker->sound().release();
         unlock();
       }
-      if ( !sequence_step_edit && !cherry_pick && !lazy_chop_edit && r2 &&
+      const bool combo_page = navigation.page() == Page::ComboPads ||
+                              navigation.page() == Page::ComboMap ||
+                              navigation.page() == Page::ComboChopPicker;
+      if ( !combo_page && !sequence_step_edit && !cherry_pick &&
+           !lazy_chop_edit && r2 &&
            ( up || down || repeat_up || repeat_down ) && menu == Menu::None &&
            !popup && !select_control.held() ) {
         switcher_active = true;
@@ -390,6 +408,13 @@ int Application::run() {
         bool changed = tracks.select_soundmaker( down || repeat_down ? 1 : -1 );
         unlock();
         if ( changed ) {
+          if ( soundmaker_gated_target ) {
+            lock();
+            soundmaker_gated_target->stop_audition();
+            unlock();
+            soundmaker_gated_target = nullptr;
+            combo_gated_faces = 0;
+          }
           chop_selection.clear();
           auto & selected = *tracks.soundmakers[tracks.selected];
           if ( !selected.is_sampler || selected.group != current.group )
@@ -414,7 +439,10 @@ int Application::run() {
             else
               show_soundmaker_page();
           } else if ( navigation.page() == Page::Soundmaker ||
-                      navigation.page() == Page::ChopGrid )
+                      navigation.page() == Page::ChopGrid ||
+                      navigation.page() == Page::ComboPads ||
+                      navigation.page() == Page::ComboMap ||
+                      navigation.page() == Page::ComboChopPicker )
             show_soundmaker_page();
           view.reset( selected.edit_sound().frames() );
           if ( sampler )
@@ -430,7 +458,10 @@ int Application::run() {
       if ( !sequence_step_edit && !popup && !editing && menu == Menu::None &&
            !select_control.held() && !lazy_chop_edit ) {
         const Page previous_page = navigation.page();
-        navigation.handle( event );
+        if ( previous_page != Page::ComboPads &&
+             previous_page != Page::ComboMap &&
+             previous_page != Page::ComboChopPicker )
+          navigation.handle( event );
         if ( previous_page != Page::Soundmaker &&
              navigation.page() == Page::Soundmaker )
           show_soundmaker_page();
@@ -550,6 +581,12 @@ int Application::run() {
         handle_chop_input( controls, current );
       } else if ( navigation.page() == Page::ChopGrid ) {
         handle_chop_grid_input( controls, current );
+      } else if ( navigation.page() == Page::ComboPads ) {
+        handle_combo_pads_input( controls, current );
+      } else if ( navigation.page() == Page::ComboMap ) {
+        handle_combo_map_input( controls, current );
+      } else if ( navigation.page() == Page::ComboChopPicker ) {
+        handle_combo_chop_picker_input( controls, current );
       } else if ( navigation.page() == Page::MultiSamplerGrid ) {
         handle_multisampler_grid_input( controls, current );
       } else if ( navigation.page() == Page::ChopSelection ) {
@@ -942,6 +979,9 @@ int Application::run() {
     SequenceView sequence{};
     if ( navigation.page() == Page::Soundmaker ||
          navigation.page() == Page::ChopGrid ||
+         navigation.page() == Page::ComboPads ||
+         navigation.page() == Page::ComboMap ||
+         navigation.page() == Page::ComboChopPicker ||
          navigation.page() == Page::MultiSamplerGrid ||
          navigation.page() == Page::TimeStretch ||
          ( navigation.page() == Page::Chop && lazy_chop_edit ) ) {

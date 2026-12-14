@@ -520,7 +520,7 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
 
 void draw_chop_grid_screen( SDL_Renderer * renderer,
                             const SamplerSoundmaker & sampler,
-                            const ScreenState & state ) {
+                            const ScreenState & state, bool combo_picker ) {
   const size_t count = sampler.chop_count();
   const size_t cell = chop_grid_cell_size;
   const size_t gap = chop_grid_gap;
@@ -530,8 +530,11 @@ void draw_chop_grid_screen( SDL_Renderer * renderer,
   const size_t grid_height = total_rows ? total_rows * ( cell + gap ) - gap : 0;
   const size_t left = ( 320 - grid_width ) / 2;
   const size_t top = 38 + ( 168 - grid_height ) / 2;
-  SDL_RenderDebugText( renderer, 4, 4,
-                       ( "Chop Grid  " + state.soundmaker_name ).c_str() );
+  SDL_RenderDebugText(
+    renderer, 4, 4,
+    ( std::string( combo_picker ? "Choose Chop  " : "Chop Grid  " ) +
+      state.soundmaker_name )
+      .c_str() );
   SDL_RenderDebugText( renderer, 4, 18,
                        ( std::to_string( count ) + " chops" ).c_str() );
 
@@ -569,8 +572,133 @@ void draw_chop_grid_screen( SDL_Renderer * renderer,
     }
   }
   if ( state.show_controls ) {
-    SDL_RenderDebugText( renderer, 4, 216, "D-pad: Select  A: Chop  X: Play" );
-    SDL_RenderDebugText( renderer, 4, 230, "Y: Main Page" );
+    if ( combo_picker ) {
+      SDL_RenderDebugText( renderer, 4, 216, "D-pad: Select  X: Audition" );
+      SDL_RenderDebugText( renderer, 4, 230, "A: Choose  B: Cancel" );
+    } else {
+      SDL_RenderDebugText( renderer, 4, 216,
+                           "D-pad: Select  A: Chop  X: Play" );
+      SDL_RenderDebugText( renderer, 4, 230, "Y: Main Page" );
+    }
+  }
+  SDL_RenderDebugText( renderer, 284, 220,
+                       state.sequence.playing
+                         ? state.play_indicator_visible ? "PLAY" : "    "
+                         : "STOP" );
+}
+
+void draw_combo_pads_screen( SDL_Renderer * renderer,
+                             const SamplerSoundmaker & sampler,
+                             const ScreenState & state, bool editing_map,
+                             const ComboPadWaveforms & waveforms ) {
+  static constexpr const char * directions[] = { "U", "R", "D", "L" };
+  static constexpr const char * buttons[] = { "A", "B", "X", "Y" };
+  constexpr int cell_width = 73;
+  constexpr int cell_height = 36;
+  constexpr int gap = 4;
+  constexpr int left = 8;
+  constexpr int top = 42;
+  const auto & positions = state.sequence.sample_positions;
+  SDL_RenderDebugText(
+    renderer, 4, 4,
+    ( std::string( editing_map ? "Pad Map  " : "Combo Pads  " ) +
+      std::to_string( state.combo_set + 1 ) + "/2  B" +
+      std::to_string( state.combo_bank + 1 ) + "  " + state.soundmaker_name )
+      .c_str() );
+  if ( editing_map ) {
+    std::string selected = "Pad ";
+    selected += directions[state.combo_map_cursor / 4];
+    selected += "+";
+    selected += buttons[state.combo_map_cursor % 4];
+    const int chop = state.combo_map_editing
+                       ? state.combo_map_value
+                       : state.combo_chops[state.combo_map_cursor];
+    selected += state.combo_map_editing ? "  Choose: " : "  Chop: ";
+    selected += chop < 0 ? "Empty" : std::to_string( chop + 1 );
+    SDL_RenderDebugText( renderer, 4, 18, selected.c_str() );
+  } else {
+    const size_t first_chop =
+      state.combo_set * sampler_combo_banks_per_set * sampler_combo_pad_count +
+      state.combo_bank * sampler_combo_pad_count + 1;
+    SDL_RenderDebugText(
+      renderer, 4, 18,
+      ( "Chops " + std::to_string( first_chop ) + "-" +
+        std::to_string( first_chop + sampler_combo_pad_count - 1 ) )
+        .c_str() );
+  }
+
+  for ( size_t pad = 0; pad < sampler_combo_pad_count; ++pad ) {
+    const size_t row = pad / 4;
+    const size_t column = pad % 4;
+    const int chop = state.combo_map_editing && state.combo_map_cursor == pad
+                       ? state.combo_map_value
+                       : state.combo_chops[pad];
+    bool playing = false;
+    size_t playhead_position = 0;
+    if ( chop >= 0 && static_cast<size_t>( chop ) < sampler.chop_count() ) {
+      const auto & region = sampler.chops()[static_cast<size_t>( chop )];
+      for ( const size_t position : positions )
+        if ( position >= region.first && position < region.second ) {
+          playing = true;
+          playhead_position = position;
+          break;
+        }
+    }
+    SDL_FRect tile{ static_cast<float>( left + static_cast<int>( column ) *
+                                                 ( cell_width + gap ) ),
+                    static_cast<float>( top + static_cast<int>( row ) *
+                                                ( cell_height + gap ) ),
+                    static_cast<float>( cell_width ),
+                    static_cast<float>( cell_height ) };
+    draw_color( renderer,
+                playing ? ThemeColor::AccentStrong : ThemeColor::SurfaceAlt );
+    SDL_RenderFillRect( renderer, &tile );
+    if ( editing_map && state.combo_map_cursor == pad )
+      draw_contrasting_cursor( renderer, tile );
+    if ( state.combo_pad_trigger_flash[pad] ) {
+      draw_color( renderer, ThemeColor::Highlight );
+      SDL_RenderRect( renderer, &tile );
+    }
+    draw_color( renderer, playing ? ThemeColor::Background : ThemeColor::Text );
+    const std::string combo =
+      std::string( directions[row] ) + "+" + buttons[column];
+    SDL_RenderDebugText( renderer, tile.x + 3, tile.y + 3, combo.c_str() );
+    const float waveform_center = tile.y + 18;
+    const float waveform_width = tile.w - 8;
+    draw_color( renderer, ThemeColor::SurfaceDark );
+    SDL_RenderLine( renderer, tile.x + 4, waveform_center, tile.x + tile.w - 4,
+                    waveform_center );
+    if ( waveforms[pad] ) {
+      draw_color( renderer,
+                  playing ? ThemeColor::Background : ThemeColor::Highlight );
+      for ( size_t bin = 0; bin < waveforms[pad]->size(); ++bin ) {
+        const float x = tile.x + 4 +
+                        ( static_cast<float>( bin ) + 0.5f ) * waveform_width /
+                          static_cast<float>( waveforms[pad]->size() );
+        const float amplitude =
+          std::clamp( ( *waveforms[pad] )[bin], 0.0f, 1.0f ) * 5.0f;
+        SDL_RenderLine( renderer, x, waveform_center - amplitude, x,
+                        waveform_center + amplitude );
+      }
+    }
+    if ( playing ) {
+      const auto & region = sampler.chops()[static_cast<size_t>( chop )];
+      const size_t length = region.second - region.first;
+      if ( length ) {
+        const float progress =
+          static_cast<float>( playhead_position - region.first ) /
+          static_cast<float>( length );
+        const float x = tile.x + 4 + progress * waveform_width;
+        draw_color( renderer, ThemeColor::Text );
+        SDL_RenderLine( renderer, x, waveform_center - 7, x,
+                        waveform_center + 7 );
+      }
+    }
+    const std::string source =
+      chop < 0 ? "Empty" : "Chop " + std::to_string( chop + 1 );
+    draw_color( renderer,
+                playing ? ThemeColor::Background : ThemeColor::Highlight );
+    SDL_RenderDebugText( renderer, tile.x + 3, tile.y + 27, source.c_str() );
   }
   SDL_RenderDebugText( renderer, 284, 220,
                        state.sequence.playing

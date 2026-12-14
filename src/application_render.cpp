@@ -59,6 +59,21 @@ void Application::draw_frame( SequenceView sequence ) {
   screen_state.soundmaker_gated = soundmaker_gated;
   screen_state.sequence_row_height = sequence_row_height;
   screen_state.chop_grid_cursor = chop_grid_cursor;
+  const size_t combo_address =
+    ( combo_set * sampler_combo_banks_per_set + combo_bank ) *
+    sampler_combo_pad_count;
+  for ( size_t pad = 0; pad < sampler_combo_pad_count; ++pad )
+    screen_state.combo_chops[pad] =
+      sampler_sound.combo_chops()[combo_address + pad];
+  screen_state.combo_map_cursor = combo_map_cursor;
+  screen_state.combo_map_value = combo_map_value;
+  screen_state.combo_map_editing = combo_map_editing;
+  screen_state.combo_set = combo_set;
+  screen_state.combo_bank = combo_bank;
+  const Uint64 now = SDL_GetTicks();
+  for ( size_t pad = 0; pad < combo_pad_triggered_at.size(); ++pad )
+    screen_state.combo_pad_trigger_flash[pad] =
+      combo_pad_triggered_at[pad] && now - combo_pad_triggered_at[pad] < 180;
   if ( current.is_multisampler )
     screen_state.multisampler_grid_cursor = current.multisampler.active_pad();
   screen_state.mixer_editing = mixer_editing;

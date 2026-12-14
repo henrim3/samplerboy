@@ -24,16 +24,24 @@ void Application::handle_page_menu_input( const InputState & controls,
   if ( navigation.page() == Page::ChopGrid ||
        navigation.page() == Page::MultiSamplerGrid ) {
     const int mode = soundmaker_gated ? 2 : soundmaker_one_shot ? 1 : 0;
-    const int last_item =
-      navigation.page() == Page::ChopGrid
-        ? sampler_sound.chop_display_order_randomized() ? 2 : 1
-        : 0;
+    const bool randomized = navigation.page() == Page::ChopGrid &&
+                            sampler_sound.chop_display_order_randomized();
+    const int combo_item = randomized ? 3 : 2;
+    const int last_item = navigation.page() == Page::ChopGrid ? combo_item : 0;
     menu_item = std::clamp( menu_item, 0, last_item );
     const bool was_editing = menu_editing;
     select_menu_item( menu_item, menu_editing, last_item, up || repeat_up,
                       down || repeat_down, confirm );
     if ( confirm && !was_editing && navigation.page() == Page::ChopGrid &&
-         menu_item > 0 ) {
+         menu_item == combo_item ) {
+      combo_return_page = Page::ChopGrid;
+      combo_map_editing = false;
+      navigation.show( Page::ComboPads );
+      menu = Menu::None;
+      menu_item = 0;
+      menu_editing = false;
+    } else if ( confirm && !was_editing &&
+                navigation.page() == Page::ChopGrid && menu_item > 0 ) {
       const size_t selected_chop =
         sampler_sound.chop_at_display_index( chop_grid_cursor );
       lock();
@@ -68,6 +76,29 @@ void Application::handle_page_menu_input( const InputState & controls,
         std::fill( chop_selection.begin(), chop_selection.end(), true );
       else if ( menu_item == 1 )
         std::fill( chop_selection.begin(), chop_selection.end(), false );
+      menu = Menu::None;
+      menu_item = 0;
+      menu_editing = false;
+    }
+  } else if ( navigation.page() == Page::ComboPads ) {
+    if ( confirm ) {
+      if ( soundmaker_gated_target ) {
+        lock();
+        soundmaker_gated_target->stop_audition();
+        unlock();
+        soundmaker_gated_target = nullptr;
+        combo_gated_faces = 0;
+      }
+      combo_map_editing = false;
+      navigation.show( Page::ComboMap );
+      menu = Menu::None;
+      menu_item = 0;
+      menu_editing = false;
+    }
+  } else if ( navigation.page() == Page::ComboMap ) {
+    if ( confirm ) {
+      combo_map_editing = false;
+      navigation.show( Page::ComboPads );
       menu = Menu::None;
       menu_item = 0;
       menu_editing = false;
@@ -142,14 +173,16 @@ void Application::handle_page_menu_input( const InputState & controls,
     if ( sequencer_menu_section == 0 ) {
       const bool has_step_edit =
         current.is_sampler && current.sampler.chop_count();
-      const int last_item = has_step_edit ? 10 : 9;
+      const int last_item = has_step_edit ? 11 : 9;
       menu_item = std::clamp( menu_item, 0, last_item );
       if ( !menu_editing && ( up || repeat_up ) && menu_item > 0 )
         --menu_item;
       if ( !menu_editing && ( down || repeat_down ) && menu_item < last_item )
         ++menu_item;
-      const int action =
-        has_step_edit ? menu_item == 0 ? 10 : menu_item - 1 : menu_item;
+      const int action = has_step_edit ? menu_item == 0   ? 10
+                                         : menu_item == 1 ? 11
+                                                          : menu_item - 2
+                                       : menu_item;
       if ( confirm && !menu_editing && action >= 5 && action <= 7 ) {
         sequencer_menu_parent_item = menu_item;
         sequencer_menu_section = action == 5 ? 1 : action == 6 ? 2 : 3;
@@ -210,6 +243,12 @@ void Application::handle_page_menu_input( const InputState & controls,
         menu_item = 0;
         menu_editing = false;
         unlock();
+      } else if ( confirm && !menu_editing && action == 11 && has_step_edit ) {
+        menu = Menu::None;
+        menu_item = 0;
+        menu_editing = false;
+        combo_return_page = Page::Sequencer;
+        navigation.show( Page::ComboPads );
       } else if ( action == 0 || action == 2 || action == 3 || action == 8 ||
                   action == 9 ) {
         if ( confirm )

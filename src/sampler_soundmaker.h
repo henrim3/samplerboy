@@ -110,6 +110,16 @@ public:
   size_t chop_count() const {
     return _chops.size();
   }
+  const std::array<int, sampler_combo_mapping_count> & combo_chops() const {
+    return _combo_chops;
+  }
+  bool set_combo_chop( size_t address, int chop ) {
+    if ( address >= _combo_chops.size() || chop < -1 ||
+         ( chop >= 0 && static_cast<size_t>( chop ) >= _chops.size() ) )
+      return false;
+    _combo_chops[address] = chop;
+    return true;
+  }
   size_t chop_generation( size_t index ) const {
     return index < _chop_generations.size() ? _chop_generations[index] : 1;
   }
@@ -130,6 +140,11 @@ private:
   std::vector<size_t> _chop_generations;
   std::vector<size_t> _chop_display_order;
   std::vector<SoundState::ChopParameters> _chop_parameters;
+  std::array<int, sampler_combo_mapping_count> _combo_chops = [] {
+    std::array<int, sampler_combo_mapping_count> result{};
+    result.fill( -1 );
+    return result;
+  }();
   size_t _chop_index = 0, _main_start = 0, _main_end = 0;
   size_t _main_loop_point = 0;
   LoopMode _main_loop_mode = LoopMode::Off;

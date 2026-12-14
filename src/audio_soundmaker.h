@@ -12,6 +12,12 @@ enum class MetronomeMode { Off, Rec, PlayAndRec };
 
 using SampleRegion = std::pair<size_t, size_t>;
 inline constexpr size_t max_sequence_rows = 128;
+inline constexpr size_t sampler_combo_pad_count = 16;
+inline constexpr size_t sampler_combo_set_count = 2;
+inline constexpr size_t sampler_combo_banks_per_set = 4;
+inline constexpr size_t sampler_combo_mapping_count =
+  sampler_combo_pad_count * sampler_combo_set_count *
+  sampler_combo_banks_per_set;
 using SequenceEvents =
   std::array<std::vector<std::uint16_t>, max_sequence_rows>;
 enum class StretchMode : int { Off, Percent, Beats };
@@ -39,6 +45,12 @@ struct SoundState {
   std::vector<std::pair<size_t, size_t>> chops;
   std::vector<size_t> chop_generations;
   std::vector<size_t> chop_display_order;
+  std::array<int, sampler_combo_mapping_count> combo_chops = [] {
+    std::array<int, sampler_combo_mapping_count> result{};
+    result.fill( -1 );
+    return result;
+  }();
+  bool combo_chops_present = false;
   struct ChopParameters {
     enum Override : std::uint16_t {
       GatedOverride = 1u << 0,
@@ -352,6 +364,9 @@ public:
   size_t frames() const {
     return _samples->size() / 2;
   }
+  std::uint64_t sample_generation() const {
+    return _sample_generation;
+  }
   size_t start() const {
     return _start;
   }
@@ -427,6 +442,7 @@ protected:
   }
   std::shared_ptr<std::vector<float>> _samples =
     std::make_shared<std::vector<float>>();
+  std::uint64_t _sample_generation = 1;
   size_t _start = 0, _end = 0;
   size_t _loop_point = 0;
   LoopMode _loop_mode = LoopMode::Off;

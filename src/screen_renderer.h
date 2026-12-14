@@ -13,6 +13,11 @@
 #include <string>
 #include <vector>
 
+inline constexpr size_t combo_waveform_bins = 24;
+using ComboWaveformThumbnail = std::array<float, combo_waveform_bins>;
+using ComboPadWaveforms =
+  std::array<const ComboWaveformThumbnail *, sampler_combo_pad_count>;
+
 struct SequenceView {
   bool playing, recording = false, record_count_in = false;
   MetronomeMode metronome = MetronomeMode::Off;
@@ -135,6 +140,16 @@ struct ScreenState {
   bool autosave = true;
   bool startup_autosave_available = false;
   size_t chop_grid_cursor = 0;
+  std::array<int, sampler_combo_pad_count> combo_chops = [] {
+    std::array<int, sampler_combo_pad_count> result{};
+    result.fill( -1 );
+    return result;
+  }();
+  size_t combo_map_cursor = 0;
+  int combo_map_value = -1;
+  bool combo_map_editing = false;
+  size_t combo_set = 0, combo_bank = 0;
+  std::array<bool, sampler_combo_pad_count> combo_pad_trigger_flash{};
   size_t multisampler_grid_cursor = 0;
   bool preview_one_shot = false;
   bool preview_gated = false;
@@ -164,6 +179,11 @@ public:
     _sequence_scroll_soundmaker = nullptr;
     _sequence_scroll_first = _sequence_scroll_selected =
       _sequence_scroll_count = 0;
+    _combo_pad_waveforms.fill( nullptr );
+    _combo_peak_index.reset();
+    _combo_peak_sampler = nullptr;
+    _combo_peak_samples = nullptr;
+    _combo_peak_sample_generation = 0;
   }
   void draw( SDL_Renderer * renderer, Navigation & navigation,
              FileExplorer & explorer, AudioSoundmaker & sound,
@@ -190,8 +210,11 @@ private:
   size_t first_sequence_row( const AudioSoundmaker & soundmaker,
                              size_t selected, size_t row_count,
                              size_t visible_rows );
+  void prepare_combo_waveforms( const SamplerSoundmaker & sampler,
+                                const ScreenState & state );
   std::vector<float> _peaks;
   PeakIndex _peak_index;
+  PeakIndex _combo_peak_index;
   const float * _peak_samples = nullptr;
   size_t _peak_begin = 0, _peak_length = 0;
   size_t _file_first = 0;
@@ -212,4 +235,22 @@ private:
   int _preview_count = 0;
   ChopMode _preview_mode = ChopMode::Lazy;
   std::vector<SampleRegion> _chop_preview;
+  struct ChopThumbnail {
+    size_t generation = 0, start = 0, end = 0;
+    bool valid = false;
+    ComboWaveformThumbnail peaks{};
+  };
+  struct SamplerThumbnailCache {
+    const SamplerSoundmaker * sampler = nullptr;
+    const float * samples = nullptr;
+    std::uint64_t sample_generation = 0;
+    std::uint64_t last_used = 0;
+    std::vector<ChopThumbnail> chops;
+  };
+  const SamplerSoundmaker * _combo_peak_sampler = nullptr;
+  const float * _combo_peak_samples = nullptr;
+  std::uint64_t _combo_peak_sample_generation = 0;
+  std::uint64_t _combo_cache_clock = 0;
+  std::vector<SamplerThumbnailCache> _combo_sampler_caches;
+  ComboPadWaveforms _combo_pad_waveforms{};
 };

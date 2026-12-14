@@ -11,3 +11,7 @@
 - add sample finder
 - per chop mute group
 - add ability to cherry pick multiple times, make sure you only output new regions
+- r2 + a to undo cherry pick
+- change select chops page to use grid
+- add waveforms to chops grid
+- add delete selected chops option

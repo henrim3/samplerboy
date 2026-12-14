@@ -25,6 +25,30 @@ static int direction_index( Uint8 button ) {
   return -1;
 }
 
+static int combo_face_index( SDL_Keycode key ) {
+  if ( key == SDLK_J )
+    return 0;
+  if ( key == SDLK_K )
+    return 1;
+  if ( key == SDLK_L )
+    return 2;
+  if ( key == SDLK_SEMICOLON )
+    return 3;
+  return -1;
+}
+
+static int combo_face_index( Uint8 button ) {
+  if ( button == SDL_GAMEPAD_BUTTON_SOUTH )
+    return 0;
+  if ( button == SDL_GAMEPAD_BUTTON_EAST )
+    return 1;
+  if ( button == SDL_GAMEPAD_BUTTON_WEST )
+    return 2;
+  if ( button == SDL_GAMEPAD_BUTTON_NORTH )
+    return 3;
+  return -1;
+}
+
 InputState InputMapper::map( const SDL_Event & event ) {
   InputState input;
   bool gamepad_zoom_in_edge = false;
@@ -69,6 +93,59 @@ InputState InputMapper::map( const SDL_Event & event ) {
     const bool pressed = event.caxis.value > 16000;
     gamepad_zoom_in_edge = pressed && !_gamepad_zoom_in;
     _gamepad_zoom_in = pressed;
+    if ( gamepad_zoom_in_edge ) {
+      input.combo_bank_down = true;
+      input.combo_bank = 1;
+    }
+  }
+  if ( event.type == SDL_EVENT_GAMEPAD_AXIS_MOTION &&
+       event.caxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER ) {
+    const bool pressed = event.caxis.value > 16000;
+    input.combo_bank_down = pressed && !_gamepad_r2;
+    input.combo_bank = 2;
+    _gamepad_r2 = pressed;
+  }
+  if ( event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ) {
+    if ( event.cbutton.button == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER ) {
+      input.combo_bank_down = true;
+      input.combo_bank = 0;
+    } else if ( event.cbutton.button == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER ) {
+      input.combo_bank_down = true;
+      input.combo_bank = 3;
+    }
+  }
+  if ( event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat ) {
+    switch ( event.key.keysym.sym ) {
+      case SDLK_U:
+        input.combo_bank_down = true;
+        input.combo_bank = 0;
+        break;
+      case SDLK_I:
+        input.combo_bank_down = true;
+        input.combo_bank = 1;
+        break;
+      case SDLK_O:
+        input.combo_bank_down = true;
+        input.combo_bank = 2;
+        break;
+      case SDLK_P:
+        input.combo_bank_down = true;
+        input.combo_bank = 3;
+        break;
+      default:
+        break;
+    }
+  }
+  if ( event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP ) {
+    input.combo_face = combo_face_index( event.key.keysym.sym );
+    input.combo_down = input.combo_face >= 0 && input.keydown;
+    input.combo_up = input.combo_face >= 0 && event.type == SDL_EVENT_KEY_UP;
+  } else if ( event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ||
+              event.type == SDL_EVENT_GAMEPAD_BUTTON_UP ) {
+    input.combo_face = combo_face_index( event.cbutton.button );
+    input.combo_down = input.combo_face >= 0 && input.buttondown;
+    input.combo_up =
+      input.combo_face >= 0 && event.type == SDL_EVENT_GAMEPAD_BUTTON_UP;
   }
   if ( input.focus_lost ) {
     _key_directions.fill( false );
@@ -79,6 +156,17 @@ InputState InputMapper::map( const SDL_Event & event ) {
     _gamepad_directions.fill( false );
     _gamepad_zoom_in = _gamepad_zoom_out = false;
   }
+  int held_direction = -1;
+  for ( size_t i = 0; i < _key_directions.size(); ++i )
+    if ( _key_directions[i] || _gamepad_directions[i] ) {
+      if ( held_direction >= 0 ) {
+        held_direction = -2;
+        break;
+      }
+      held_direction = static_cast<int>( i );
+    }
+  if ( held_direction >= 0 )
+    input.combo_direction = held_direction;
   const std::array<bool, 6> held{ _key_directions[0] || _gamepad_directions[0],
                                   _key_directions[1] || _gamepad_directions[1],
                                   _key_directions[2] || _gamepad_directions[2],
@@ -162,9 +250,6 @@ InputState InputMapper::map( const SDL_Event & event ) {
   if ( ( event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP ) &&
        event.key.keysym.sym == SDLK_O )
     _keyboard_r2 = event.type == SDL_EVENT_KEY_DOWN;
-  if ( event.type == SDL_EVENT_GAMEPAD_AXIS_MOTION &&
-       event.caxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER )
-    _gamepad_r2 = event.caxis.value > 16000;
   if ( input.gamepad_removed ) {
     _gamepad_confirm = false;
     _gamepad_y = false;

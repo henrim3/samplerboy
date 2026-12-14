@@ -76,6 +76,103 @@ float ScreenRenderer::PeakIndex::range_max( size_t begin, size_t end ) const {
   return std::max( peak, scan( last_block * block_frames, end ) );
 }
 
+void ScreenRenderer::prepare_combo_waveforms( const SamplerSoundmaker & sampler,
+                                              const ScreenState & state ) {
+  const auto & samples = sampler.samples();
+  SamplerThumbnailCache * cache = nullptr;
+  for ( auto & candidate : _combo_sampler_caches )
+    if ( candidate.sampler == &sampler ) {
+      cache = &candidate;
+      break;
+    }
+  if ( !cache ) {
+    constexpr size_t combo_sampler_cache_limit = 64;
+    if ( _combo_sampler_caches.size() >= combo_sampler_cache_limit ) {
+      const auto oldest = std::min_element(
+        _combo_sampler_caches.begin(), _combo_sampler_caches.end(),
+        []( const SamplerThumbnailCache & left,
+            const SamplerThumbnailCache & right ) {
+          return left.last_used < right.last_used;
+        } );
+      _combo_sampler_caches.erase( oldest );
+    }
+    _combo_sampler_caches.emplace_back();
+    cache = &_combo_sampler_caches.back();
+    cache->sampler = &sampler;
+  }
+  if ( ++_combo_cache_clock == 0 )
+    ++_combo_cache_clock;
+  cache->last_used = _combo_cache_clock;
+  if ( cache->samples != samples.data() ||
+       cache->sample_generation != sampler.sample_generation() ) {
+    cache->samples = samples.data();
+    cache->sample_generation = sampler.sample_generation();
+    cache->chops.clear();
+  }
+  cache->chops.resize( sampler.chop_count() );
+  _combo_pad_waveforms.fill( nullptr );
+
+  auto mapped_chop = [&]( size_t pad ) {
+    return state.combo_map_editing && state.combo_map_cursor == pad
+             ? state.combo_map_value
+             : state.combo_chops[pad];
+  };
+  bool needs_peaks = false;
+  for ( size_t pad = 0; pad < sampler_combo_pad_count; ++pad ) {
+    const int chop = mapped_chop( pad );
+    if ( chop < 0 || static_cast<size_t>( chop ) >= sampler.chop_count() )
+      continue;
+
+    const size_t index = static_cast<size_t>( chop );
+    const auto [start, end] = sampler.chops()[index];
+    const auto & thumbnail = cache->chops[index];
+    needs_peaks |= !thumbnail.valid ||
+                   thumbnail.generation != sampler.chop_generation( index ) ||
+                   thumbnail.start != start || thumbnail.end != end;
+  }
+  if ( needs_peaks ) {
+    if ( _combo_peak_sampler != &sampler ||
+         _combo_peak_samples != samples.data() ||
+         _combo_peak_sample_generation != sampler.sample_generation() ) {
+      _combo_peak_sampler = &sampler;
+      _combo_peak_samples = samples.data();
+      _combo_peak_sample_generation = sampler.sample_generation();
+      _combo_peak_index.reset();
+    }
+    _combo_peak_index.prepare( samples );
+  }
+
+  for ( size_t pad = 0; pad < sampler_combo_pad_count; ++pad ) {
+    const int chop = mapped_chop( pad );
+    if ( chop < 0 || static_cast<size_t>( chop ) >= sampler.chop_count() )
+      continue;
+
+    const size_t index = static_cast<size_t>( chop );
+    const auto [start, end] = sampler.chops()[index];
+    const size_t generation = sampler.chop_generation( index );
+    auto & thumbnail = cache->chops[index];
+    if ( !thumbnail.valid || thumbnail.generation != generation ||
+         thumbnail.start != start || thumbnail.end != end ) {
+      thumbnail.peaks.fill( 0 );
+      if ( end > start ) {
+        const size_t span = end - start;
+        for ( size_t bin = 0; bin < thumbnail.peaks.size(); ++bin ) {
+          const size_t bin_start = bin * span / thumbnail.peaks.size();
+          const size_t bin_end = std::max(
+            bin_start + 1, ( bin + 1 ) * span / thumbnail.peaks.size() );
+          thumbnail.peaks[bin] = _combo_peak_index.range_max(
+            start + bin_start, std::min( end, start + bin_end ) );
+        }
+      }
+      thumbnail.generation = generation;
+      thumbnail.start = start;
+      thumbnail.end = end;
+      thumbnail.valid = true;
+    }
+    _combo_pad_waveforms[pad] = &thumbnail.peaks;
+  }
+}
+
 static std::string system_usage() {
   static Uint64 last_update = 0;
   static std::uint64_t previous_total = 0, previous_idle = 0;
@@ -318,11 +415,13 @@ void ScreenRenderer::draw(
                 bounce_item, bounce_effects, bounce_sequence, clipper_settings,
                 clipper_meters, maximizer_settings, maximizer_meters,
                 sequence_row_height, autosave, startup_autosave_available,
-                chop_grid_cursor, multisampler_grid_cursor, preview_one_shot,
-                preview_gated, soundmaker_one_shot, soundmaker_gated,
-                play_indicator_visible, sequencer_menu_section,
-                soundmaker_menu_section, reverb_settings, switcher_visible,
-                soundmaker_options] = state;
+                chop_grid_cursor, combo_chops, combo_map_cursor,
+                combo_map_value, combo_map_editing, combo_set, combo_bank,
+                combo_pad_trigger_flash, multisampler_grid_cursor,
+                preview_one_shot, preview_gated, soundmaker_one_shot,
+                soundmaker_gated, play_indicator_visible,
+                sequencer_menu_section, soundmaker_menu_section,
+                reverb_settings, switcher_visible, soundmaker_options] = state;
   if ( navigation.page() == Page::Chop && sampler &&
        chop_mode != ChopMode::Lazy && !lazy_chop_edit ) {
     if ( _preview_sampler != sampler ||
@@ -567,6 +666,15 @@ void ScreenRenderer::draw(
                    : "R2+L/R: Tabs  A: Open  B: Back" );
   } else if ( navigation.page() == Page::ChopGrid && sampler ) {
     draw_chop_grid_screen( renderer, *sampler, state );
+  } else if ( navigation.page() == Page::ComboChopPicker && sampler ) {
+    draw_chop_grid_screen( renderer, *sampler, state, true );
+  } else if ( ( navigation.page() == Page::ComboPads ||
+                navigation.page() == Page::ComboMap ) &&
+              sampler ) {
+    prepare_combo_waveforms( *sampler, state );
+    draw_combo_pads_screen( renderer, *sampler, state,
+                            navigation.page() == Page::ComboMap,
+                            _combo_pad_waveforms );
   } else if ( navigation.page() == Page::MultiSamplerGrid ) {
     draw_multisampler_grid_screen( renderer, state );
   } else if ( navigation.page() == Page::Soundmaker &&
@@ -652,6 +760,9 @@ void ScreenRenderer::draw(
                                  has_soundmaker;
     const bool sequencer_menu =
       menu == Menu::Page && navigation.page() == Page::Sequencer;
+    const bool combo_menu =
+      menu == Menu::Page && ( navigation.page() == Page::ComboPads ||
+                              navigation.page() == Page::ComboMap );
     menu_box( renderer, 50,
               menu == Menu::Global          ? 132
               : menu == Menu::GlobalPages   ? 184
@@ -659,6 +770,7 @@ void ScreenRenderer::draw(
               : name_keyboard_menu          ? 190
               : soundmaker_menu             ? 190
               : sequencer_menu              ? 190
+              : combo_menu                  ? 140
                                             : 150 );
     if ( menu == Menu::ConfirmDelete ) {
       line( 70, "Confirm deletion" );
@@ -765,9 +877,16 @@ void ScreenRenderer::draw(
           options.push_back( "Randomize display order" );
           if ( sampler && sampler->chop_display_order_randomized() )
             options.push_back( "Restore chop order" );
+          options.push_back( "Combo pads" );
         }
         settings_menu( renderer, options, menu_item, 0, menu_editing,
                        show_controls );
+      } else if ( navigation.page() == Page::ComboPads ) {
+        settings_menu( renderer, { "Edit pad map" }, menu_item, 0, menu_editing,
+                       show_controls );
+      } else if ( navigation.page() == Page::ComboMap ) {
+        settings_menu( renderer, { "Back to Combo Pads" }, menu_item, 0,
+                       menu_editing, show_controls );
       } else if ( navigation.page() == Page::FileExplorer ) {
         const char * names[] = { "Alphabetical", "Created", "Updated",
                                  "Random" };
@@ -799,8 +918,10 @@ void ScreenRenderer::draw(
       } else if ( navigation.page() == Page::Sequencer ) {
         const int section = state.sequencer_menu_section;
         const bool has_step_edit = sampler && sampler->chop_count();
-        const int action =
-          has_step_edit ? menu_item == 0 ? 10 : menu_item - 1 : menu_item;
+        const int action = has_step_edit ? menu_item == 0   ? 10
+                                           : menu_item == 1 ? 11
+                                                            : menu_item - 2
+                                         : menu_item;
         std::vector<std::string> options;
         std::string title = "Sequencer menu";
         if ( section == 0 ) {
@@ -826,6 +947,8 @@ void ScreenRenderer::draw(
               ( sequence.follow_playhead ? "On" : "Off" ) };
           if ( has_step_edit )
             options.insert( options.begin(), "Edit step at cursor" );
+          if ( has_step_edit )
+            options.insert( options.begin() + 1, "Combo pads" );
         } else if ( section == 1 ) {
           title = "Sequences";
           options = { "New sequence",

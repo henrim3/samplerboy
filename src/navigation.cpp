@@ -51,6 +51,12 @@ const char * page_title( Page page ) {
       return "Soundmaker";
     case Page::ChopGrid:
       return "Chop Grid";
+    case Page::ComboPads:
+      return "Combo Pads";
+    case Page::ComboMap:
+      return "Pad Map";
+    case Page::ComboChopPicker:
+      return "Choose Chop";
     case Page::MultiSamplerGrid:
       return "Multisampler Grid";
     case Page::Chop:

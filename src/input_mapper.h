@@ -13,6 +13,10 @@ struct InputState {
   bool repeat_up = false, repeat_down = false, repeat_left = false,
        repeat_right = false;
   bool y = false, y_held = false, y_up = false;
+  bool combo_down = false, combo_up = false;
+  int combo_direction = -1, combo_face = -1;
+  bool combo_bank_down = false;
+  int combo_bank = -1;
   bool cancel_save = false, start = false, select = false, select_up = false;
   bool zoom_in = false, zoom_out = false, released = false;
   bool focus_lost = false, gamepad_removed = false, r2 = false;

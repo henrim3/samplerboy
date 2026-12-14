@@ -10,7 +10,12 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
                               const std::vector<SampleRegion> & chop_preview );
 void draw_chop_grid_screen( SDL_Renderer * renderer,
                             const SamplerSoundmaker & sampler,
-                            const ScreenState & state );
+                            const ScreenState & state,
+                            bool combo_picker = false );
+void draw_combo_pads_screen( SDL_Renderer * renderer,
+                             const SamplerSoundmaker & sampler,
+                             const ScreenState & state, bool editing_map,
+                             const ComboPadWaveforms & waveforms );
 void draw_multisampler_grid_screen( SDL_Renderer * renderer,
                                     const ScreenState & state );
 void draw_waveform_body( SDL_Renderer * renderer, Navigation & navigation,
