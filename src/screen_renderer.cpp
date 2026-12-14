@@ -1013,14 +1013,21 @@ void ScreenRenderer::draw(
                 : "Link chops: " +
                     std::string( sampler->chop_link() ? "On" : "Off" ) );
           }
-          items.emplace_back( poly_item,
-                              std::string( "Voices: " ) +
-                                ( state.selected_chop_settings
-                                    ? state.selected_chop_poly_mixed   ? "Mixed"
-                                      : state.selected_chop_polyphonic ? "Poly"
-                                                                       : "Mono"
-                                  : sound.polyphonic() ? "Poly"
-                                                       : "Mono" ) );
+          const bool local_polyphony =
+            sampler && sampler->chop_index() &&
+            sampler->chop_index() <= sampler->chop_parameters().size() &&
+            !state.selected_chop_settings &&
+            sampler->chop_parameters()[sampler->chop_index() - 1].has_override(
+              SoundState::ChopParameters::PolyphonicOverride );
+          items.emplace_back(
+            poly_item,
+            std::string( local_polyphony ? "Voices*: " : "Voices: " ) +
+              ( state.selected_chop_settings
+                  ? state.selected_chop_poly_mixed   ? "Mixed"
+                    : state.selected_chop_polyphonic ? "Poly"
+                                                     : "Mono"
+                : sound.polyphonic() ? "Poly"
+                                     : "Mono" ) );
           if ( sampler ) {
             const int rate = sampler->sample_rate_reduction();
             items.emplace_back(

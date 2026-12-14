@@ -80,7 +80,7 @@ bool valid_project_name( const std::string & name ) {
 
 static void write_single( std::ostream & out, const Project & project ) {
   const auto & s = project.sound;
-  out << "SAMPLERBOY 47\n"
+  out << "SAMPLERBOY 48\n"
       << project.preferences.soundmaker_audition << ' '
       << project.preferences.sequencer_audition << ' '
       << project.preferences.preview_audition << ' '
@@ -118,7 +118,7 @@ static void write_single( std::ostream & out, const Project & project ) {
         << params.attack_ms << ' ' << params.release_ms << ' ' << params.gain_db
         << ' ' << params.tone << ' ' << static_cast<int>( params.loop_mode )
         << ' ' << params.loop_point << ' ' << params.reverse << ' '
-        << params.pan << '\n';
+        << params.pan << ' ' << params.overrides << '\n';
   size_t count = 0;
   for ( const auto & row : s.events )
     for ( auto length : row )
@@ -439,7 +439,7 @@ bool save_project( const std::filesystem::path & path, const Project & project,
     return false;
   }
   if ( project.multi ) {
-    out << "SAMPLERBOY 47\n"
+    out << "SAMPLERBOY 48\n"
         << project.preferences.soundmaker_audition << ' '
         << project.preferences.sequencer_audition << ' '
         << project.preferences.preview_audition << ' '
@@ -668,7 +668,7 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
   };
   if ( !( in >> magic >> version ) || magic != "SAMPLERBOY" )
     return fail();
-  if ( version > 47 ) {
+  if ( version > 48 ) {
     error = "Project was saved by a newer version";
     return false;
   }
@@ -1005,7 +1005,7 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
          version != 17 && version != 18 && version != 19 && version != 26 &&
          version != 27 && version != 28 && version != 34 && version != 35 &&
          version != 36 && version != 42 && version != 43 && version != 44 &&
-         version != 45 && version != 46 && version != 47 ) ||
+         version != 45 && version != 46 && version != 47 && version != 48 ) ||
        !( in >> std::quoted( sample ) ) || sample.size() > 32768 ||
        !( in >> sampler ) ||
        ( version >= 12 && !( in >> candidate.multisampler ) ) ||
@@ -1216,6 +1216,52 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
         return fail();
       params.gated = gated != 0;
       params.polyphonic = polyphonic != 0;
+      if ( version >= 48 ) {
+        int overrides;
+        if ( !( in >> overrides ) || overrides < 0 ||
+             ( overrides & ~SoundState::ChopParameters::all_overrides ) )
+          return fail();
+        params.overrides = static_cast<std::uint16_t>( overrides );
+      } else {
+        const auto & main = candidate.sound;
+        params.overrides = 0;
+        auto preserve_if_different =
+          [&]( SoundState::ChopParameters::Override setting, bool differs ) {
+            params.set_override( setting, differs );
+          };
+        preserve_if_different( SoundState::ChopParameters::GatedOverride,
+                               params.gated != main.gated );
+        preserve_if_different( SoundState::ChopParameters::PolyphonicOverride,
+                               params.polyphonic != main.polyphonic );
+        preserve_if_different( SoundState::ChopParameters::AttackOverride,
+                               params.attack_ms != main.attack_ms );
+        preserve_if_different( SoundState::ChopParameters::ReleaseOverride,
+                               params.release_ms != main.release_ms );
+        preserve_if_different( SoundState::ChopParameters::GainOverride,
+                               params.gain_db != main.gain_db );
+        preserve_if_different( SoundState::ChopParameters::ToneOverride,
+                               params.tone != main.tone );
+        preserve_if_different( SoundState::ChopParameters::LoopModeOverride,
+                               params.loop_mode != main.loop_mode );
+        preserve_if_different( SoundState::ChopParameters::ReverseOverride,
+                               params.reverse != main.reverse );
+        preserve_if_different( SoundState::ChopParameters::PanOverride,
+                               params.pan != main.pan );
+
+        const auto [chop_start, chop_end] = candidate.sound.chops[chop_index];
+        size_t inherited_loop_point = chop_start;
+        const size_t main_last =
+          main.end > main.start ? main.end - 1 : main.start;
+        if ( chop_end > chop_start && main_last > main.start ) {
+          const size_t main_point =
+            std::clamp( main.loop_point, main.start, main_last );
+          inherited_loop_point = chop_start + ( main_point - main.start ) *
+                                                ( chop_end - chop_start - 1 ) /
+                                                ( main_last - main.start );
+        }
+        preserve_if_different( SoundState::ChopParameters::LoopPointOverride,
+                               params.loop_point != inherited_loop_point );
+      }
       if ( version >= 19 ) {
         params.stretch_mode = static_cast<StretchMode>( stretch_mode );
       } else {
@@ -1227,6 +1273,27 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
       }
       params.stretch_algorithm =
         static_cast<StretchAlgorithm>( stretch_algorithm );
+    }
+  } else if ( !candidate.sound.chops.empty() ) {
+    candidate.sound.chop_parameters.resize( candidate.sound.chops.size() );
+    for ( auto & params : candidate.sound.chop_parameters ) {
+      params.pitch = candidate.sound.pitch;
+      params.gated = candidate.sound.gated;
+      params.polyphonic = false;
+      params.stretch_mode = candidate.sound.stretch_mode;
+      params.stretch_algorithm = candidate.sound.stretch_algorithm;
+      params.stretch_percent = candidate.sound.stretch_percent;
+      params.stretch_beats = candidate.sound.stretch_beats;
+      params.attack_ms = candidate.sound.attack_ms;
+      params.release_ms = candidate.sound.release_ms;
+      params.gain_db = candidate.sound.gain_db;
+      params.tone = candidate.sound.tone;
+      params.loop_point = candidate.sound.loop_point;
+      params.loop_mode = candidate.sound.loop_mode;
+      params.reverse = candidate.sound.reverse;
+      params.pan = candidate.sound.pan;
+      params.set_override( SoundState::ChopParameters::PolyphonicOverride,
+                           true );
     }
   }
   const size_t stored_sequence_length = version < 14

@@ -113,14 +113,14 @@ int main() {
   sound.toggle_gate();
   assert( sound.pitch() == 3 && sound.gated() );
   sound.select_chop( 1 );
-  assert( sound.pitch() == 3 && !sound.gated() );
-  assert( sound.attack_ms() == 0 && sound.release_ms() == 0 );
+  assert( sound.pitch() == 3 && sound.gated() );
+  assert( sound.attack_ms() == 25 && sound.release_ms() == 50 );
   sound.set_attack_ms( 8 );
   sound.set_release_ms( 12 );
   sound.adjust_pitch( 7 );
   sound.select_chop( 1 );
-  assert( sound.pitch() == 3 && !sound.gated() );
-  assert( sound.attack_ms() == 0 && sound.release_ms() == 0 );
+  assert( sound.pitch() == 3 && sound.gated() );
+  assert( sound.attack_ms() == 25 && sound.release_ms() == 50 );
   sound.select_chop( -1 );
   assert( sound.pitch() == 10 && !sound.gated() );
   assert( sound.attack_ms() == 8 && sound.release_ms() == 12 );

@@ -10,3 +10,4 @@
 - add chop note labelling
 - add sample finder
 - per chop mute group
+- add ability to cherry pick multiple times, make sure you only output new regions

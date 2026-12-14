@@ -123,6 +123,9 @@ public:
   }
 
 private:
+  size_t inherited_loop_point( size_t index ) const;
+  void sync_inherited_chop_settings();
+
   std::vector<std::pair<size_t, size_t>> _chops;
   std::vector<size_t> _chop_generations;
   std::vector<size_t> _chop_display_order;

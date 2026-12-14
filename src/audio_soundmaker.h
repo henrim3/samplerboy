@@ -40,6 +40,23 @@ struct SoundState {
   std::vector<size_t> chop_generations;
   std::vector<size_t> chop_display_order;
   struct ChopParameters {
+    enum Override : std::uint16_t {
+      GatedOverride = 1u << 0,
+      PolyphonicOverride = 1u << 1,
+      AttackOverride = 1u << 2,
+      ReleaseOverride = 1u << 3,
+      GainOverride = 1u << 4,
+      ToneOverride = 1u << 5,
+      LoopModeOverride = 1u << 6,
+      LoopPointOverride = 1u << 7,
+      ReverseOverride = 1u << 8,
+      PanOverride = 1u << 9,
+    };
+    static constexpr std::uint16_t all_overrides =
+      GatedOverride | PolyphonicOverride | AttackOverride | ReleaseOverride |
+      GainOverride | ToneOverride | LoopModeOverride | LoopPointOverride |
+      ReverseOverride | PanOverride;
+
     int pitch = 0;
     bool gated = false;
     bool polyphonic = false;
@@ -54,6 +71,17 @@ struct SoundState {
     LoopMode loop_mode = LoopMode::Off;
     bool reverse = false;
     int pan = 0;
+    std::uint16_t overrides = 0;
+
+    bool has_override( Override setting ) const {
+      return ( overrides & setting ) != 0;
+    }
+    void set_override( Override setting, bool enabled ) {
+      if ( enabled )
+        overrides |= setting;
+      else
+        overrides &= static_cast<std::uint16_t>( ~setting );
+    }
   };
   std::vector<ChopParameters> chop_parameters;
   std::vector<SampleRegion> cherry_regions;

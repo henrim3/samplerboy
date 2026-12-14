@@ -387,30 +387,43 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
                                : "  " ) +
                   value );
         };
+        const bool editing_chop = sampler && sampler->chop_index() != 0;
+        auto has_local_override =
+          [&]( SoundState::ChopParameters::Override setting ) {
+            return editing_chop &&
+                   sampler->chop_index() <= sampler->chop_parameters().size() &&
+                   sampler->chop_parameters()[sampler->chop_index() - 1]
+                     .has_override( setting );
+          };
+        auto label = [&]( const std::string & name,
+                          SoundState::ChopParameters::Override setting ) {
+          return name + ( has_local_override( setting ) ? "*" : "" ) + ": ";
+        };
         row( 0, "Start: " + std::to_string( sound.start() ) +
                   ( range_locked ? " (single only)" : "" ) );
         row( 1, "End: " + std::to_string( sound.end() ) +
                   ( range_locked ? " (single only)" : "" ) );
-        row( 2, "Loop point: " + std::to_string( sound.loop_point() ) );
+        row( 2, label( "Loop point",
+                       SoundState::ChopParameters::LoopPointOverride ) +
+                  std::to_string( sound.loop_point() ) );
         const char * loop_name =
           sound.loop_mode() == LoopMode::Forward    ? "Forward"
           : sound.loop_mode() == LoopMode::PingPong ? "Ping pong"
                                                     : "Off";
-        row( 3, "Loop: " + std::string( loop_name ) );
+        row( 3, label( "Loop", SoundState::ChopParameters::LoopModeOverride ) +
+                  loop_name );
         if ( range_locked )
           draw_color( renderer, ThemeColor::Text );
         row( 4,
-             std::string( "Mode: " ) +
+             label( "Mode", SoundState::ChopParameters::GatedOverride ) +
                ( state.selected_chop_settings && state.selected_chop_gate_mixed
                    ? "Mixed"
                  : state.selected_chop_settings
                    ? state.selected_chop_gated ? "Gated" : "One shot"
                  : sound.gated() ? "Gated"
                                  : "One shot" ) );
-        const bool editing_chop = sampler && sampler->chop_index() != 0;
         const std::string pitch_label =
           state.selected_chop_settings || editing_chop ? "Pitch offset: "
-          : sampler && sampler->chop_count()           ? "Pitch (all chops): "
                                                        : "Pitch: ";
         const int pitch_value =
           editing_chop ? sound.pitch() - sampler->main_pitch() : sound.pitch();
@@ -422,7 +435,7 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
                                        ? state.selected_chop_pitch
                                        : pitch_value ) +
                        " semitones" ) );
-        row( 6, "Attack: " +
+        row( 6, label( "Attack", SoundState::ChopParameters::AttackOverride ) +
                   ( state.selected_chop_settings &&
                         state.selected_chop_attack_mixed
                       ? std::string( "Mixed" )
@@ -430,21 +443,23 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
                                           ? state.selected_chop_attack_ms
                                           : state.attack_ms ) +
                           " ms" ) );
-        row( 7, "Release: " +
-                  ( state.selected_chop_settings &&
-                        state.selected_chop_release_mixed
-                      ? std::string( "Mixed" )
-                      : std::to_string( state.selected_chop_settings
-                                          ? state.selected_chop_release_ms
-                                          : state.release_ms ) +
-                          " ms" ) );
-        row( 8, "Gain: " + ( state.selected_chop_settings &&
-                                 state.selected_chop_gain_mixed
-                               ? std::string( "Mixed" )
-                               : std::to_string( state.selected_chop_settings
-                                                   ? state.selected_chop_gain_db
-                                                   : state.gain_db ) +
-                                   " dB" ) );
+        row(
+          7,
+          label( "Release", SoundState::ChopParameters::ReleaseOverride ) +
+            ( state.selected_chop_settings && state.selected_chop_release_mixed
+                ? std::string( "Mixed" )
+                : std::to_string( state.selected_chop_settings
+                                    ? state.selected_chop_release_ms
+                                    : state.release_ms ) +
+                    " ms" ) );
+        row( 8,
+             label( "Gain", SoundState::ChopParameters::GainOverride ) +
+               ( state.selected_chop_settings && state.selected_chop_gain_mixed
+                   ? std::string( "Mixed" )
+                   : std::to_string( state.selected_chop_settings
+                                       ? state.selected_chop_gain_db
+                                       : state.gain_db ) +
+                       " dB" ) );
         const int tone =
           state.selected_chop_settings ? state.selected_chop_tone : state.tone;
         const std::string tone_value =
@@ -453,12 +468,15 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
           : tone < 0 ? "Low-pass " + std::to_string( -tone ) + "%"
           : tone > 0 ? "High-pass " + std::to_string( tone ) + "%"
                      : "Off";
-        row( 9, "Tone: " + tone_value +
+        row( 9, label( "Tone", SoundState::ChopParameters::ToneOverride ) +
+                  tone_value +
                   ( state.selected_chop_settings
                       ? " (" + std::to_string( state.selected_chop_count ) +
                           " chops)"
                       : "" ) );
-        row( 10, "Reverse: " + std::string( sound.reverse() ? "On" : "Off" ) );
+        row( 10,
+             label( "Reverse", SoundState::ChopParameters::ReverseOverride ) +
+               ( sound.reverse() ? "On" : "Off" ) );
         const int pan =
           state.selected_chop_settings ? state.selected_chop_pan : state.pan;
         const std::string pan_value =
@@ -467,11 +485,12 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
           : pan < 0 ? "L " + std::to_string( -pan )
           : pan > 0 ? "R " + std::to_string( pan )
                     : "Center";
-        row( 11, "Pan: " + pan_value +
-                   ( state.selected_chop_settings
-                       ? " (" + std::to_string( state.selected_chop_count ) +
-                           " chops)"
-                       : "" ) );
+        row(
+          11,
+          label( "Pan", SoundState::ChopParameters::PanOverride ) + pan_value +
+            ( state.selected_chop_settings
+                ? " (" + std::to_string( state.selected_chop_count ) + " chops)"
+                : "" ) );
         if ( state.show_controls )
           line(
             230,
@@ -483,6 +502,7 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
             : state.editing && state.item == 10 ? "A/B: Done  L/R: Toggle"
             : state.multisampler && !state.multisampler_main
               ? "A: Edit  X: Play  Y: Grid"
+            : editing_chop ? "*: Local  A: Edit  X: Play"
             : sampler ? sampler->chop_count() ? "A: Edit  X: Play  Y: Chop Grid"
                                               : "A: Edit  X: Play  Y: Group"
                       : "A: Edit  X: Play/Pause" );

@@ -74,7 +74,8 @@ bool SamplerSoundmaker::apply_state( const SoundState & state ) {
          params.stretch_percent < 25 || params.stretch_percent > 400 ||
          params.stretch_beats < 1 || params.stretch_beats > 16 ||
          static_cast<int>( params.loop_mode ) < 0 ||
-         static_cast<int>( params.loop_mode ) > 2 )
+         static_cast<int>( params.loop_mode ) > 2 ||
+         ( params.overrides & ~SoundState::ChopParameters::all_overrides ) )
       return false;
   if ( !AudioSoundmaker::apply_state( state ) )
     return false;
@@ -121,6 +122,7 @@ bool SamplerSoundmaker::apply_state( const SoundState & state ) {
   _main_release_ms = state.release_ms;
   _main_gated = state.gated;
   _main_polyphonic = state.polyphonic;
+  sync_inherited_chop_settings();
   if ( _main_stretch_mode != StretchMode::Off )
     for ( auto & params : _chop_parameters )
       params.stretch_mode = StretchMode::Off;
@@ -130,6 +132,52 @@ bool SamplerSoundmaker::apply_state( const SoundState & state ) {
   _tone = state.tone;
   _pan = state.pan;
   return true;
+}
+
+size_t SamplerSoundmaker::inherited_loop_point( size_t index ) const {
+  if ( index >= _chops.size() )
+    return _main_loop_point;
+  const auto [start, end] = _chops[index];
+  if ( end <= start )
+    return start;
+  const size_t chop_last = end - 1;
+  const size_t main_last =
+    _main_end > _main_start ? _main_end - 1 : _main_start;
+  if ( main_last <= _main_start )
+    return start;
+  const size_t main_point =
+    std::clamp( _main_loop_point, _main_start, main_last );
+  const size_t main_offset = main_point - _main_start;
+  const size_t main_length = main_last - _main_start;
+  const size_t chop_length = chop_last - start;
+  return start + main_offset * chop_length / main_length;
+}
+
+void SamplerSoundmaker::sync_inherited_chop_settings() {
+  for ( size_t i = 0; i < _chop_parameters.size(); ++i ) {
+    auto & params = _chop_parameters[i];
+    if ( !params.has_override( SoundState::ChopParameters::GatedOverride ) )
+      params.gated = _main_gated;
+    if ( !params.has_override(
+           SoundState::ChopParameters::PolyphonicOverride ) )
+      params.polyphonic = _main_polyphonic;
+    if ( !params.has_override( SoundState::ChopParameters::AttackOverride ) )
+      params.attack_ms = _main_attack_ms;
+    if ( !params.has_override( SoundState::ChopParameters::ReleaseOverride ) )
+      params.release_ms = _main_release_ms;
+    if ( !params.has_override( SoundState::ChopParameters::GainOverride ) )
+      params.gain_db = _main_gain_db;
+    if ( !params.has_override( SoundState::ChopParameters::ToneOverride ) )
+      params.tone = _main_tone;
+    if ( !params.has_override( SoundState::ChopParameters::LoopModeOverride ) )
+      params.loop_mode = _main_loop_mode;
+    if ( !params.has_override( SoundState::ChopParameters::LoopPointOverride ) )
+      params.loop_point = inherited_loop_point( i );
+    if ( !params.has_override( SoundState::ChopParameters::ReverseOverride ) )
+      params.reverse = _main_reverse;
+    if ( !params.has_override( SoundState::ChopParameters::PanOverride ) )
+      params.pan = _main_pan;
+  }
 }
 
 void SamplerSoundmaker::adjust_pitch( int semitones ) {
@@ -160,52 +208,79 @@ int SamplerSoundmaker::gain_db() const {
 }
 void SamplerSoundmaker::set_gain_db( int db ) {
   AudioSoundmaker::set_gain_db( db );
-  if ( _chop_index )
-    _chop_parameters[_chop_index - 1].gain_db = AudioSoundmaker::gain_db();
-  else
+  if ( _chop_index ) {
+    auto & params = _chop_parameters[_chop_index - 1];
+    params.gain_db = AudioSoundmaker::gain_db();
+    params.set_override( SoundState::ChopParameters::GainOverride,
+                         params.gain_db != _main_gain_db );
+  } else {
     _main_gain_db = AudioSoundmaker::gain_db();
+    sync_inherited_chop_settings();
+  }
 }
 int SamplerSoundmaker::gain_db_for_row( size_t row ) const {
   return row < _chop_parameters.size() ? _chop_parameters[row].gain_db
                                        : gain_db();
 }
 void SamplerSoundmaker::set_chop_gain_db( size_t index, int db ) {
-  if ( index < _chop_parameters.size() )
-    _chop_parameters[index].gain_db = std::clamp( db, -60, 12 );
+  if ( index < _chop_parameters.size() ) {
+    auto & params = _chop_parameters[index];
+    params.gain_db = std::clamp( db, -60, 12 );
+    params.set_override( SoundState::ChopParameters::GainOverride,
+                         params.gain_db != _main_gain_db );
+  }
 }
 int SamplerSoundmaker::pan() const {
   return _chop_index ? _chop_parameters[_chop_index - 1].pan : _main_pan;
 }
 void SamplerSoundmaker::set_pan( int pan ) {
   AudioSoundmaker::set_pan( pan );
-  if ( _chop_index )
-    _chop_parameters[_chop_index - 1].pan = AudioSoundmaker::pan();
-  else
+  if ( _chop_index ) {
+    auto & params = _chop_parameters[_chop_index - 1];
+    params.pan = AudioSoundmaker::pan();
+    params.set_override( SoundState::ChopParameters::PanOverride,
+                         params.pan != _main_pan );
+  } else {
     _main_pan = AudioSoundmaker::pan();
+    sync_inherited_chop_settings();
+  }
 }
 int SamplerSoundmaker::pan_for_row( size_t row ) const {
   return row < _chop_parameters.size() ? _chop_parameters[row].pan : _main_pan;
 }
 void SamplerSoundmaker::set_chop_pan( size_t index, int pan ) {
-  if ( index < _chop_parameters.size() )
-    _chop_parameters[index].pan = std::clamp( pan, -100, 100 );
+  if ( index < _chop_parameters.size() ) {
+    auto & params = _chop_parameters[index];
+    params.pan = std::clamp( pan, -100, 100 );
+    params.set_override( SoundState::ChopParameters::PanOverride,
+                         params.pan != _main_pan );
+  }
 }
 int SamplerSoundmaker::tone() const {
   return _chop_index ? _chop_parameters[_chop_index - 1].tone : _main_tone;
 }
 void SamplerSoundmaker::set_tone( int tone ) {
   AudioSoundmaker::set_tone( tone );
-  if ( _chop_index )
-    _chop_parameters[_chop_index - 1].tone = AudioSoundmaker::tone();
-  else
+  if ( _chop_index ) {
+    auto & params = _chop_parameters[_chop_index - 1];
+    params.tone = AudioSoundmaker::tone();
+    params.set_override( SoundState::ChopParameters::ToneOverride,
+                         params.tone != _main_tone );
+  } else {
     _main_tone = AudioSoundmaker::tone();
+    sync_inherited_chop_settings();
+  }
 }
 int SamplerSoundmaker::tone_for_row( size_t row ) const {
   return row < _chop_parameters.size() ? _chop_parameters[row].tone : tone();
 }
 void SamplerSoundmaker::set_chop_tone( size_t index, int tone ) {
-  if ( index < _chop_parameters.size() )
-    _chop_parameters[index].tone = std::clamp( tone, -100, 100 );
+  if ( index < _chop_parameters.size() ) {
+    auto & params = _chop_parameters[index];
+    params.tone = std::clamp( tone, -100, 100 );
+    params.set_override( SoundState::ChopParameters::ToneOverride,
+                         params.tone != _main_tone );
+  }
 }
 
 void SamplerSoundmaker::toggle_gate() {
@@ -214,15 +289,24 @@ void SamplerSoundmaker::toggle_gate() {
 
 void SamplerSoundmaker::set_gate( bool gated ) {
   AudioSoundmaker::set_gate( gated );
-  if ( _chop_index )
-    _chop_parameters[_chop_index - 1].gated = gated;
-  else
+  if ( _chop_index ) {
+    auto & params = _chop_parameters[_chop_index - 1];
+    params.gated = gated;
+    params.set_override( SoundState::ChopParameters::GatedOverride,
+                         params.gated != _main_gated );
+  } else {
     _main_gated = gated;
+    sync_inherited_chop_settings();
+  }
 }
 
 void SamplerSoundmaker::set_chop_gate( size_t index, bool gated ) {
-  if ( index < _chop_parameters.size() )
-    _chop_parameters[index].gated = gated;
+  if ( index < _chop_parameters.size() ) {
+    auto & params = _chop_parameters[index];
+    params.gated = gated;
+    params.set_override( SoundState::ChopParameters::GatedOverride,
+                         params.gated != _main_gated );
+  }
 }
 
 bool SamplerSoundmaker::gated() const {
@@ -247,26 +331,43 @@ int SamplerSoundmaker::release_ms_for_row( size_t row ) const {
 }
 void SamplerSoundmaker::set_attack_ms( int ms ) {
   AudioSoundmaker::set_attack_ms( ms );
-  if ( _chop_index )
-    _chop_parameters[_chop_index - 1].attack_ms = AudioSoundmaker::attack_ms();
-  else
+  if ( _chop_index ) {
+    auto & params = _chop_parameters[_chop_index - 1];
+    params.attack_ms = AudioSoundmaker::attack_ms();
+    params.set_override( SoundState::ChopParameters::AttackOverride,
+                         params.attack_ms != _main_attack_ms );
+  } else {
     _main_attack_ms = AudioSoundmaker::attack_ms();
+    sync_inherited_chop_settings();
+  }
 }
 void SamplerSoundmaker::set_chop_attack_ms( size_t index, int ms ) {
-  if ( index < _chop_parameters.size() )
-    _chop_parameters[index].attack_ms = std::clamp( ms, 0, 5000 );
+  if ( index < _chop_parameters.size() ) {
+    auto & params = _chop_parameters[index];
+    params.attack_ms = std::clamp( ms, 0, 5000 );
+    params.set_override( SoundState::ChopParameters::AttackOverride,
+                         params.attack_ms != _main_attack_ms );
+  }
 }
 void SamplerSoundmaker::set_release_ms( int ms ) {
   AudioSoundmaker::set_release_ms( ms );
-  if ( _chop_index )
-    _chop_parameters[_chop_index - 1].release_ms =
-      AudioSoundmaker::release_ms();
-  else
+  if ( _chop_index ) {
+    auto & params = _chop_parameters[_chop_index - 1];
+    params.release_ms = AudioSoundmaker::release_ms();
+    params.set_override( SoundState::ChopParameters::ReleaseOverride,
+                         params.release_ms != _main_release_ms );
+  } else {
     _main_release_ms = AudioSoundmaker::release_ms();
+    sync_inherited_chop_settings();
+  }
 }
 void SamplerSoundmaker::set_chop_release_ms( size_t index, int ms ) {
-  if ( index < _chop_parameters.size() )
-    _chop_parameters[index].release_ms = std::clamp( ms, 0, 5000 );
+  if ( index < _chop_parameters.size() ) {
+    auto & params = _chop_parameters[index];
+    params.release_ms = std::clamp( ms, 0, 5000 );
+    params.set_override( SoundState::ChopParameters::ReleaseOverride,
+                         params.release_ms != _main_release_ms );
+  }
 }
 
 bool SamplerSoundmaker::polyphonic() const {
@@ -277,15 +378,23 @@ bool SamplerSoundmaker::polyphonic() const {
 void SamplerSoundmaker::set_polyphonic( bool polyphonic ) {
   AudioSoundmaker::set_polyphonic( _chop_index ? _main_polyphonic && polyphonic
                                                : polyphonic );
-  if ( _chop_index )
-    _chop_parameters[_chop_index - 1].polyphonic = polyphonic;
-  else
+  if ( _chop_index ) {
+    auto & params = _chop_parameters[_chop_index - 1];
+    params.polyphonic = polyphonic;
+    params.set_override( SoundState::ChopParameters::PolyphonicOverride,
+                         params.polyphonic != _main_polyphonic );
+  } else {
     _main_polyphonic = polyphonic;
+    sync_inherited_chop_settings();
+  }
 }
 
 void SamplerSoundmaker::set_chop_polyphonic( size_t index, bool polyphonic ) {
   if ( index < _chop_parameters.size() ) {
-    _chop_parameters[index].polyphonic = polyphonic;
+    auto & params = _chop_parameters[index];
+    params.polyphonic = polyphonic;
+    params.set_override( SoundState::ChopParameters::PolyphonicOverride,
+                         params.polyphonic != _main_polyphonic );
     if ( _chop_index == index + 1 )
       AudioSoundmaker::set_polyphonic( _main_polyphonic && polyphonic );
   }
@@ -349,9 +458,13 @@ void SamplerSoundmaker::set_stretch_beats( int beats ) {
 }
 
 bool SamplerSoundmaker::polyphonic_for_row( size_t row ) const {
-  return _chops.empty() ? _main_polyphonic
-                        : _main_polyphonic && row < _chop_parameters.size() &&
-                            _chop_parameters[row].polyphonic;
+  if ( _chops.empty() || row >= _chop_parameters.size() )
+    return _main_polyphonic;
+  const auto & params = _chop_parameters[row];
+  return _main_polyphonic &&
+         ( params.has_override( SoundState::ChopParameters::PolyphonicOverride )
+             ? params.polyphonic
+             : _main_polyphonic );
 }
 
 double SamplerSoundmaker::stretch_rate_for_row( size_t row, size_t start,
@@ -414,6 +527,10 @@ void SamplerSoundmaker::adjust_start( int delta ) {
                              : _main_loop_point;
   point = std::clamp( point, _start, _end > _start ? _end - 1 : _end );
   _loop_point = point;
+  if ( !_chop_index ) {
+    _main_start = _start;
+    sync_inherited_chop_settings();
+  }
 }
 
 void SamplerSoundmaker::adjust_end( int delta ) {
@@ -433,14 +550,23 @@ void SamplerSoundmaker::adjust_end( int delta ) {
                              : _main_loop_point;
   point = std::clamp( point, _start, _end > _start ? _end - 1 : _end );
   _loop_point = point;
+  if ( !_chop_index ) {
+    _main_end = _end;
+    sync_inherited_chop_settings();
+  }
 }
 
 void SamplerSoundmaker::adjust_loop_point( int delta ) {
   AudioSoundmaker::adjust_loop_point( delta );
-  if ( _chop_index )
+  if ( _chop_index ) {
     _chop_parameters[_chop_index - 1].loop_point = _loop_point;
-  else
+    _chop_parameters[_chop_index - 1].set_override(
+      SoundState::ChopParameters::LoopPointOverride,
+      _loop_point != inherited_loop_point( _chop_index - 1 ) );
+  } else {
     _main_loop_point = _loop_point;
+    sync_inherited_chop_settings();
+  }
 }
 
 LoopMode SamplerSoundmaker::loop_mode() const {
@@ -455,10 +581,15 @@ bool SamplerSoundmaker::reverse() const {
 
 void SamplerSoundmaker::set_reverse( bool reverse ) {
   AudioSoundmaker::set_reverse( reverse );
-  if ( _chop_index )
-    _chop_parameters[_chop_index - 1].reverse = reverse;
-  else
+  if ( _chop_index ) {
+    auto & params = _chop_parameters[_chop_index - 1];
+    params.reverse = reverse;
+    params.set_override( SoundState::ChopParameters::ReverseOverride,
+                         params.reverse != _main_reverse );
+  } else {
     _main_reverse = reverse;
+    sync_inherited_chop_settings();
+  }
 }
 
 bool SamplerSoundmaker::reverse_for_row( size_t row ) const {
@@ -468,10 +599,15 @@ bool SamplerSoundmaker::reverse_for_row( size_t row ) const {
 
 void SamplerSoundmaker::set_loop_mode( LoopMode mode ) {
   AudioSoundmaker::set_loop_mode( mode );
-  if ( _chop_index )
-    _chop_parameters[_chop_index - 1].loop_mode = mode;
-  else
+  if ( _chop_index ) {
+    auto & params = _chop_parameters[_chop_index - 1];
+    params.loop_mode = mode;
+    params.set_override( SoundState::ChopParameters::LoopModeOverride,
+                         params.loop_mode != _main_loop_mode );
+  } else {
     _main_loop_mode = mode;
+    sync_inherited_chop_settings();
+  }
 }
 
 size_t SamplerSoundmaker::loop_point() const {
@@ -505,6 +641,8 @@ void SamplerSoundmaker::set_samples( std::vector<float> samples ) {
   _chop_parameters.clear();
   _chop_index = 0;
   _chop_link = true;
+  _main_start = _start;
+  _main_end = _end;
   _main_pitch = AudioSoundmaker::pitch();
   _main_gain_db = AudioSoundmaker::gain_db();
   _main_tone = AudioSoundmaker::tone();
@@ -529,6 +667,8 @@ void SamplerSoundmaker::share_samples( const AudioSoundmaker & other ) {
   _chop_parameters.clear();
   _chop_index = 0;
   _chop_link = true;
+  _main_start = _start;
+  _main_end = _end;
   _main_pitch = AudioSoundmaker::pitch();
   _main_gain_db = AudioSoundmaker::gain_db();
   _main_tone = AudioSoundmaker::tone();
@@ -665,11 +805,7 @@ void SamplerSoundmaker::set_chops( std::vector<SampleRegion> regions ) {
       _main_stretch_algorithm, _main_stretch_percent, _main_stretch_beats,
       _main_attack_ms, _main_release_ms, _main_gain_db, _main_tone,
       _main_loop_point, _main_loop_mode, _main_reverse, _main_pan } );
-  for ( size_t i = 0; i < _chop_parameters.size(); ++i )
-    _chop_parameters[i].loop_point =
-      std::clamp( _chop_parameters[i].loop_point, _chops[i].first,
-                  _chops[i].second > _chops[i].first ? _chops[i].second - 1
-                                                     : _chops[i].second );
+  sync_inherited_chop_settings();
 }
 bool SamplerSoundmaker::replace_chop( size_t index,
                                       std::vector<SampleRegion> regions ) {
@@ -720,6 +856,7 @@ bool SamplerSoundmaker::replace_chop( size_t index,
   for ( size_t i = index; i < index + regions.size(); ++i )
     _chop_parameters[i].loop_point = std::clamp(
       _chop_parameters[i].loop_point, _chops[i].first, _chops[i].second - 1 );
+  sync_inherited_chop_settings();
   if ( _chop_index == index + 1 ) {
     _start = regions.front().first;
     _end = regions.front().second;
@@ -861,12 +998,7 @@ bool SamplerSoundmaker::add_chops(
                              _main_stretch_percent, _main_stretch_beats,
                              _main_attack_ms, _main_release_ms, _main_gain_db,
                              _main_tone, _main_loop_point, _main_loop_mode } );
-  for ( size_t i = 0; i < _chop_parameters.size(); ++i ) {
-    const auto [start, end] = _chops[i];
-    _chop_parameters[i].loop_point =
-      start < end ? std::clamp( _chop_parameters[i].loop_point, start, end - 1 )
-                  : start;
-  }
+  sync_inherited_chop_settings();
   return true;
 }
 void SamplerSoundmaker::select_chop( int direction ) {
@@ -897,6 +1029,7 @@ void SamplerSoundmaker::select_chop( int direction ) {
     _main_release_ms = AudioSoundmaker::release_ms();
   } else {
     _chops[_chop_index - 1] = { _start, _end };
+    const auto overrides = _chop_parameters[_chop_index - 1].overrides;
     _chop_parameters[_chop_index - 1] = {
       AudioSoundmaker::pitch(),
       AudioSoundmaker::gated(),
@@ -913,6 +1046,8 @@ void SamplerSoundmaker::select_chop( int direction ) {
       _loop_mode,
       _reverse,
       _chop_parameters[_chop_index - 1].pan };
+    _chop_parameters[_chop_index - 1].overrides = overrides;
+    sync_inherited_chop_settings();
   }
   _chop_index = next;
   if ( next == 0 ) {
@@ -946,8 +1081,11 @@ void SamplerSoundmaker::select_chop( int direction ) {
     AudioSoundmaker::set_tone( _chop_parameters[next - 1].tone );
     AudioSoundmaker::set_pan( _chop_parameters[next - 1].pan );
     AudioSoundmaker::set_gate( _chop_parameters[next - 1].gated );
-    AudioSoundmaker::set_polyphonic( _main_polyphonic &&
-                                     _chop_parameters[next - 1].polyphonic );
+    AudioSoundmaker::set_polyphonic(
+      _main_polyphonic && ( _chop_parameters[next - 1].has_override(
+                              SoundState::ChopParameters::PolyphonicOverride )
+                              ? _chop_parameters[next - 1].polyphonic
+                              : _main_polyphonic ) );
     AudioSoundmaker::set_stretch_mode(
       _chop_parameters[next - 1].stretch_mode );
     AudioSoundmaker::set_stretch_algorithm(
