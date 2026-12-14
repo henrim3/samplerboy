@@ -770,6 +770,7 @@ void Application::handle_page_menu_input( const InputState & controls,
         cherry_pick = true;
         group_edit = false;
         cherry_pending = cherry_exit = false;
+        cherry_marker_undo_valid = false;
         cherry_regions = sound.cherry_regions();
         cherry_selected = 0;
         cherry_cursor = 0;

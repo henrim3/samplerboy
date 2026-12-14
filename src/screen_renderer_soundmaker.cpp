@@ -154,7 +154,7 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
         line( 146, state.cherry_pending ? "START SET  A: End  B: Stop"
                                         : "A: Mark  X: Play/Pause" );
         line( 162, "L/R: Seek  Up/Down: Fast seek" );
-        line( 178, "R2+L/R: Select" );
+        line( 178, "R2+L/R: Select  R2+A: Undo mark" );
         line( 194, "Select: Region menu" );
         line( 210, "B: Stop  Select: Menu" );
       }

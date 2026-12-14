@@ -154,6 +154,8 @@ private:
   int load_option = 0;
   bool has_soundmaker = false;
   bool cherry_pick = false, cherry_pending = false, cherry_exit = false;
+  bool cherry_marker_undo_valid = false, cherry_marker_undo_end = false;
+  bool cherry_marker_undo_region_added = false;
   bool lazy_chop_edit = false;
   bool lazy_chop_menu = false, lazy_chop_menu_editing = false;
   size_t lazy_chop_menu_item = 0;
@@ -162,6 +164,7 @@ private:
   bool cherry_create_chops = true;
   size_t cherry_menu_item = 0, cherry_follow_end_index = 0;
   size_t cherry_start = 0, cherry_selected = 0;
+  SampleRegion cherry_marker_undo_region{ 0, 0 };
   std::vector<SampleRegion> cherry_regions;
   ChopMarkerEditor chop_markers;
   std::string project_name, save_name, save_error;

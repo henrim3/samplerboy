@@ -209,6 +209,27 @@ bool Application::handle_soundmaker_input( const InputState & controls,
       sound.seek( cherry_play_start );
       unlock();
       cherry_cursor = cherry_play_start;
+    } else if ( r2 && confirm ) {
+      if ( cherry_marker_undo_valid ) {
+        if ( cherry_marker_undo_end ) {
+          cherry_pending = true;
+          if ( cherry_marker_undo_region_added ) {
+            const auto marker =
+              std::find( cherry_regions.begin(), cherry_regions.end(),
+                         cherry_marker_undo_region );
+            if ( marker != cherry_regions.end() ) {
+              cherry_regions.erase( marker );
+              cherry_selected =
+                cherry_regions.empty()
+                  ? 0
+                  : std::min( cherry_selected, cherry_regions.size() - 1 );
+              sound.set_cherry_regions( cherry_regions );
+            }
+          }
+        } else
+          cherry_pending = false;
+        cherry_marker_undo_valid = false;
+      }
     } else if ( confirm && sound.frames() ) {
       size_t position;
       lock();
@@ -217,7 +238,14 @@ bool Application::handle_soundmaker_input( const InputState & controls,
       if ( !cherry_pending ) {
         cherry_start = position;
         cherry_pending = true;
+        cherry_marker_undo_valid = true;
+        cherry_marker_undo_end = false;
+        cherry_marker_undo_region_added = false;
       } else {
+        cherry_marker_undo_valid = true;
+        cherry_marker_undo_end = true;
+        cherry_marker_undo_region_added = position > cherry_start;
+        cherry_marker_undo_region = { cherry_start, position };
         if ( position > cherry_start ) {
           cherry_regions.emplace_back( cherry_start, position );
           std::sort( cherry_regions.begin(), cherry_regions.end() );

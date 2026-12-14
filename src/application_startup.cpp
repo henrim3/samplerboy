@@ -32,6 +32,7 @@ void Application::reset_project() {
     new_project_name( std::filesystem::current_path() / "projects" );
   save_error.clear();
   popup = editing = cherry_pick = cherry_pending = cherry_exit = false;
+  cherry_marker_undo_valid = false;
   lazy_chop_edit = false;
   lazy_chop_menu = lazy_chop_menu_editing = false;
   lazy_chop_menu_item = 0;
