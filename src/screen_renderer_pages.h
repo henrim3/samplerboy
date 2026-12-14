@@ -8,10 +8,11 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
                               const ScreenState & state,
                               const std::vector<float> & peaks,
                               const std::vector<SampleRegion> & chop_preview );
+enum class ChopGridMode { Chop, ComboPicker, Selection };
 void draw_chop_grid_screen( SDL_Renderer * renderer,
                             const SamplerSoundmaker & sampler,
                             const ScreenState & state,
-                            bool combo_picker = false );
+                            ChopGridMode mode = ChopGridMode::Chop );
 void draw_combo_pads_screen( SDL_Renderer * renderer,
                              const SamplerSoundmaker & sampler,
                              const ScreenState & state, bool editing_map,

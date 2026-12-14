@@ -1,4 +1,5 @@
 #include "application.h"
+#include "chop_grid_layout.h"
 #include "sample_seeking.h"
 #include "sequencer_controls.h"
 #include <algorithm>
@@ -594,19 +595,58 @@ int Application::run() {
           batch_chop_stretch = false;
           show_soundmaker_page();
           message = "Chop selection kept";
-        } else if ( ( left || repeat_left ) && chop_selection_index > 0 ) {
-          --chop_selection_index;
-        } else if ( ( right || repeat_right ) &&
-                    chop_selection_index + 1 < chop_selection.size() ) {
-          ++chop_selection_index;
-        } else if ( confirm && chop_selection_index < chop_selection.size() ) {
-          chop_selection[chop_selection_index] =
-            !chop_selection[chop_selection_index];
-        } else if ( y ) {
-          const bool select_all =
-            std::find( chop_selection.begin(), chop_selection.end(), false ) !=
-            chop_selection.end();
-          std::fill( chop_selection.begin(), chop_selection.end(), select_all );
+        } else {
+          if ( !chop_selection.empty() ) {
+            const size_t columns =
+              chop_grid_column_count( chop_selection.size() );
+            size_t cursor =
+              current.sampler.chop_display_index( chop_selection_index );
+            cursor = std::min( cursor, chop_selection.size() - 1 );
+            if ( ( left || repeat_left ) && cursor )
+              --cursor;
+            else if ( ( right || repeat_right ) &&
+                      cursor + 1 < chop_selection.size() )
+              ++cursor;
+            else if ( ( up || repeat_up ) && cursor >= columns )
+              cursor -= columns;
+            else if ( ( down || repeat_down ) &&
+                      cursor + columns < chop_selection.size() )
+              cursor += columns;
+            chop_selection_index =
+              current.sampler.chop_at_display_index( cursor );
+          }
+          if ( confirm && chop_selection_index < chop_selection.size() )
+            chop_selection[chop_selection_index] =
+              !chop_selection[chop_selection_index];
+          else if ( y ) {
+            const bool select_all =
+              std::find( chop_selection.begin(), chop_selection.end(),
+                         false ) != chop_selection.end();
+            std::fill( chop_selection.begin(), chop_selection.end(),
+                       select_all );
+          } else if ( trigger &&
+                      chop_selection_index < current.sampler.chop_count() ) {
+            auto & sampler_sound = current.sampler;
+            const size_t target = chop_selection_index + 1;
+            lock();
+            while ( sampler_sound.chop_index() != target )
+              sampler_sound.select_chop(
+                sampler_sound.chop_index() < target ? 1 : -1 );
+            unlock();
+            const auto & region = sampler_sound.chops()[chop_selection_index];
+            const auto positions = sampler_sound.play_positions();
+            const bool playing_selected = std::any_of(
+              positions.begin(), positions.end(), [&]( size_t position ) {
+                return position >= region.first && position < region.second;
+              } );
+            if ( soundmaker_gated ) {
+              sampler_sound.press();
+              soundmaker_gated_target = &sampler_sound;
+            } else if ( soundmaker_one_shot || !playing_selected )
+              sampler_sound.press();
+            else
+              sampler_sound.stop_audition();
+          }
         }
       } else if ( navigation.page() == Page::TimeStretch ) {
         handle_stretch_input( controls, current );

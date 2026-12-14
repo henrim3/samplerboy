@@ -664,10 +664,13 @@ void ScreenRenderer::draw(
       line( 228, file_preview_selected
                    ? "X Play/Pause  L/R Seek  A Open  B Back"
                    : "R2+L/R: Tabs  A: Open  B: Back" );
+  } else if ( navigation.page() == Page::ChopSelection && sampler ) {
+    draw_chop_grid_screen( renderer, *sampler, state, ChopGridMode::Selection );
   } else if ( navigation.page() == Page::ChopGrid && sampler ) {
     draw_chop_grid_screen( renderer, *sampler, state );
   } else if ( navigation.page() == Page::ComboChopPicker && sampler ) {
-    draw_chop_grid_screen( renderer, *sampler, state, true );
+    draw_chop_grid_screen( renderer, *sampler, state,
+                           ChopGridMode::ComboPicker );
   } else if ( ( navigation.page() == Page::ComboPads ||
                 navigation.page() == Page::ComboMap ) &&
               sampler ) {

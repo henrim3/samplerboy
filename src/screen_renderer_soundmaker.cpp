@@ -520,7 +520,9 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
 
 void draw_chop_grid_screen( SDL_Renderer * renderer,
                             const SamplerSoundmaker & sampler,
-                            const ScreenState & state, bool combo_picker ) {
+                            const ScreenState & state, ChopGridMode mode ) {
+  const bool combo_picker = mode == ChopGridMode::ComboPicker;
+  const bool selection_mode = mode == ChopGridMode::Selection;
   const size_t count = sampler.chop_count();
   const size_t cell = chop_grid_cell_size;
   const size_t gap = chop_grid_gap;
@@ -530,13 +532,21 @@ void draw_chop_grid_screen( SDL_Renderer * renderer,
   const size_t grid_height = total_rows ? total_rows * ( cell + gap ) - gap : 0;
   const size_t left = ( 320 - grid_width ) / 2;
   const size_t top = 38 + ( 168 - grid_height ) / 2;
-  SDL_RenderDebugText(
-    renderer, 4, 4,
-    ( std::string( combo_picker ? "Choose Chop  " : "Chop Grid  " ) +
-      state.soundmaker_name )
-      .c_str() );
+  const size_t cursor =
+    selection_mode ? sampler.chop_display_index( state.chop_selection_index )
+                   : state.chop_grid_cursor;
+  SDL_RenderDebugText( renderer, 4, 4,
+                       ( std::string( selection_mode ? "Select Chops  "
+                                      : combo_picker ? "Choose Chop  "
+                                                     : "Chop Grid  " ) +
+                         state.soundmaker_name )
+                         .c_str() );
   SDL_RenderDebugText( renderer, 4, 18,
-                       ( std::to_string( count ) + " chops" ).c_str() );
+                       ( selection_mode
+                           ? std::to_string( state.selected_chop_count ) + "/" +
+                               std::to_string( count ) + " selected"
+                           : std::to_string( count ) + " chops" )
+                         .c_str() );
 
   const auto & positions = state.sequence.sample_positions;
   for ( size_t row = 0; row < total_rows; ++row ) {
@@ -546,6 +556,9 @@ void draw_chop_grid_screen( SDL_Renderer * renderer,
         break;
       const size_t chop_index = sampler.chop_at_display_index( index );
       const auto & region = sampler.chops()[chop_index];
+      const bool selected = selection_mode &&
+                            chop_index < state.chop_selection.size() &&
+                            state.chop_selection[chop_index];
       const bool playing = std::any_of(
         positions.begin(), positions.end(), [&]( size_t position ) {
           return position >= region.first && position < region.second;
@@ -553,26 +566,36 @@ void draw_chop_grid_screen( SDL_Renderer * renderer,
       SDL_FRect tile{ static_cast<float>( left + column * ( cell + gap ) ),
                       static_cast<float>( top + row * ( cell + gap ) ),
                       static_cast<float>( cell ), static_cast<float>( cell ) };
-      if ( playing )
+      if ( selection_mode && selected && !playing )
+        draw_color( renderer, ThemeColor::SelectionMuted );
+      else if ( playing )
         draw_color( renderer, ThemeColor::AccentStrong );
       else
         draw_color( renderer, ThemeColor::SurfaceAlt );
       SDL_RenderFillRect( renderer, &tile );
-      if ( state.chop_grid_cursor == index )
+      if ( cursor == index )
         draw_contrasting_cursor( renderer, tile );
-      draw_color( renderer,
-                  playing ? ThemeColor::Background : ThemeColor::Text );
+      draw_color( renderer, playing || selected ? ThemeColor::Background
+                                                : ThemeColor::Text );
       const std::string label = std::to_string( chop_index + 1 );
-      SDL_RenderDebugText( renderer, tile.x + 1, tile.y + 1, label.c_str() );
-      draw_color( renderer, ThemeColor::SurfaceDark );
-      const std::string generation =
-        "G" + std::to_string( sampler.chop_generation( chop_index ) );
-      SDL_RenderDebugText( renderer, tile.x + 1, tile.y + 9,
-                           generation.c_str() );
+      SDL_RenderDebugText( renderer, tile.x + 1,
+                           tile.y + ( selection_mode ? 5 : 1 ), label.c_str() );
+      if ( !selection_mode ) {
+        draw_color( renderer, ThemeColor::SurfaceDark );
+        const std::string generation =
+          "G" + std::to_string( sampler.chop_generation( chop_index ) );
+        SDL_RenderDebugText( renderer, tile.x + 1, tile.y + 9,
+                             generation.c_str() );
+      }
     }
   }
   if ( state.show_controls ) {
-    if ( combo_picker ) {
+    if ( selection_mode ) {
+      SDL_RenderDebugText( renderer, 4, 216,
+                           "D-pad: Move  A: Toggle  X: Audition" );
+      SDL_RenderDebugText( renderer, 4, 230,
+                           "Y: All/Clear  Select: Options  B: Keep" );
+    } else if ( combo_picker ) {
       SDL_RenderDebugText( renderer, 4, 216, "D-pad: Select  X: Audition" );
       SDL_RenderDebugText( renderer, 4, 230, "A: Choose  B: Cancel" );
     } else {
@@ -581,10 +604,11 @@ void draw_chop_grid_screen( SDL_Renderer * renderer,
       SDL_RenderDebugText( renderer, 4, 230, "Y: Main Page" );
     }
   }
-  SDL_RenderDebugText( renderer, 284, 220,
-                       state.sequence.playing
-                         ? state.play_indicator_visible ? "PLAY" : "    "
-                         : "STOP" );
+  if ( !selection_mode )
+    SDL_RenderDebugText( renderer, 284, 220,
+                         state.sequence.playing
+                           ? state.play_indicator_visible ? "PLAY" : "    "
+                           : "STOP" );
 }
 
 void draw_combo_pads_screen( SDL_Renderer * renderer,
