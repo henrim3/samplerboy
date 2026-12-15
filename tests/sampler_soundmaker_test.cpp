@@ -122,7 +122,7 @@ int main() {
   assert( sound.pitch() == 3 && sound.gated() );
   assert( sound.attack_ms() == 25 && sound.release_ms() == 50 );
   sound.select_chop( -1 );
-  assert( sound.pitch() == 10 && !sound.gated() );
+  assert( sound.pitch() == 10 && sound.gated() );
   assert( sound.attack_ms() == 8 && sound.release_ms() == 12 );
   sound.select_chop( -1 );
   assert( sound.pitch() == 3 && sound.gated() );
@@ -130,6 +130,7 @@ int main() {
   sound.adjust_pitch( -3 );
   sound.toggle_gate();
   sound.select_chop( 1 );
+  assert( sound.pitch() == 7 && !sound.gated() );
   assert( sound.attack_ms() == 8 && sound.release_ms() == 12 );
   sound.adjust_pitch( -7 );
   sound.set_attack_ms( 0 );
