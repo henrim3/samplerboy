@@ -1,5 +1,12 @@
 #pragma once
 #include "screen_renderer.h"
+#include <array>
+
+inline constexpr ThemeColor waveform_color = ThemeColor::Text;
+inline constexpr std::array<ThemeColor, 8> waveform_playhead_colors = {
+  ThemeColor::TrackA,       ThemeColor::TrackE,     ThemeColor::TrackF,
+  ThemeColor::TrackG,       ThemeColor::TrackH,     ThemeColor::TrackB,
+  ThemeColor::WarningMuted, ThemeColor::AccentMuted };
 
 void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
                               AudioSoundmaker & sound,

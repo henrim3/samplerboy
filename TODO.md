@@ -13,4 +13,4 @@
 - stop audio file preview on load
 - remove play/stop indicator and functionalilty from pages where it doesn't make sense
 - add select samples page to multisampler
-- fix file explorer waveform/playhead colors
+- make sure combo pads page follows chop display order

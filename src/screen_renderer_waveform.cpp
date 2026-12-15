@@ -29,6 +29,7 @@ void draw_waveform_body( SDL_Renderer * renderer, Navigation & navigation,
     return std::clamp( static_cast<std::int64_t>( frame ), visible_begin,
                        visible_end );
   };
+  draw_color( renderer, waveform_color );
   for ( size_t x = 0; x < peaks.size(); ++x ) {
     float peak = std::min( peaks[x], 1.0f );
     SDL_RenderLine( renderer, static_cast<float>( x + 4 ),
@@ -225,15 +226,13 @@ void draw_waveform_playheads( SDL_Renderer * renderer,
   };
   if ( state.sequence.sample_playing || state.cherry_pick ||
        state.lazy_chop_edit ) {
-    constexpr ThemeColor colors[] = {
-      ThemeColor::TrackA,       ThemeColor::TrackE,     ThemeColor::TrackF,
-      ThemeColor::TrackG,       ThemeColor::TrackH,     ThemeColor::TrackB,
-      ThemeColor::WarningMuted, ThemeColor::AccentMuted };
     auto draw_playhead = [&]( size_t frame, size_t index ) {
       if ( !frame_visible( frame ) )
         return;
       const float x = x_for_frame( static_cast<std::int64_t>( frame ) );
-      draw_color( renderer, colors[index % std::size( colors )] );
+      draw_color(
+        renderer,
+        waveform_playhead_colors[index % waveform_playhead_colors.size()] );
       SDL_RenderLine( renderer, x, wave_top, x, wave_bottom );
     };
     if ( state.sequence.sample_playing && !state.cherry_pick &&

@@ -718,7 +718,7 @@ void ScreenRenderer::draw(
       }
       line( 148,
             std::filesystem::u8path( preview_path ).filename().u8string() );
-      draw_color( renderer, ThemeColor::AccentMuted );
+      draw_color( renderer, waveform_color );
       for ( size_t x = 0; x < _file_peaks.size(); ++x ) {
         const float height = std::clamp( _file_peaks[x], 0.0f, 1.0f ) * 30;
         SDL_RenderLine( renderer, static_cast<float>( x + 4 ), 180 - height,
@@ -730,7 +730,7 @@ void ScreenRenderer::draw(
                             preview_view.begin() + preview_view.length() ) -
                 preview_view.begin() ) /
               preview_view.length() );
-      draw_color( renderer, ThemeColor::Highlight );
+      draw_color( renderer, waveform_playhead_colors[0] );
       SDL_RenderLine( renderer, playhead, 160, playhead, 200 );
       draw_color( renderer, ThemeColor::Text );
       line( 204, std::string( preview_playing ? "Playing" : "Paused" ) +
