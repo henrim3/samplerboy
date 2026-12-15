@@ -111,6 +111,7 @@ private:
     Sample,
     Chop,
     Chops,
+    SelectedChops,
     File
   };
 
@@ -252,6 +253,7 @@ private:
   Menu menu = Menu::None;
   DeleteTarget delete_target = DeleteTarget::None;
   size_t delete_index = 0;
+  std::vector<size_t> delete_chop_indices;
   std::string delete_prompt;
   Settings settings;
   std::future<std::string> autosave_job;

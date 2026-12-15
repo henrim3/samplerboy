@@ -520,12 +520,18 @@ void Application::handle_page_menu_input( const InputState & controls,
               ( extract_chop_item >= 0 ) + ( duplicate_chop_item >= 0 ) +
               ( delete_chop_item >= 0 )
           : -1;
+      const int delete_selected_chops_item = main_sampler &&
+                                                 delete_all_chops_item >= 0 &&
+                                                 has_selected_chops( current )
+                                               ? delete_all_chops_item + 1
+                                               : -1;
       const int bounce_item =
         multi_sampler
           ? ( current.is_chromatic ? 5 : 8 )
           : chop_items_start + ( split_chop_item >= 0 ) +
               ( extract_chop_item >= 0 ) + ( duplicate_chop_item >= 0 ) +
-              ( delete_chop_item >= 0 ) + ( delete_all_chops_item >= 0 );
+              ( delete_chop_item >= 0 ) + ( delete_all_chops_item >= 0 ) +
+              ( delete_selected_chops_item >= 0 );
       const int rename_item = bounce_item + 1;
       const int audition_item = rename_item + 1;
       const int delete_item = audition_item + 1;
@@ -595,6 +601,7 @@ void Application::handle_page_menu_input( const InputState & controls,
         add_item( duplicate_chop_item );
         add_item( delete_chop_item );
         add_item( delete_all_chops_item );
+        add_item( delete_selected_chops_item );
       } else {
         add_item( bounce_item );
         add_item( rename_item );
@@ -842,6 +849,19 @@ void Application::handle_page_menu_input( const InputState & controls,
         delete_target = DeleteTarget::Chops;
         delete_prompt = "Delete all chops?";
         menu = Menu::ConfirmDelete;
+      } else if ( confirm && !menu_editing &&
+                  menu_item == delete_selected_chops_item ) {
+        delete_chop_indices.clear();
+        each_selected_chop( current, [&]( size_t index ) {
+          delete_chop_indices.push_back( index );
+        } );
+        if ( !delete_chop_indices.empty() ) {
+          delete_target = DeleteTarget::SelectedChops;
+          delete_prompt = "Delete " +
+                          std::to_string( delete_chop_indices.size() ) +
+                          " selected chops?";
+          menu = Menu::ConfirmDelete;
+        }
       } else if ( confirm && !menu_editing && menu_item == bounce_item ) {
         bounce_sequence = false;
         bounce_row = 0;

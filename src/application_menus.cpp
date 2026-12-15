@@ -223,6 +223,7 @@ void Application::handle_menu_input( const InputState & controls,
     if ( back ) {
       menu = Menu::Page;
       delete_target = DeleteTarget::None;
+      delete_chop_indices.clear();
       delete_prompt.clear();
     } else if ( confirm ) {
       if ( delete_target == DeleteTarget::Track ) {
@@ -302,6 +303,23 @@ void Application::handle_menu_input( const InputState & controls,
         chop_markers.clear();
         message = "Chops deleted";
         show_soundmaker_page();
+      } else if ( delete_target == DeleteTarget::SelectedChops ) {
+        size_t deleted_count = 0;
+        lock();
+        auto & target = tracks.soundmakers[tracks.selected]->sampler;
+        for ( auto index = delete_chop_indices.rbegin();
+              index != delete_chop_indices.rend(); ++index )
+          deleted_count += target.delete_chop( *index ) ? 1 : 0;
+        unlock();
+        chop_selection.clear();
+        chop_selection_index = 0;
+        chop_count =
+          std::max<int>( 1, static_cast<int>( target.chop_count() ) );
+        view.fit( target.start(), target.end() );
+        chop_markers.clear();
+        message = deleted_count ? "Selected chops deleted"
+                                : "No selected chops to delete";
+        show_soundmaker_page();
       } else if ( delete_target == DeleteTarget::Chop ) {
         lock();
         const bool deleted =
@@ -324,6 +342,7 @@ void Application::handle_menu_input( const InputState & controls,
       const bool close_menu =
         delete_target == DeleteTarget::Soundmaker && !has_soundmaker;
       delete_target = DeleteTarget::None;
+      delete_chop_indices.clear();
       delete_prompt.clear();
       menu = close_menu ? Menu::None : Menu::Page;
       menu_editing = false;

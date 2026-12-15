@@ -13,6 +13,5 @@
 - add ability to cherry pick multiple times, make sure you only output new regions
 - change select chops page to use grid
 - add waveforms to grids
-- add delete selected chops option
-- stop preview on load
+- stop audio file preview on load
 - remove play/stop indicator and functionalilty from pages where it doesn't make sense

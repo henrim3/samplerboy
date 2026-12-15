@@ -1107,10 +1107,16 @@ void ScreenRenderer::draw(
                   ( extract_chop_item >= 0 ) + ( duplicate_chop_item >= 0 ) +
                   ( delete_chop_item >= 0 )
               : -1;
+          const int delete_selected_chops_item =
+            main_sampler && delete_all_chops_item >= 0 &&
+                state.selected_chop_count
+              ? delete_all_chops_item + 1
+              : -1;
           const int bounce_item =
             chop_items_start + ( split_chop_item >= 0 ) +
             ( extract_chop_item >= 0 ) + ( duplicate_chop_item >= 0 ) +
-            ( delete_chop_item >= 0 ) + ( delete_all_chops_item >= 0 );
+            ( delete_chop_item >= 0 ) + ( delete_all_chops_item >= 0 ) +
+            ( delete_selected_chops_item >= 0 );
           const int rename_item = bounce_item + 1;
           const int audition_item = rename_item + 1;
           const int delete_item = audition_item + 1;
@@ -1179,6 +1185,11 @@ void ScreenRenderer::draw(
             items.emplace_back( delete_chop_item, "Delete chop" );
           if ( delete_all_chops_item >= 0 )
             items.emplace_back( delete_all_chops_item, "Delete all chops" );
+          if ( delete_selected_chops_item >= 0 )
+            items.emplace_back( delete_selected_chops_item,
+                                "Delete selected chops (" +
+                                  std::to_string( state.selected_chop_count ) +
+                                  ")" );
           items.emplace_back( bounce_item, "Bounce to new soundmaker" );
           items.emplace_back( rename_item, "Rename: " + soundmaker_name );
           items.emplace_back( audition_item,
@@ -1198,7 +1209,8 @@ void ScreenRenderer::draw(
               return id == select_chops_item || id == chop_item ||
                      id == cherry_item || id == split_chop_item ||
                      id == extract_chop_item || id == duplicate_chop_item ||
-                     id == delete_chop_item || id == delete_all_chops_item;
+                     id == delete_chop_item || id == delete_all_chops_item ||
+                     id == delete_selected_chops_item;
             return id == bounce_item || id == rename_item || id == delete_item;
           };
           items.erase( std::remove_if( items.begin(), items.end(),
@@ -1302,12 +1314,17 @@ void ScreenRenderer::draw(
               ( extract_chop_item >= 0 ) + ( duplicate_chop_item >= 0 ) +
               ( delete_chop_item >= 0 )
           : -1;
+      const int delete_selected_chops_item =
+        main_sampler && delete_all_chops_item >= 0 && state.selected_chop_count
+          ? delete_all_chops_item + 1
+          : -1;
       const int bounce_soundmaker_item =
         state.multisampler
           ? ( state.chromatic ? 5 : 8 )
           : chop_items_start + ( split_chop_item >= 0 ) +
               ( extract_chop_item >= 0 ) + ( duplicate_chop_item >= 0 ) +
-              ( delete_chop_item >= 0 ) + ( delete_all_chops_item >= 0 );
+              ( delete_chop_item >= 0 ) + ( delete_all_chops_item >= 0 ) +
+              ( delete_selected_chops_item >= 0 );
       const int rename_soundmaker_item = bounce_soundmaker_item + 1;
       const int audition_soundmaker_item = rename_soundmaker_item + 1;
       const int delete_soundmaker_item = audition_soundmaker_item + 1;
@@ -1348,6 +1365,9 @@ void ScreenRenderer::draw(
           ? "A: Delete   B: Back"
         : navigation.page() == Page::Soundmaker &&
             menu_item == delete_all_chops_item
+          ? "A: Delete   B: Back"
+        : navigation.page() == Page::Soundmaker &&
+            menu_item == delete_selected_chops_item
           ? "A: Delete   B: Back"
         : navigation.page() == Page::Chop && menu_item == 2 &&
             !( chop_mode == ChopMode::Lazy && chop_markers.empty() )
