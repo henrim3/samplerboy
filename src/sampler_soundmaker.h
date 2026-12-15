@@ -133,6 +133,8 @@ public:
   }
 
 private:
+  bool combo_map_is_default() const;
+  void reset_combo_map();
   size_t inherited_loop_point( size_t index ) const;
   void sync_inherited_chop_settings();
 

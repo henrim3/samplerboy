@@ -489,7 +489,7 @@ void ScreenRenderer::draw(
                 sequencer_menu_section, soundmaker_menu_section,
                 reverb_settings, switcher_visible, soundmaker_options,
                 multisampler_play_positions, phone_connected, phone_recording,
-                phone_peak, phone_frames, phone_error] = state;
+                phone_peak, phone_frames, phone_error, combo_audition] = state;
   static_cast<void>( multisampler_play_positions );
   if ( navigation.page() == Page::Chop && sampler &&
        chop_mode != ChopMode::Lazy && !lazy_chop_edit ) {
@@ -996,8 +996,11 @@ void ScreenRenderer::draw(
         settings_menu( renderer, options, menu_item, 0, menu_editing,
                        show_controls );
       } else if ( navigation.page() == Page::ComboPads ) {
-        settings_menu( renderer, { "Edit pad map" }, menu_item, 0, menu_editing,
-                       show_controls );
+        const char * modes[] = { "Play/Pause", "One shot", "Gated" };
+        settings_menu( renderer,
+                       { std::string( "Audition: " ) + modes[combo_audition],
+                         "Edit pad map" },
+                       menu_item, 0, menu_editing, show_controls );
       } else if ( navigation.page() == Page::ComboMap ) {
         settings_menu( renderer, { "Back to Combo Pads" }, menu_item, 0,
                        menu_editing, show_controls );

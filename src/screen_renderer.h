@@ -169,6 +169,7 @@ struct ScreenState {
   float phone_peak = 0;
   size_t phone_frames = 0;
   std::string phone_error;
+  int combo_audition = 0;
 };
 
 class ScreenRenderer {

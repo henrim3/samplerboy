@@ -7,6 +7,8 @@ vars:
   BUILD_DIR: '{{if .BUILD_DIR}}{{.BUILD_DIR}}{{else if .ENV.BUILD_DIR}}{{.ENV.BUILD_DIR}}{{else if eq OS "linux"}}build{{else}}build/windows{{end}}'
   BRICK_BUILD_DIR: '{{if .BRICK_BUILD_DIR}}{{.BRICK_BUILD_DIR}}{{else if .ENV.BRICK_BUILD_DIR}}{{.ENV.BRICK_BUILD_DIR}}{{else}}build/brick{{end}}'
   BRICK_ARM64_BUILD_DIR: '{{if .BRICK_ARM64_BUILD_DIR}}{{.BRICK_ARM64_BUILD_DIR}}{{else if .ENV.BRICK_ARM64_BUILD_DIR}}{{.ENV.BRICK_ARM64_BUILD_DIR}}{{else}}build/brick-arm64-sdl2{{end}}'
+  PHONE_USB_REFERENCE: '{{.PHONE_USB_REFERENCE | default "build/phone-usb-reference"}}'
+  PHONE_USB_REVISION: '72965048b550caeb13cceff7befa7624ea30fac7'
   VCPKG_ROOT: '{{.VCPKG_ROOT | default .ENV.VCPKG_ROOT}}'
 
 tasks:
@@ -51,6 +53,38 @@ tasks:
       - 'scp "{{.BRICK_ARM64_BUILD_DIR}}/samplerboy" root@{{.BRICK_IP}}:/userdata/roms/ports/samplerboy/samplerboy'
       - 'scp -r ./words root@{{.BRICK_IP}}:/userdata/roms/ports/samplerboy/'
       - 'ssh root@{{.BRICK_IP}} "chmod +x /userdata/roms/ports/samplerboy/samplerboy && ldd /userdata/roms/ports/samplerboy/samplerboy"'
+
+  fetch-phone-usb:
+    desc: Fetch the pinned community USB audio tools for phone sampling
+    cmds:
+      - >-
+        if [ ! -d "{{.PHONE_USB_REFERENCE}}/.git" ]; then
+          git clone --no-checkout https://github.com/oskar-szulc/m8-headless-trimui.git "{{.PHONE_USB_REFERENCE}}" &&
+          git -C "{{.PHONE_USB_REFERENCE}}" checkout --detach {{.PHONE_USB_REVISION}};
+        fi
+      - 'test "$(git -C "{{.PHONE_USB_REFERENCE}}" rev-parse HEAD)" = "{{.PHONE_USB_REVISION}}"'
+      - 'git -C "{{.PHONE_USB_REFERENCE}}" diff --quiet HEAD -- usb-audio "LICENSE"'
+
+  deploy-brick-phone:
+    desc: Deploy the ARM64 build, phone launcher, and pinned USB tools to the Brick
+    requires:
+      vars: [BRICK_IP]
+    cmds:
+      - 'test -f "{{.BRICK_ARM64_BUILD_DIR}}/samplerboy" || { echo "Build the ARM64 executable first. See README.md."; exit 1; }'
+      - 'test "$(ssh root@{{.BRICK_IP}} uname -r)" = 4.9.191 || { echo "Phone USB tools require Brick kernel 4.9.191."; exit 1; }'
+      - task: fetch-phone-usb
+      - 'ssh root@{{.BRICK_IP}} "mkdir -p /userdata/roms/ports/samplerboy"'
+      - task: deploy-brick
+      - 'ssh root@{{.BRICK_IP}} "mkdir -p /userdata/roms/ports/samplerboy/.phone-usb-reference/usb-audio/modules"'
+      - 'scp scripts/samplerboy-phone.sh scripts/install-phone-usb.sh root@{{.BRICK_IP}}:/userdata/roms/ports/samplerboy/'
+      - 'scp "scripts/Samplerboy Phone.sh" root@{{.BRICK_IP}}:/userdata/roms/ports/'
+      - 'scp "{{.PHONE_USB_REFERENCE}}/LICENSE" root@{{.BRICK_IP}}:/userdata/roms/ports/samplerboy/.phone-usb-reference/'
+      - 'scp "{{.PHONE_USB_REFERENCE}}/usb-audio/USB Audio IN ON.sh" "{{.PHONE_USB_REFERENCE}}/usb-audio/USB Audio IN OFF.sh" root@{{.BRICK_IP}}:/userdata/roms/ports/samplerboy/.phone-usb-reference/usb-audio/'
+      - 'scp "{{.PHONE_USB_REFERENCE}}/usb-audio/modules/usb_f_uac2_capture.ko" root@{{.BRICK_IP}}:/userdata/roms/ports/samplerboy/.phone-usb-reference/usb-audio/modules/'
+      - >-
+        ssh root@{{.BRICK_IP}} "chmod +x /userdata/roms/ports/samplerboy/samplerboy-phone.sh
+        /userdata/roms/ports/samplerboy/install-phone-usb.sh '/userdata/roms/ports/Samplerboy Phone.sh' &&
+        bash /userdata/roms/ports/samplerboy/install-phone-usb.sh /userdata/roms/ports/samplerboy/.phone-usb-reference"
 
   test:
     desc: Build and run the headless tests

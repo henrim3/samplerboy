@@ -156,6 +156,7 @@ private:
   bool preview_gated = false, preview_gated_held = false;
   bool soundmaker_one_shot = false;
   bool soundmaker_gated = false;
+  int combo_audition = 0;
   AudioSoundmaker * soundmaker_gated_target = nullptr;
   bool startup_file_browser = false;
   bool replace_sample_pending = false;

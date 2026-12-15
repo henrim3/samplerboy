@@ -4,6 +4,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 
 int main() {
   namespace fs = std::filesystem;
@@ -69,6 +70,7 @@ int main() {
   project.preferences.preview_audition = 2;
   project.preferences.snap_index = 4;
   project.preferences.follow_playhead = true;
+  project.preferences.combo_audition = 0;
   project.sample_rate = original.sample_rate();
   project.audio = original.samples();
   auto path = dir / "song.samplerboy";
@@ -80,7 +82,24 @@ int main() {
           read.preferences.sequencer_audition == 1 &&
           read.preferences.preview_audition == 2 &&
           read.preferences.snap_index == 4 &&
-          read.preferences.follow_playhead );
+          read.preferences.follow_playhead &&
+          read.preferences.combo_audition == 0 );
+  {
+    std::ifstream input( path, std::ios::binary );
+    std::string legacy( ( std::istreambuf_iterator<char>( input ) ),
+                        std::istreambuf_iterator<char>() );
+    const std::string header = "SAMPLERBOY 52\n2 1 2 4 1 0\n";
+    assert( legacy.compare( 0, header.size(), header ) == 0 );
+    legacy.replace( 0, header.size(), "SAMPLERBOY 51\n2 1 2 4 1\n" );
+    const auto legacy_path = dir / "legacy.samplerboy";
+    std::ofstream output( legacy_path, std::ios::binary );
+    output.write( legacy.data(),
+                  static_cast<std::streamsize>( legacy.size() ) );
+    output.close();
+    Project legacy_read;
+    assert( read_project( legacy_path, legacy_read, error ) );
+    assert( legacy_read.preferences.combo_audition == 2 );
+  }
   assert( read.sound.gain_db == 4 );
   assert( read.sound.pan == 40 && read.sound.chop_parameters[0].pan == -55 );
   assert( read.sound.chop_parameters[0].gain_db == -5 );
@@ -92,6 +111,7 @@ int main() {
   effects.preferences.preview_audition = 1;
   effects.preferences.snap_index = 6;
   effects.preferences.follow_playhead = true;
+  effects.preferences.combo_audition = 2;
   effects.track_gains = { 0, -6 };
   effects.track_pans = { -100, 75 };
   effects.master_pan = -25;
@@ -132,7 +152,8 @@ int main() {
           restored_effects.preferences.sequencer_audition == 2 &&
           restored_effects.preferences.preview_audition == 1 &&
           restored_effects.preferences.snap_index == 6 &&
-          restored_effects.preferences.follow_playhead );
+          restored_effects.preferences.follow_playhead &&
+          restored_effects.preferences.combo_audition == 2 );
   assert( restored_effects.selected == 1 &&
           restored_effects.soundmakers.size() == 2 &&
           restored_effects.soundmakers[1].sound.active_sequence == 1 &&

@@ -97,12 +97,8 @@ bool SamplerSoundmaker::apply_state( const SoundState & state ) {
   }
   _chop_parameters = state.chop_parameters;
   _combo_chops = state.combo_chops;
-  if ( !state.combo_chops_present ) {
-    _combo_chops.fill( -1 );
-    for ( size_t pad = 0; pad < _combo_chops.size() && pad < _chops.size();
-          ++pad )
-      _combo_chops[pad] = static_cast<int>( pad );
-  }
+  if ( !state.combo_chops_present )
+    reset_combo_map();
   if ( _chop_parameters.empty() )
     _chop_parameters.resize(
       _chops.size(),
@@ -806,6 +802,22 @@ SamplerSoundmaker SamplerSoundmaker::extract_current_range() const {
   extracted.set_polyphonic( extracted_polyphonic );
   return extracted;
 }
+bool SamplerSoundmaker::combo_map_is_default() const {
+  for ( size_t pad = 0; pad < _combo_chops.size(); ++pad ) {
+    const int expected = pad < _chops.size() ? static_cast<int>( pad ) : -1;
+    if ( _combo_chops[pad] != expected )
+      return false;
+  }
+  return true;
+}
+
+void SamplerSoundmaker::reset_combo_map() {
+  _combo_chops.fill( -1 );
+  for ( size_t pad = 0; pad < _combo_chops.size() && pad < _chops.size();
+        ++pad )
+    _combo_chops[pad] = static_cast<int>( pad );
+}
+
 void SamplerSoundmaker::set_chops( std::vector<SampleRegion> regions ) {
   if ( _chop_index || regions.empty() )
     return;
@@ -821,10 +833,7 @@ void SamplerSoundmaker::set_chops( std::vector<SampleRegion> regions ) {
       _main_stretch_algorithm, _main_stretch_percent, _main_stretch_beats,
       _main_attack_ms, _main_release_ms, _main_gain_db, _main_tone,
       _main_loop_point, _main_loop_mode, _main_reverse, _main_pan } );
-  _combo_chops.fill( -1 );
-  for ( size_t pad = 0; pad < _combo_chops.size() && pad < _chops.size();
-        ++pad )
-    _combo_chops[pad] = static_cast<int>( pad );
+  reset_combo_map();
   sync_inherited_chop_settings();
 }
 bool SamplerSoundmaker::replace_chop( size_t index,
@@ -838,6 +847,7 @@ bool SamplerSoundmaker::replace_chop( size_t index,
          region.second > original.second )
       return false;
 
+  const bool default_map = combo_map_is_default();
   const size_t added_rows = regions.size() - 1;
   for ( int & chop : _combo_chops )
     if ( chop > static_cast<int>( index ) )
@@ -868,6 +878,8 @@ bool SamplerSoundmaker::replace_chop( size_t index,
 
   _chops.erase( _chops.begin() + index );
   _chops.insert( _chops.begin() + index, regions.begin(), regions.end() );
+  if ( default_map )
+    reset_combo_map();
   _chop_generations.erase( _chop_generations.begin() + index );
   _chop_generations.insert( _chop_generations.begin() + index, regions.size(),
                             child_generation );
@@ -923,6 +935,7 @@ size_t SamplerSoundmaker::chop_display_index( size_t chop ) const {
 bool SamplerSoundmaker::delete_chop( size_t index ) {
   if ( index >= _chops.size() )
     return false;
+  const bool default_map = combo_map_is_default();
   for ( int & chop : _combo_chops ) {
     if ( chop == static_cast<int>( index ) )
       chop = -1;
@@ -930,6 +943,8 @@ bool SamplerSoundmaker::delete_chop( size_t index ) {
       --chop;
   }
   _chops.erase( _chops.begin() + index );
+  if ( default_map )
+    reset_combo_map();
   _chop_generations.erase( _chop_generations.begin() + index );
   _chop_display_order.erase( std::remove( _chop_display_order.begin(),
                                           _chop_display_order.end(), index ),
@@ -1017,7 +1032,10 @@ bool SamplerSoundmaker::add_chops(
   for ( const auto & region : regions )
     if ( region.first >= region.second || region.second > frames() )
       return false;
+  const bool default_map = combo_map_is_default();
   _chops.insert( _chops.end(), regions.begin(), regions.end() );
+  if ( default_map )
+    reset_combo_map();
   _chop_generations.insert( _chop_generations.end(), regions.size(), 1 );
   for ( size_t index = _chop_display_order.size(); index < _chops.size();
         ++index )

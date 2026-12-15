@@ -90,7 +90,11 @@ void Application::handle_page_menu_input( const InputState & controls,
       menu_editing = false;
     }
   } else if ( navigation.page() == Page::ComboPads ) {
-    if ( confirm ) {
+    menu_item = std::clamp( menu_item, 0, 1 );
+    const bool was_editing = menu_editing;
+    select_menu_item( menu_item, menu_editing, 1, up || repeat_up,
+                      down || repeat_down, confirm );
+    if ( confirm && !was_editing && menu_item == 1 ) {
       if ( soundmaker_gated_target ) {
         lock();
         soundmaker_gated_target->stop_audition();
@@ -103,6 +107,17 @@ void Application::handle_page_menu_input( const InputState & controls,
       menu = Menu::None;
       menu_item = 0;
       menu_editing = false;
+    } else if ( menu_item == 0 && menu_editing &&
+                ( left || right || repeat_left || repeat_right ) ) {
+      combo_audition =
+        ( combo_audition + ( right || repeat_right ? 1 : 2 ) ) % 3;
+      if ( soundmaker_gated_target ) {
+        lock();
+        soundmaker_gated_target->stop_audition();
+        unlock();
+        soundmaker_gated_target = nullptr;
+        combo_gated_faces = 0;
+      }
     }
   } else if ( navigation.page() == Page::ComboMap ) {
     if ( confirm ) {

@@ -25,6 +25,23 @@ checkout. Samplerboy does not distribute kernel binaries. Review the upstream
 tools before running them as root. They change the USB device role and audio
 routing temporarily.
 
+## Taskfile deployment
+
+Build the ARM64 executable using the [README](../README.md) instructions, then
+from PowerShell in the project directory run the following with your Brick's
+SSH address:
+
+```powershell
+task deploy-brick-phone BRICK_IP=192.168.1.42
+```
+
+The task checks the kernel, fetches the pinned upstream tools, copies the
+existing ARM64 build and launchers, and installs the USB tools. It requires
+working `git`, `ssh`, and `scp` commands and root SSH access to the Brick.
+Use `task --dry deploy-brick-phone BRICK_IP=192.168.1.42` to preview the commands.
+The task does not build the ARM64 executable. Rebuild it in the ARM64 chroot
+after code changes before deploying. The manual steps below are an alternative.
+
 1. On a computer, obtain the upstream checkout at the commit above and copy it
    to the Brick, for example through the KNULLI SHARE network share. Git can
    check out the commit with `git checkout 72965048b550caeb13cceff7befa7624ea30fac7`.

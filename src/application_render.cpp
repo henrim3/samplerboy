@@ -62,6 +62,7 @@ void Application::draw_frame( SequenceView sequence ) {
   screen_state.preview_gated = preview_gated;
   screen_state.soundmaker_one_shot = soundmaker_one_shot;
   screen_state.soundmaker_gated = soundmaker_gated;
+  screen_state.combo_audition = combo_audition;
   screen_state.sequence_row_height = sequence_row_height;
   screen_state.chop_grid_cursor = chop_grid_cursor;
   const size_t combo_address =

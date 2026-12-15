@@ -11,6 +11,7 @@
 
 Project Application::snapshot_project() {
   Project project;
+  project.preferences.combo_audition = combo_audition;
   project.preferences.soundmaker_audition = soundmaker_gated      ? 2
                                             : soundmaker_one_shot ? 1
                                                                   : 0;

@@ -117,29 +117,18 @@ void Application::handle_combo_pads_input( const InputState & controls,
         positions.begin(), positions.end(), [&]( size_t position ) {
           return position >= region.first && position < region.second;
         } );
-      if ( soundmaker_gated ) {
+      if ( combo_audition == 2 ) {
         sound.press();
         soundmaker_gated_target = &sound;
         combo_gated_faces |=
           static_cast<std::uint8_t>( 1u << controls.combo_face );
-      } else if ( soundmaker_one_shot || !playing_selected )
+      } else if ( combo_audition == 1 || !playing_selected )
         sound.press();
       else
         sound.stop_audition();
       unlock();
     }
     return;
-  }
-  if ( controls.combo_up && soundmaker_gated_target == &sound &&
-       controls.combo_face >= 0 ) {
-    combo_gated_faces &= static_cast<std::uint8_t>(
-      ~( 1u << static_cast<unsigned>( controls.combo_face ) ) );
-    if ( !combo_gated_faces ) {
-      lock();
-      sound.stop_audition();
-      unlock();
-      soundmaker_gated_target = nullptr;
-    }
   }
   if ( controls.y && controls.combo_direction < 0 ) {
     if ( soundmaker_gated_target == &sound ) {
@@ -248,10 +237,10 @@ void Application::handle_combo_chop_picker_input( const InputState & controls,
       std::any_of( positions.begin(), positions.end(), [&]( size_t position ) {
         return position >= region.first && position < region.second;
       } );
-    if ( soundmaker_gated ) {
+    if ( combo_audition == 2 ) {
       sound.press();
       soundmaker_gated_target = &sound;
-    } else if ( soundmaker_one_shot || !playing_selected )
+    } else if ( combo_audition == 1 || !playing_selected )
       sound.press();
     else
       sound.stop_audition();

@@ -512,6 +512,7 @@ void Application::handle_file_explorer_input( const InputState & controls,
             project_name = path.stem().u8string();
             soundmaker_one_shot = project.preferences.soundmaker_audition == 1;
             soundmaker_gated = project.preferences.soundmaker_audition == 2;
+            combo_audition = project.preferences.combo_audition;
             sequencer_one_shot = project.preferences.sequencer_audition == 1;
             gated_audition = project.preferences.sequencer_audition == 2;
             preview_one_shot = project.preferences.preview_audition == 1;

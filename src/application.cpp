@@ -341,7 +341,9 @@ int Application::run() {
           unlock();
         }
       }
-      const bool release = controls.released;
+      const bool release =
+        controls.released ||
+        ( navigation.page() == Page::ComboPads && controls.combo_up );
       if ( release ) {
         if ( navigation.page() == Page::ComboPads && controls.combo_up &&
              soundmaker_gated_target ) {

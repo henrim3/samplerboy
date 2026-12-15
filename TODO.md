@@ -15,5 +15,4 @@
 - add select samples page to multisampler
 - fix file explorer waveform/playhead colors
 - fix default combo pads
-- give combo pads pages their own audition settings
 - fix marquee left

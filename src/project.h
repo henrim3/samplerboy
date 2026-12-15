@@ -53,6 +53,7 @@ struct Project {
     int soundmaker_audition = 0, sequencer_audition = 0, preview_audition = 0,
         snap_index = 2;
     bool follow_playhead = false;
+    int combo_audition = 0;
   } preferences;
 
   const std::vector<float> & audio_samples() const {
