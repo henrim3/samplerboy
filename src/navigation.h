@@ -27,19 +27,21 @@ enum class Page {
   Maximizer,
   Reverb,
   FileExplorer,
-  Bounce
+  Bounce,
+  PhoneSample
 };
 
 const char * page_title( Page page );
 
-inline constexpr std::array<Page, 21> global_pages{
+inline constexpr std::array<Page, 22> global_pages{
   Page::Soundmaker,     Page::ChopGrid,      Page::MultiSamplerGrid,
   Page::Chop,           Page::ChopSelection, Page::TimeStretch,
   Page::Sequencer,      Page::EffectsMixer,  Page::TrackEffects,
   Page::EffectSelector, Page::Limiter,       Page::Compressor,
   Page::Equalizer,      Page::Sidechain,     Page::Drive,
   Page::Clipper,        Page::Maximizer,     Page::Reverb,
-  Page::FileExplorer,   Page::Bounce,        Page::Startup };
+  Page::FileExplorer,   Page::Bounce,        Page::PhoneSample,
+  Page::Startup };
 
 class Navigation {
 public:

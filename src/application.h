@@ -11,6 +11,7 @@
 #include "mixer.h"
 #include "name_keyboard.h"
 #include "navigation.h"
+#include "phone_capture.h"
 #include "project.h"
 #include "sampler_soundmaker.h"
 #include "screen_renderer.h"
@@ -43,6 +44,8 @@ private:
   void handle_combo_chop_picker_input( const InputState & controls,
                                        Soundmaker & current );
   void handle_bounce_input( const InputState & controls );
+  void handle_phone_input( const InputState & controls );
+  void update_phone_capture();
   void handle_effects_input( const InputState & controls );
   void handle_sequencer_input( const InputState & controls,
                                Soundmaker & current );
@@ -141,6 +144,10 @@ private:
   WaveformView view;
   WaveformView preview_view;
   InputMapper input_mapper;
+  PhoneCapture phone_capture;
+  PhoneTake phone_take;
+  std::string phone_error;
+  bool phone_attempted = false;
 
   bool running = true, popup = false, editing = false;
   bool effect_reorder_chord = false, multisampler_reorder_chord = false;

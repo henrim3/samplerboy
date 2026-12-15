@@ -21,8 +21,17 @@ void Application::handle_page_menu_input( const InputState & controls,
   auto & mixer = *tracks.tracks[0];
   AudioSoundmaker & sound = timeline;
   AudioSoundmaker & edit_sound = current.edit_sound();
-  if ( navigation.page() == Page::ChopGrid ||
-       navigation.page() == Page::MultiSamplerGrid ) {
+  if ( navigation.page() == Page::PhoneSample ) {
+    if ( confirm ) {
+      phone_take.stop();
+      phone_capture.close();
+      phone_attempted = false;
+      menu = Menu::None;
+      menu_item = 0;
+      menu_editing = false;
+    }
+  } else if ( navigation.page() == Page::ChopGrid ||
+              navigation.page() == Page::MultiSamplerGrid ) {
     const int mode = soundmaker_gated ? 2 : soundmaker_one_shot ? 1 : 0;
     const bool randomized = navigation.page() == Page::ChopGrid &&
                             sampler_sound.chop_display_order_randomized();

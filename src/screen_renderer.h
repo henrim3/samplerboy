@@ -165,6 +165,10 @@ struct ScreenState {
   bool switcher_visible = false;
   std::vector<std::string> soundmaker_options;
   std::vector<size_t> multisampler_play_positions;
+  bool phone_connected = false, phone_recording = false;
+  float phone_peak = 0;
+  size_t phone_frames = 0;
+  std::string phone_error;
 };
 
 class ScreenRenderer {

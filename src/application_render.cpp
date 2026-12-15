@@ -48,6 +48,11 @@ void Application::draw_frame( SequenceView sequence ) {
                             effect_editors,
                             mixer_levels };
   screen_state.play_indicator_visible = ( SDL_GetTicks() / 500 ) % 2 == 0;
+  screen_state.phone_connected = phone_capture.is_open();
+  screen_state.phone_recording = phone_take.recording();
+  screen_state.phone_peak = phone_take.peak();
+  screen_state.phone_frames = phone_take.frames();
+  screen_state.phone_error = phone_error;
   screen_state.autosave = settings.autosave;
   screen_state.sequencer_menu_section = sequencer_menu_section;
   screen_state.soundmaker_menu_section = soundmaker_menu_section;

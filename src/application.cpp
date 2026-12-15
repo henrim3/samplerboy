@@ -123,6 +123,7 @@ int Application::run() {
   autosave_last_change = autosave_last_write = SDL_GetTicks();
 
   while ( running ) {
+    update_phone_capture();
     size_t repeat_count = 0;
     auto repeat_events = input_mapper.repeats( SDL_GetTicks(), repeat_count );
     for ( size_t i = 0; i < repeat_count; ++i )
@@ -373,7 +374,8 @@ int Application::run() {
           preview_full_playback = false;
           preview_gated_held = false;
         }
-        if ( preview_stream && ( navigation.page() != Page::FileExplorer ||
+        if ( preview_stream && ( ( navigation.page() != Page::FileExplorer &&
+                                   navigation.page() != Page::PhoneSample ) ||
                                  sdl_window_focus_lost( event ) ||
                                  event.type == SDL_EVENT_GAMEPAD_REMOVED ) ) {
           SDL_LockAudioDevice( preview_stream );
@@ -576,6 +578,8 @@ int Application::run() {
         handle_effects_input( controls );
       } else if ( navigation.page() == Page::Startup ) {
         handle_startup_input( controls );
+      } else if ( navigation.page() == Page::PhoneSample ) {
+        handle_phone_input( controls );
       } else if ( navigation.page() == Page::FileExplorer ) {
         handle_file_explorer_input( controls, current );
       } else if ( navigation.page() == Page::Chop ) {

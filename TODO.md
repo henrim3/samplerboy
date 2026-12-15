@@ -10,7 +10,10 @@
 - add chop note labelling
 - add sample finder
 - per chop mute group
-- add waveforms to grids
 - stop audio file preview on load
 - remove play/stop indicator and functionalilty from pages where it doesn't make sense
 - add select samples page to multisampler
+- fix file explorer waveform/playhead colors
+- fix default combo pads
+- give combo pads pages their own audition settings
+- fix marquee left

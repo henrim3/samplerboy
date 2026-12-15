@@ -2,6 +2,10 @@
 
 A small SDL2 application for a TrimUI Brick running Knulli. It includes sampler soundmakers, a sequencer, and a mixer.
 
+Experimental USB phone recording is available through the optional KNULLI
+launcher. See [USB phone sampling](docs/usb-phone-sampling.md) for setup,
+controls, and hardware compatibility checks.
+
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the planned application structure, screens, audio engine, simulation, and open design decisions.
 
 ## Desktop build on Windows

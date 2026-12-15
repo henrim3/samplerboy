@@ -488,7 +488,8 @@ void ScreenRenderer::draw(
                 soundmaker_gated, play_indicator_visible,
                 sequencer_menu_section, soundmaker_menu_section,
                 reverb_settings, switcher_visible, soundmaker_options,
-                multisampler_play_positions] = state;
+                multisampler_play_positions, phone_connected, phone_recording,
+                phone_peak, phone_frames, phone_error] = state;
   static_cast<void>( multisampler_play_positions );
   if ( navigation.page() == Page::Chop && sampler &&
        chop_mode != ChopMode::Lazy && !lazy_chop_edit ) {
@@ -633,6 +634,26 @@ void ScreenRenderer::draw(
         "Quit" );
     if ( show_controls )
       line( 164, "Up/Down: Choose  A: Select" );
+  } else if ( navigation.page() == Page::PhoneSample ) {
+    line( 8, "USB Phone Sample" );
+    line( 38, state.phone_connected ? "UAC2 input ready"
+                                    : "UAC2 input unavailable" );
+    line( 60, state.phone_recording ? "Recording" : "Ready" );
+    line( 82, "Take: " + std::to_string( state.phone_frames / 48000 ) +
+                " s / 120 s" );
+    line( 108, "Input level" );
+    const int bars =
+      std::clamp( static_cast<int>( state.phone_peak * 32 ), 0, 32 );
+    line( 130, std::string( bars, '|' ) + std::string( 32 - bars, '.' ) );
+    if ( !state.phone_error.empty() ) {
+      line( 160, state.phone_error );
+      if ( state.phone_error.size() > 39 )
+        line( 174, state.phone_error.substr( 39 ) );
+    }
+    if ( show_controls ) {
+      line( 200, "A: Connect / Record / Stop" );
+      line( 220, "X: Listen   Y: Create sampler   B: Back" );
+    }
   } else if ( navigation.page() == Page::FileExplorer ) {
     line( 4, "File Explorer   (" + std::to_string( explorer.tab_index() ) +
                "/" + std::to_string( explorer.tab_count() ) + ")" );
@@ -980,6 +1001,9 @@ void ScreenRenderer::draw(
       } else if ( navigation.page() == Page::ComboMap ) {
         settings_menu( renderer, { "Back to Combo Pads" }, menu_item, 0,
                        menu_editing, show_controls );
+      } else if ( navigation.page() == Page::PhoneSample ) {
+        settings_menu( renderer, { "Reconnect input" }, menu_item, 0, false,
+                       show_controls );
       } else if ( navigation.page() == Page::FileExplorer ) {
         const char * names[] = { "Alphabetical", "Created", "Updated",
                                  "Random" };

@@ -34,10 +34,10 @@ endif()
 find_library(SDL2_GFX_LIBRARY NAMES SDL2_gfx SDL2_gfx-1.0 SDL2_gfx-static REQUIRED)
 find_path(SDL2_GFX_INCLUDE_DIR SDL2_gfxPrimitives.h PATH_SUFFIXES SDL2 REQUIRED)
 
-add_library(navigation src/navigation.cpp src/file_explorer.cpp src/audio_soundmaker.cpp src/time_stretch.cpp src/sampler_soundmaker.cpp src/multisampler_soundmaker.cpp src/chromatic_soundmaker.cpp src/load_wav.cpp src/project.cpp src/mixer.cpp src/tracks.cpp src/chop_marker_editor.cpp)
+add_library(navigation src/navigation.cpp src/file_explorer.cpp src/audio_soundmaker.cpp src/time_stretch.cpp src/sampler_soundmaker.cpp src/multisampler_soundmaker.cpp src/chromatic_soundmaker.cpp src/load_wav.cpp src/project.cpp src/mixer.cpp src/tracks.cpp src/chop_marker_editor.cpp src/phone_capture.cpp)
 target_compile_features(navigation PUBLIC cxx_std_17)
 target_include_directories(navigation PUBLIC src ${SDL2_GFX_INCLUDE_DIR})
-target_link_libraries(navigation PUBLIC ${SAMPLERBOY_SDL_TARGET} ${SDL2_GFX_LIBRARY})
+target_link_libraries(navigation PUBLIC ${SAMPLERBOY_SDL_TARGET} ${SDL2_GFX_LIBRARY} ${CMAKE_DL_LIBS})
 
 add_executable(samplerboy
     src/main.cpp
@@ -53,6 +53,7 @@ add_executable(samplerboy
     src/application_effects.cpp
     src/application_sequencer_input.cpp
     src/application_startup.cpp
+    src/application_phone.cpp
     src/application_multisampler_input.cpp
     src/application_stretch.cpp
     src/application_stretch_input.cpp
@@ -69,6 +70,9 @@ target_link_libraries(samplerboy PRIVATE navigation)
 
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(phone_capture_test tests/phone_capture_test.cpp)
+    target_link_libraries(phone_capture_test PRIVATE navigation)
+    add_test(NAME phone_capture COMMAND phone_capture_test)
     add_executable(navigation_test tests/navigation_test.cpp)
     target_link_libraries(navigation_test PRIVATE navigation)
     add_test(NAME simulator_navigation COMMAND navigation_test)

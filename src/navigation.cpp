@@ -75,6 +75,8 @@ const char * page_title( Page page ) {
       return "File Explorer";
     case Page::Bounce:
       return "Bounce";
+    case Page::PhoneSample:
+      return "USB Phone Sample";
   }
   return "";
 }
