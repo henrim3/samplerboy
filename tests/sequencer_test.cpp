@@ -312,6 +312,26 @@ int main() {
   assert( !translate_sequence_events( translation, selection, 0, 2 ) );
   assert( translation.event_length( 0, 4 ) == 2 );
 
+  AudioSoundmaker marquee_sound;
+  assert( marquee_sound.place_event( 0, 4 ) );
+  assert( marquee_sound.place_event( 0, 8 ) );
+  assert( marquee_sound.place_event( 0, 12 ) );
+  const auto left_bounds = sequence_marquee_bounds( 2, 8, 0, 4, 4 );
+  assert( left_bounds.first_row == 0 && left_bounds.last_row == 2 &&
+          left_bounds.first_column == 4 && left_bounds.end_column == 12 );
+  const auto left_selection = sequence_events_in_region(
+    marquee_sound, 0, 0, left_bounds.first_column, left_bounds.end_column );
+  assert( left_selection.size() == 2 && left_selection[0].second == 4 &&
+          left_selection[1].second == 8 );
+  const auto vertical_bounds = sequence_marquee_bounds( 2, 8, 0, 8, 4 );
+  assert( vertical_bounds.first_column == 8 &&
+          vertical_bounds.end_column == 12 );
+  const auto right_bounds = sequence_marquee_bounds( 0, 4, 2, 8, 4 );
+  assert( right_bounds.first_column == 4 && right_bounds.end_column == 8 );
+  const auto edge_bounds =
+    sequence_marquee_bounds( 0, AudioSoundmaker::sequence_length - 1, 0, 0, 4 );
+  assert( edge_bounds.end_column == AudioSoundmaker::sequence_length );
+
   AudioSoundmaker audio;
   audio.adjust_tempo( 32 );
   audio.set_samples( { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 } );

@@ -150,6 +150,23 @@ translate_sequence_events( AudioSoundmaker & sound,
   return true;
 }
 
+struct SequenceMarqueeBounds {
+  size_t first_row, last_row, first_column, end_column;
+};
+
+inline SequenceMarqueeBounds sequence_marquee_bounds( size_t origin_row,
+                                                      size_t origin_column,
+                                                      size_t row, size_t column,
+                                                      size_t snap ) {
+  const size_t end =
+    column <= origin_column
+      ? origin_column +
+          std::min( snap, AudioSoundmaker::sequence_length - origin_column )
+      : column;
+  return { std::min( origin_row, row ), std::max( origin_row, row ),
+           std::min( origin_column, column ), end };
+}
+
 inline std::vector<std::pair<size_t, size_t>>
 sequence_events_in_region( const AudioSoundmaker & sound, size_t first_row,
                            size_t last_row, size_t first_column,

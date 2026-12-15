@@ -245,19 +245,15 @@ void draw_sequencer_screen( SDL_Renderer * renderer, const ScreenState & state,
     draw_contrasting_cursor( renderer, cursor );
   }
   if ( state.sequence.marquee ) {
-    const size_t marquee_first_row =
-      std::min( state.sequence.marquee_row, state.sequence_row );
-    const size_t marquee_last_row =
-      std::max( state.sequence.marquee_row, state.sequence_row );
-    const size_t marquee_first_column =
-      std::min( state.sequence.marquee_column, state.sequence_column );
-    const size_t marquee_last_column =
-      std::max( state.sequence.marquee_column, state.sequence_column );
-    const size_t first_row = std::max( marquee_first_row, first );
-    const size_t last_row = std::min( marquee_last_row, first + visible - 1 );
-    const size_t first_column = std::max( marquee_first_column, first_col );
+    const auto bounds = sequence_marquee_bounds(
+      state.sequence.marquee_row, state.sequence.marquee_column,
+      state.sequence_row, state.sequence_column,
+      snap_options[state.sequence_snap].ticks );
+    const size_t first_row = std::max( bounds.first_row, first );
+    const size_t last_row = std::min( bounds.last_row, first + visible - 1 );
+    const size_t first_column = std::max( bounds.first_column, first_col );
     const size_t last_column =
-      std::min( marquee_last_column, first_col + state.sequence_zoom );
+      std::min( bounds.end_column, first_col + state.sequence_zoom );
     if ( first_row <= last_row && first_column <= last_column ) {
       SDL_FRect box{
         36.0f + static_cast<float>( first_column - first_col ) * cell,

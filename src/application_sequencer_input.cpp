@@ -198,12 +198,12 @@ void Application::handle_sequencer_input( const InputState & controls,
     if ( sequence_marquee || !sequence_selection.empty() ) {
       lock();
       if ( sequence_marquee ) {
-        const size_t first_row = std::min( marquee_row, sequence_row );
-        const size_t last_row = std::max( marquee_row, sequence_row );
-        const size_t first_col = std::min( marquee_column, sequence_column );
-        const size_t last_col = std::max( marquee_column, sequence_column );
-        sequence_selection = sequence_events_in_region(
-          sound, first_row, last_row, first_col, last_col );
+        const auto bounds = sequence_marquee_bounds(
+          marquee_row, marquee_column, sequence_row, sequence_column,
+          snap_options[snap_index].ticks );
+        sequence_selection =
+          sequence_events_in_region( sound, bounds.first_row, bounds.last_row,
+                                     bounds.first_column, bounds.end_column );
       }
       sequence_clipboard.clear();
       if ( !sequence_selection.empty() ) {
@@ -410,12 +410,12 @@ void Application::handle_sequencer_input( const InputState & controls,
       sequence_zoom( zoom_steps, true,
                      sound.sequence_bars() * AudioSoundmaker::ticks_per_bar );
   if ( sequence_marquee ) {
-    const size_t first_row = std::min( marquee_row, sequence_row );
-    const size_t last_row = std::max( marquee_row, sequence_row );
-    const size_t first_col = std::min( marquee_column, sequence_column );
-    const size_t last_col = std::max( marquee_column, sequence_column );
-    sequence_selection = sequence_events_in_region( sound, first_row, last_row,
-                                                    first_col, last_col );
+    const auto bounds = sequence_marquee_bounds(
+      marquee_row, marquee_column, sequence_row, sequence_column,
+      snap_options[snap_index].ticks );
+    sequence_selection =
+      sequence_events_in_region( sound, bounds.first_row, bounds.last_row,
+                                 bounds.first_column, bounds.end_column );
   }
   if ( sequence_note_move && confirm_up ) {
     if ( !sequence_note_moved && !sequence_selection.empty() )

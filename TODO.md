@@ -14,5 +14,3 @@
 - remove play/stop indicator and functionalilty from pages where it doesn't make sense
 - add select samples page to multisampler
 - fix file explorer waveform/playhead colors
-- fix default combo pads
-- fix marquee left
