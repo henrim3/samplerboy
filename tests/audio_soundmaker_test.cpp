@@ -10,6 +10,25 @@
 #include <utility>
 
 int main() {
+  AudioSoundmaker cherry;
+  cherry.set_samples( std::vector<float>( 40 ) );
+  cherry.set_cherry_regions( { { 1, 4 }, { 6, 9 } } );
+  assert( cherry.new_cherry_regions() == cherry.cherry_regions() );
+  cherry.mark_cherry_regions_output();
+  assert( cherry.new_cherry_regions().empty() );
+  cherry.set_cherry_regions( { { 1, 5 }, { 6, 9 }, { 12, 15 }, { 12, 15 } } );
+  const std::vector<SampleRegion> changed{ { 1, 5 }, { 12, 15 } };
+  assert( cherry.new_cherry_regions() == changed );
+  AudioSoundmaker restored_cherry;
+  restored_cherry.share_samples( cherry );
+  assert( restored_cherry.apply_state( cherry.state() ) );
+  assert( restored_cherry.new_cherry_regions() == changed );
+  cherry.mark_cherry_regions_output();
+  cherry.set_cherry_regions( { { 6, 9 } } );
+  assert( cherry.new_cherry_regions().empty() );
+  cherry.set_samples( std::vector<float>( 40 ) );
+  cherry.set_cherry_regions( { { 6, 9 } } );
+  assert( cherry.new_cherry_regions() == cherry.cherry_regions() );
   AudioSoundmaker sequences;
   assert( sequences.sequence_count() == 1 );
   assert( !sequences.delete_sequence() );

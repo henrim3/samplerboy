@@ -80,7 +80,7 @@ bool valid_project_name( const std::string & name ) {
 
 static void write_single( std::ostream & out, const Project & project ) {
   const auto & s = project.sound;
-  out << "SAMPLERBOY 50\n"
+  out << "SAMPLERBOY 51\n"
       << project.preferences.soundmaker_audition << ' '
       << project.preferences.sequencer_audition << ' '
       << project.preferences.preview_audition << ' '
@@ -99,6 +99,9 @@ static void write_single( std::ostream & out, const Project & project ) {
       << s.reverse << ' ' << s.pan << '\n'
       << s.cherry_regions.size() << '\n';
   for ( const auto & region : s.cherry_regions )
+    out << region.first << ' ' << region.second << '\n';
+  out << s.cherry_output_regions.size() << '\n';
+  for ( const auto & region : s.cherry_output_regions )
     out << region.first << ' ' << region.second << '\n';
   out << s.chops.size() << '\n';
   for ( const auto & chop : s.chops )
@@ -449,7 +452,7 @@ bool save_project( const std::filesystem::path & path, const Project & project,
     return false;
   }
   if ( project.multi ) {
-    out << "SAMPLERBOY 50\n"
+    out << "SAMPLERBOY 51\n"
         << project.preferences.soundmaker_audition << ' '
         << project.preferences.sequencer_audition << ' '
         << project.preferences.preview_audition << ' '
@@ -678,7 +681,7 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
   };
   if ( !( in >> magic >> version ) || magic != "SAMPLERBOY" )
     return fail();
-  if ( version > 50 ) {
+  if ( version > 51 ) {
     error = "Project was saved by a newer version";
     return false;
   }
@@ -1016,7 +1019,7 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
          version != 27 && version != 28 && version != 34 && version != 35 &&
          version != 36 && version != 42 && version != 43 && version != 44 &&
          version != 45 && version != 46 && version != 47 && version != 48 &&
-         version != 49 && version != 50 ) ||
+         version != 49 && version != 50 && version != 51 ) ||
        !( in >> std::quoted( sample ) ) || sample.size() > 32768 ||
        !( in >> sampler ) ||
        ( version >= 12 && !( in >> candidate.multisampler ) ) ||
@@ -1124,6 +1127,15 @@ static bool read_stream( std::istream & in, std::uintmax_t bytes,
     candidate.sound.cherry_regions.resize( count );
     for ( auto & region : candidate.sound.cherry_regions )
       if ( !( in >> region.first >> region.second ) )
+        return fail();
+  }
+  if ( version >= 51 ) {
+    if ( !( in >> count ) || count > 4096 )
+      return fail();
+    candidate.sound.cherry_output_regions.resize( count );
+    for ( auto & region : candidate.sound.cherry_output_regions )
+      if ( !( in >> region.first >> region.second ) ||
+           region.first >= region.second )
         return fail();
   }
   if ( candidate.track_db < -60 || candidate.track_db > 12 ||

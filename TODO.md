@@ -10,9 +10,7 @@
 - add chop note labelling
 - add sample finder
 - per chop mute group
-- add ability to cherry pick multiple times, make sure you only output new regions
 - add waveforms to grids
 - stop audio file preview on load
 - remove play/stop indicator and functionalilty from pages where it doesn't make sense
 - add select samples page to multisampler
-- fix waveform view when adjusting start/end points of linked chops

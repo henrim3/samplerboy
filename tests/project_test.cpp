@@ -56,6 +56,8 @@ int main() {
   original.adjust_tempo( 17 );
   original.adjust_sequence_bars( -2 );
   original.toggle_gate();
+  original.set_cherry_regions( { { 0, 3 } } );
+  original.mark_cherry_regions_output();
   original.set_cherry_regions( { { 0, 3 }, { 3, 4 } } );
   assert( original.place_event( 1, 12 ) );
   original.resize_event( 1, 12, 8 );
@@ -243,6 +245,8 @@ int main() {
   assert( restored.chop_link() && old_valid.sound.chop_link );
   assert( restored.cherry_regions().size() == 2 );
   assert( restored.cherry_regions()[1].first == 3 );
+  const std::vector<SampleRegion> pending_cherries{ { 3, 4 } };
+  assert( restored.new_cherry_regions() == pending_cherries );
   assert( restored.stretch_mode() == StretchMode::Off );
   assert( restored.stretch_algorithm() == StretchAlgorithm::Granular );
   assert( restored.stretch_percent() == 125 );

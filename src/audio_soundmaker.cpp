@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <set>
 #include <utility>
 
 static std::atomic<std::uint64_t> next_sample_generation{ 2 };
@@ -19,6 +20,16 @@ static double tone_filter_alpha( int tone, int rate ) {
                                  : 20.0 * std::pow( 8000.0 / 20.0, amount );
   const double pole = std::exp( -6.283185307179586 * cutoff / rate );
   return tone < 0 ? 1.0 - pole : pole;
+}
+
+std::vector<SampleRegion> AudioSoundmaker::new_cherry_regions() const {
+  std::set<SampleRegion> seen( _cherry_output_regions.begin(),
+                               _cherry_output_regions.end() );
+  std::vector<SampleRegion> result;
+  for ( const auto & region : _cherry_regions )
+    if ( seen.insert( region ).second )
+      result.push_back( region );
+  return result;
 }
 
 SoundState AudioSoundmaker::state() const {
@@ -47,6 +58,7 @@ SoundState AudioSoundmaker::state() const {
   result.sequences = _sequences;
   result.active_sequence = _active_sequence;
   result.cherry_regions = _cherry_regions;
+  result.cherry_output_regions = _cherry_output_regions;
   return result;
 }
 bool AudioSoundmaker::apply_state( const SoundState & state ) {
@@ -73,9 +85,13 @@ bool AudioSoundmaker::apply_state( const SoundState & state ) {
          state.sample_rate_reduction != 4000 &&
          state.sample_rate_reduction != 2000 ) )
     return false;
-  if ( state.cherry_regions.size() > 4096 )
+  if ( state.cherry_regions.size() > 4096 ||
+       state.cherry_output_regions.size() > 4096 )
     return false;
   for ( const auto & region : state.cherry_regions )
+    if ( region.first >= region.second || region.second > frames() )
+      return false;
+  for ( const auto & region : state.cherry_output_regions )
     if ( region.first >= region.second || region.second > frames() )
       return false;
   const size_t rows =
@@ -133,6 +149,7 @@ bool AudioSoundmaker::apply_state( const SoundState & state ) {
   _sequences = sequences;
   _active_sequence = state.active_sequence;
   _cherry_regions = state.cherry_regions;
+  _cherry_output_regions = state.cherry_output_regions;
   _transport = _playing = _trigger_step = false;
   _event_ticks = _phase = _sequence_step = 0;
   _count_in_remaining = 0;
@@ -146,6 +163,7 @@ void AudioSoundmaker::set_samples( std::vector<float> samples ) {
   _sequences = { SequenceEvents{} };
   _active_sequence = 0;
   _cherry_regions.clear();
+  _cherry_output_regions.clear();
   _transport = false;
   _count_in_remaining = 0;
   _phase = 0;
@@ -179,6 +197,7 @@ void AudioSoundmaker::share_samples( const AudioSoundmaker & other ) {
   _sequences = { SequenceEvents{} };
   _active_sequence = 0;
   _cherry_regions.clear();
+  _cherry_output_regions.clear();
   _transport = false;
   _count_in_remaining = 0;
   _phase = 0;

@@ -92,12 +92,12 @@ bool Application::handle_soundmaker_input( const InputState & controls,
         }
       } else if ( confirm ) {
         if ( cherry_menu_item == create_item && !cherry_regions.empty() ) {
-          std::vector<std::unique_ptr<Soundmaker>> created;
-          if ( cherry_create_chops &&
-               cherry_regions.size() > max_sampler_chops ) {
-            message = "Chops are limited to 128";
+          const auto output_regions = sound.new_cherry_regions();
+          if ( output_regions.empty() ) {
+            message = "No new or modified regions";
             return true;
           }
+          std::vector<std::unique_ptr<Soundmaker>> created;
           if ( cherry_create_chops ) {
             if ( !current.is_sampler ) {
               message = "Select a Sampler to apply chops";
@@ -107,8 +107,23 @@ bool Application::handle_soundmaker_input( const InputState & controls,
               message = "Return to the main range to apply chops";
               return true;
             }
+            const bool append =
+              sound.has_cherry_output() && current.sampler.chop_count() != 0;
+            const size_t existing = append ? current.sampler.chop_count() : 0;
+            if ( output_regions.size() > max_sampler_chops - existing ) {
+              message = "Chops are limited to 128";
+              return true;
+            }
             lock();
-            current.sampler.set_chops( cherry_regions );
+            if ( append ) {
+              if ( !current.sampler.add_chops( output_regions ) ) {
+                unlock();
+                message = "Could not append chops";
+                return true;
+              }
+            } else
+              current.sampler.set_chops( output_regions );
+            sound.mark_cherry_regions_output();
             unlock();
             chop_selection.clear();
             cherry_pick = cherry_menu = cherry_menu_editing = false;
@@ -126,7 +141,7 @@ bool Application::handle_soundmaker_input( const InputState & controls,
               if ( existing->is_sampler )
                 ++sampler_number;
             const size_t sampler_group = tracks.next_sampler_group();
-            for ( const auto & region : cherry_regions ) {
+            for ( const auto & region : output_regions ) {
               auto maker = std::make_unique<Soundmaker>();
               maker->is_sampler = true;
               maker->track = current.track;
@@ -147,6 +162,7 @@ bool Application::handle_soundmaker_input( const InputState & controls,
           }
           if ( !created.empty() ) {
             lock();
+            sound.mark_cherry_regions_output();
             for ( auto & maker : created )
               tracks.add_soundmaker( std::move( maker ) );
             unlock();
@@ -246,7 +262,10 @@ bool Application::handle_soundmaker_input( const InputState & controls,
         cherry_marker_undo_end = true;
         cherry_marker_undo_region_added = position > cherry_start;
         cherry_marker_undo_region = { cherry_start, position };
-        if ( position > cherry_start ) {
+        if ( position > cherry_start && cherry_regions.size() >= 4096 ) {
+          cherry_marker_undo_region_added = false;
+          message = "Cherry Pick is limited to 4096 regions";
+        } else if ( position > cherry_start ) {
           cherry_regions.emplace_back( cherry_start, position );
           std::sort( cherry_regions.begin(), cherry_regions.end() );
           cherry_selected = static_cast<size_t>(

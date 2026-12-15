@@ -97,6 +97,7 @@ struct SoundState {
   };
   std::vector<ChopParameters> chop_parameters;
   std::vector<SampleRegion> cherry_regions;
+  std::vector<SampleRegion> cherry_output_regions;
 };
 
 class AudioSoundmaker {
@@ -382,6 +383,13 @@ public:
   std::shared_ptr<const std::vector<float>> shared_samples() const {
     return _samples;
   }
+  std::vector<SampleRegion> new_cherry_regions() const;
+  void mark_cherry_regions_output() {
+    _cherry_output_regions = _cherry_regions;
+  }
+  bool has_cherry_output() const {
+    return !_cherry_output_regions.empty();
+  }
   const std::vector<SampleRegion> & cherry_regions() const {
     return _cherry_regions;
   }
@@ -484,6 +492,7 @@ protected:
   std::vector<SequenceEvents> _sequences{ 1 };
   size_t _active_sequence = 0;
   std::vector<SampleRegion> _cherry_regions;
+  std::vector<SampleRegion> _cherry_output_regions;
   bool _transport = false, _trigger_step = false, _metronome = false;
   int _metronome_volume = 100;
   bool _click_downbeat = false;
