@@ -88,7 +88,7 @@ int main() {
     std::ifstream input( path, std::ios::binary );
     std::string legacy( ( std::istreambuf_iterator<char>( input ) ),
                         std::istreambuf_iterator<char>() );
-    const std::string header = "SAMPLERBOY 52\n2 1 2 4 1 0\n";
+    const std::string header = "SAMPLERBOY 53\n2 1 2 4 1 0\n";
     assert( legacy.compare( 0, header.size(), header ) == 0 );
     legacy.replace( 0, header.size(), "SAMPLERBOY 51\n2 1 2 4 1\n" );
     const auto legacy_path = dir / "legacy.samplerboy";
@@ -99,6 +99,28 @@ int main() {
     Project legacy_read;
     assert( read_project( legacy_path, legacy_read, error ) );
     assert( legacy_read.preferences.combo_audition == 2 );
+  }
+  {
+    Project shuffled = project;
+    shuffled.sound.chop_display_order = { 1, 0 };
+    const auto shuffled_path = dir / "shuffled.samplerboy";
+    assert( save_project( shuffled_path, shuffled, error ) );
+    Project current_read;
+    assert( read_project( shuffled_path, current_read, error ) );
+    assert( current_read.sound.combo_chops[0] == 0 );
+    std::ifstream input( shuffled_path, std::ios::binary );
+    std::string legacy( ( std::istreambuf_iterator<char>( input ) ),
+                        std::istreambuf_iterator<char>() );
+    input.close();
+    legacy.replace( 0, std::string( "SAMPLERBOY 53" ).size(), "SAMPLERBOY 52" );
+    std::ofstream output( shuffled_path, std::ios::binary | std::ios::trunc );
+    output.write( legacy.data(),
+                  static_cast<std::streamsize>( legacy.size() ) );
+    output.close();
+    Project migrated;
+    assert( read_project( shuffled_path, migrated, error ) );
+    assert( migrated.sound.combo_chops[0] == 1 );
+    assert( migrated.sound.combo_chops[1] == 0 );
   }
   assert( read.sound.gain_db == 4 );
   assert( read.sound.pan == 40 && read.sound.chop_parameters[0].pan == -55 );

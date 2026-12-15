@@ -135,6 +135,7 @@ public:
 private:
   bool combo_map_is_default() const;
   void reset_combo_map();
+  void set_chop_display_order( std::vector<size_t> order );
   size_t inherited_loop_point( size_t index ) const;
   void sync_inherited_chop_settings();
 
