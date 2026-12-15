@@ -10,7 +10,5 @@
 - add chop note labelling
 - add sample finder
 - per chop mute group
-- stop audio file preview on load
 - remove play/stop indicator and functionalilty from pages where it doesn't make sense
 - add select samples page to multisampler
-- make sure combo pads page follows chop display order

@@ -17,6 +17,18 @@ void Application::handle_file_explorer_input( const InputState & controls,
              zoom_out = controls.zoom_out;
   const std::uint64_t input = controls.id;
   event_drag = false;
+  auto stop_file_preview = [&] {
+    if ( preview_stream ) {
+      SDL_LockAudioDevice( preview_stream );
+      preview_sound.seek( 0 );
+      SDL_UnlockAudioDevice( preview_stream );
+    }
+    preview_full_playback = false;
+    preview_gated_held = false;
+    preview_seek_cursor = 0;
+    preview_seek_ramp.release();
+    preview_seek_input = 0;
+  };
   if ( popup ) {
     const bool can_append = multi_sampler && !current.is_chromatic &&
                             !startup_file_browser && !replace_sample_pending;
@@ -28,6 +40,7 @@ void Application::handle_file_explorer_input( const InputState & controls,
                       : can_append           ? 4
                                              : 3 );
     if ( confirm ) {
+      stop_file_preview();
       const auto path = explorer.entries()[explorer.selected()].path();
       if ( replace_sample_pending ) {
         AudioSoundmaker source;
@@ -274,6 +287,7 @@ void Application::handle_file_explorer_input( const InputState & controls,
                           return static_cast<char>( std::tolower( c ) );
                         } );
         if ( ext == ".samplerboy" ) {
+          stop_file_preview();
           Project project;
           auto path = entry.path();
           std::string project_error;
@@ -556,6 +570,7 @@ void Application::handle_file_explorer_input( const InputState & controls,
           if ( startup_file_browser )
             message = "Choose a .samplerboy project";
           else {
+            stop_file_preview();
             popup = true;
             load_option = 0;
             message.clear();
