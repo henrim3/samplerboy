@@ -12,13 +12,16 @@ enum class ChopGridMode { Chop, ComboPicker, Selection };
 void draw_chop_grid_screen( SDL_Renderer * renderer,
                             const SamplerSoundmaker & sampler,
                             const ScreenState & state,
+                            const GridWaveforms & waveforms,
                             ChopGridMode mode = ChopGridMode::Chop );
 void draw_combo_pads_screen( SDL_Renderer * renderer,
                              const SamplerSoundmaker & sampler,
                              const ScreenState & state, bool editing_map,
                              const ComboPadWaveforms & waveforms );
 void draw_multisampler_grid_screen( SDL_Renderer * renderer,
-                                    const ScreenState & state );
+                                    const ScreenState & state,
+                                    const MultiSamplerSoundmaker & multisampler,
+                                    const GridWaveforms & waveforms );
 void draw_waveform_body( SDL_Renderer * renderer, Navigation & navigation,
                          AudioSoundmaker & sound, WaveformView & display_view,
                          SamplerSoundmaker * sampler, const ScreenState & state,

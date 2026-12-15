@@ -3,6 +3,44 @@
 #include <algorithm>
 #include <iterator>
 
+namespace {
+void draw_grid_waveform( SDL_Renderer * renderer, const SDL_FRect & tile,
+                         const ComboWaveformThumbnail * waveform,
+                         bool playing ) {
+  const float left = tile.x + 2;
+  const float width = std::max( 1.0f, tile.w - 4 );
+  const float center = tile.y + 13;
+  draw_color( renderer, ThemeColor::SurfaceDark );
+  SDL_RenderLine( renderer, left, center, left + width, center );
+  if ( !waveform )
+    return;
+  draw_color( renderer,
+              playing ? ThemeColor::Background : ThemeColor::Highlight );
+  const size_t bin_count = std::min(
+    waveform->size(), static_cast<size_t>( std::max( 1.0f, width ) ) );
+  for ( size_t bin = 0; bin < bin_count; ++bin ) {
+    const size_t peak_index =
+      bin_count == 1 ? 0 : bin * ( waveform->size() - 1 ) / ( bin_count - 1 );
+    const float x = left + ( static_cast<float>( bin ) + 0.5f ) * width /
+                             static_cast<float>( bin_count );
+    const float amplitude =
+      std::clamp( ( *waveform )[peak_index], 0.0f, 1.0f ) * 3.5f;
+    SDL_RenderLine( renderer, x, center - amplitude, x, center + amplitude );
+  }
+}
+
+void draw_grid_playhead( SDL_Renderer * renderer, const SDL_FRect & tile,
+                         size_t start, size_t end, size_t position ) {
+  if ( end <= start || position < start || position >= end )
+    return;
+  const float progress =
+    static_cast<float>( position - start ) / static_cast<float>( end - start );
+  const float x = tile.x + 2 + progress * std::max( 1.0f, tile.w - 4 );
+  draw_color( renderer, ThemeColor::Text );
+  SDL_RenderLine( renderer, x, tile.y + 9, x, tile.y + 17 );
+}
+} // namespace
+
 void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
                               AudioSoundmaker & sound,
                               WaveformView & display_view,
@@ -520,16 +558,20 @@ void draw_soundmaker_screens( SDL_Renderer * renderer, Navigation & navigation,
 
 void draw_chop_grid_screen( SDL_Renderer * renderer,
                             const SamplerSoundmaker & sampler,
-                            const ScreenState & state, ChopGridMode mode ) {
+                            const ScreenState & state,
+                            const GridWaveforms & waveforms,
+                            ChopGridMode mode ) {
   const bool combo_picker = mode == ChopGridMode::ComboPicker;
   const bool selection_mode = mode == ChopGridMode::Selection;
   const size_t count = sampler.chop_count();
-  const size_t cell = chop_grid_cell_size;
   const size_t gap = chop_grid_gap;
   const size_t columns = chop_grid_column_count( count );
+  const size_t cell_width = columns > 8 ? chop_grid_cell_size : 36;
+  const size_t cell_height = chop_grid_cell_size;
   const size_t total_rows = ( count + columns - 1 ) / columns;
-  const size_t grid_width = columns * ( cell + gap ) - gap;
-  const size_t grid_height = total_rows ? total_rows * ( cell + gap ) - gap : 0;
+  const size_t grid_width = columns * ( cell_width + gap ) - gap;
+  const size_t grid_height =
+    total_rows ? total_rows * ( cell_height + gap ) - gap : 0;
   const size_t left = ( 320 - grid_width ) / 2;
   const size_t top = 38 + ( 168 - grid_height ) / 2;
   const size_t cursor =
@@ -563,9 +605,10 @@ void draw_chop_grid_screen( SDL_Renderer * renderer,
         positions.begin(), positions.end(), [&]( size_t position ) {
           return position >= region.first && position < region.second;
         } );
-      SDL_FRect tile{ static_cast<float>( left + column * ( cell + gap ) ),
-                      static_cast<float>( top + row * ( cell + gap ) ),
-                      static_cast<float>( cell ), static_cast<float>( cell ) };
+      SDL_FRect tile{
+        static_cast<float>( left + column * ( cell_width + gap ) ),
+        static_cast<float>( top + row * ( cell_height + gap ) ),
+        static_cast<float>( cell_width ), static_cast<float>( cell_height ) };
       if ( selection_mode && selected && !playing )
         draw_color( renderer, ThemeColor::SelectionMuted );
       else if ( playing )
@@ -575,18 +618,17 @@ void draw_chop_grid_screen( SDL_Renderer * renderer,
       SDL_RenderFillRect( renderer, &tile );
       if ( cursor == index )
         draw_contrasting_cursor( renderer, tile );
-      draw_color( renderer, playing || selected ? ThemeColor::Background
-                                                : ThemeColor::Text );
+      draw_color( renderer,
+                  playing ? ThemeColor::Background : ThemeColor::Text );
       const std::string label = std::to_string( chop_index + 1 );
-      SDL_RenderDebugText( renderer, tile.x + 1,
-                           tile.y + ( selection_mode ? 5 : 1 ), label.c_str() );
-      if ( !selection_mode ) {
-        draw_color( renderer, ThemeColor::SurfaceDark );
-        const std::string generation =
-          "G" + std::to_string( sampler.chop_generation( chop_index ) );
-        SDL_RenderDebugText( renderer, tile.x + 1, tile.y + 9,
-                             generation.c_str() );
-      }
+      SDL_RenderDebugText( renderer, tile.x + 1, tile.y + 1, label.c_str() );
+      draw_grid_waveform( renderer, tile,
+                          chop_index < waveforms.size() ? waveforms[chop_index]
+                                                        : nullptr,
+                          playing );
+      for ( const size_t position : positions )
+        draw_grid_playhead( renderer, tile, region.first, region.second,
+                            position );
     }
   }
   if ( state.show_controls ) {
@@ -731,14 +773,18 @@ void draw_combo_pads_screen( SDL_Renderer * renderer,
 }
 
 void draw_multisampler_grid_screen( SDL_Renderer * renderer,
-                                    const ScreenState & state ) {
+                                    const ScreenState & state,
+                                    const MultiSamplerSoundmaker & multisampler,
+                                    const GridWaveforms & waveforms ) {
   const size_t count = state.multisampler_names.size();
-  const size_t cell = chop_grid_cell_size;
+  constexpr size_t cell_width = 36;
+  constexpr size_t cell_height = chop_grid_cell_size;
   const size_t gap = chop_grid_gap;
   const size_t rows =
     ( count + multisampler_grid_columns - 1 ) / multisampler_grid_columns;
-  const size_t grid_width = multisampler_grid_columns * ( cell + gap ) - gap;
-  const size_t grid_height = rows ? rows * ( cell + gap ) - gap : 0;
+  const size_t grid_width =
+    multisampler_grid_columns * ( cell_width + gap ) - gap;
+  const size_t grid_height = rows ? rows * ( cell_height + gap ) - gap : 0;
   const size_t left = ( 320 - grid_width ) / 2;
   const size_t top = 38 + ( 168 - grid_height ) / 2;
   SDL_RenderDebugText(
@@ -755,9 +801,10 @@ void draw_multisampler_grid_screen( SDL_Renderer * renderer,
     const size_t column = index % multisampler_grid_columns;
     const bool playing = index < state.multisampler_playing.size() &&
                          state.multisampler_playing[index];
-    SDL_FRect tile{ static_cast<float>( left + column * ( cell + gap ) ),
-                    static_cast<float>( top + row * ( cell + gap ) ),
-                    static_cast<float>( cell ), static_cast<float>( cell ) };
+    SDL_FRect tile{ static_cast<float>( left + column * ( cell_width + gap ) ),
+                    static_cast<float>( top + row * ( cell_height + gap ) ),
+                    static_cast<float>( cell_width ),
+                    static_cast<float>( cell_height ) };
     draw_color( renderer,
                 playing ? ThemeColor::AccentStrong : ThemeColor::SurfaceAlt );
     SDL_RenderFillRect( renderer, &tile );
@@ -765,7 +812,14 @@ void draw_multisampler_grid_screen( SDL_Renderer * renderer,
       draw_contrasting_cursor( renderer, tile );
     draw_color( renderer, playing ? ThemeColor::Background : ThemeColor::Text );
     const std::string label = std::to_string( index + 1 );
-    SDL_RenderDebugText( renderer, tile.x + 1, tile.y + 5, label.c_str() );
+    SDL_RenderDebugText( renderer, tile.x + 1, tile.y + 1, label.c_str() );
+    const auto * pad = multisampler.pad( index );
+    draw_grid_waveform( renderer, tile,
+                        index < waveforms.size() ? waveforms[index] : nullptr,
+                        playing );
+    if ( playing && pad && index < state.multisampler_play_positions.size() )
+      draw_grid_playhead( renderer, tile, pad->sound.start(), pad->sound.end(),
+                          state.multisampler_play_positions[index] );
   }
   if ( state.show_controls ) {
     SDL_RenderDebugText( renderer, 4, 216, "D-pad: Select  A: Open  X: Play" );

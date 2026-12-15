@@ -173,6 +173,8 @@ void Application::draw_frame( SequenceView sequence ) {
       screen_state.multisampler_names.push_back( pad.name );
       screen_state.multisampler_pitches.push_back( pad.sound.pitch() );
       screen_state.multisampler_playing.push_back( pad.sound.sample_playing() );
+      screen_state.multisampler_play_positions.push_back(
+        pad.sound.play_position() );
       if ( first_pitch ) {
         screen_state.multisampler_pitch = pad.sound.pitch();
         first_pitch = false;
@@ -319,6 +321,8 @@ void Application::draw_frame( SequenceView sequence ) {
   screens.draw( renderer, navigation, explorer, edit_sound, preview_sound,
                 file_preview_selected, preview_path.u8string(),
                 preview_position, preview_playing, preview_view, view, message,
-                sampler ? &sampler_sound : nullptr, screen_state );
+                sampler ? &sampler_sound : nullptr,
+                current.is_multisampler ? &current.row_sampler() : nullptr,
+                screen_state );
   SDL_Delay( 16 );
 }

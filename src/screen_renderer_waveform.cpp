@@ -1,5 +1,6 @@
 #include "screen_renderer_pages.h"
 #include <algorithm>
+#include <cstdint>
 #include <iterator>
 
 void draw_waveform_body( SDL_Renderer * renderer, Navigation & navigation,
@@ -13,6 +14,21 @@ void draw_waveform_body( SDL_Renderer * renderer, Navigation & navigation,
   const float wave_bottom = 114;
   const float wave_center = ( wave_top + wave_bottom ) / 2;
   const float wave_amplitude = 45;
+  const std::int64_t visible_begin = display_view.origin();
+  const std::int64_t visible_end =
+    visible_begin + static_cast<std::int64_t>( display_view.length() );
+  auto x_for_frame = [&]( std::int64_t frame ) {
+    return 4.0f + 311.0f * static_cast<float>( frame - visible_begin ) /
+                    static_cast<float>( display_view.length() );
+  };
+  auto frame_visible = [&]( size_t frame ) {
+    const auto position = static_cast<std::int64_t>( frame );
+    return position >= visible_begin && position <= visible_end;
+  };
+  auto clipped_frame = [&]( size_t frame ) {
+    return std::clamp( static_cast<std::int64_t>( frame ), visible_begin,
+                       visible_end );
+  };
   for ( size_t x = 0; x < peaks.size(); ++x ) {
     float peak = std::min( peaks[x], 1.0f );
     SDL_RenderLine( renderer, static_cast<float>( x + 4 ),
@@ -21,16 +37,8 @@ void draw_waveform_body( SDL_Renderer * renderer, Navigation & navigation,
                     wave_center + peak * wave_amplitude );
   }
   if ( !state.cherry_pick && !chop_page ) {
-    const size_t visible_begin = display_view.begin();
-    const size_t visible_end = visible_begin + display_view.length();
-    const size_t selected_begin =
-      std::clamp( sound.start(), visible_begin, visible_end );
-    const size_t selected_end =
-      std::clamp( sound.end(), visible_begin, visible_end );
-    auto x_for_frame = [&]( size_t frame ) {
-      return 4.0f + 311.0f * static_cast<float>( frame - visible_begin ) /
-                      static_cast<float>( display_view.length() );
-    };
+    const std::int64_t selected_begin = clipped_frame( sound.start() );
+    const std::int64_t selected_end = clipped_frame( sound.end() );
     SDL_SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_BLEND );
     draw_color( renderer, ThemeColor::Background, 145 );
     if ( selected_begin > visible_begin ) {
@@ -50,17 +58,14 @@ void draw_waveform_body( SDL_Renderer * renderer, Navigation & navigation,
     SDL_SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_BLEND );
     for ( size_t index = 0; index < state.cherry_regions.size(); ++index ) {
       const auto & region = state.cherry_regions[index];
-      size_t begin = std::max( region.first, display_view.begin() );
-      size_t end =
-        std::min( region.second, display_view.begin() + display_view.length() );
+      const std::int64_t begin =
+        std::max( static_cast<std::int64_t>( region.first ), visible_begin );
+      const std::int64_t end =
+        std::min( static_cast<std::int64_t>( region.second ), visible_end );
       if ( begin >= end )
         continue;
-      float x = 4.0f + 311.0f *
-                         static_cast<float>( begin - display_view.begin() ) /
-                         static_cast<float>( display_view.length() );
-      float right = 4.0f + 311.0f *
-                             static_cast<float>( end - display_view.begin() ) /
-                             static_cast<float>( display_view.length() );
+      const float x = x_for_frame( begin );
+      const float right = x_for_frame( end );
       draw_color( renderer,
                   index == state.cherry_selected ? ThemeColor::SelectionTint
                                                  : ThemeColor::SelectionMuted,
@@ -69,19 +74,17 @@ void draw_waveform_body( SDL_Renderer * renderer, Navigation & navigation,
       SDL_RenderFillRect( renderer, &tint );
     }
     if ( state.cherry_pending ) {
-      const size_t begin =
-        std::max( std::min( state.cherry_start, state.cherry_position ),
-                  display_view.begin() );
-      const size_t end =
-        std::min( std::max( state.cherry_start, state.cherry_position ),
-                  display_view.begin() + display_view.length() );
+      const std::int64_t begin =
+        std::max( static_cast<std::int64_t>(
+                    std::min( state.cherry_start, state.cherry_position ) ),
+                  visible_begin );
+      const std::int64_t end =
+        std::min( static_cast<std::int64_t>(
+                    std::max( state.cherry_start, state.cherry_position ) ),
+                  visible_end );
       if ( begin < end ) {
-        float x = 4.0f + 311.0f *
-                           static_cast<float>( begin - display_view.begin() ) /
-                           static_cast<float>( display_view.length() );
-        float right =
-          4.0f + 311.0f * static_cast<float>( end - display_view.begin() ) /
-                   static_cast<float>( display_view.length() );
+        const float x = x_for_frame( begin );
+        const float right = x_for_frame( end );
         draw_color( renderer, ThemeColor::Success, 85 );
         SDL_FRect tint{ x, wave_top - 2, right - x,
                         wave_bottom - wave_top + 4 };
@@ -95,12 +98,9 @@ void draw_waveform_body( SDL_Renderer * renderer, Navigation & navigation,
          !state.chop_markers.empty() ) ) {
     for ( size_t index = 0; index < state.chop_markers.size(); ++index ) {
       const size_t frame = state.chop_markers[index];
-      if ( frame < display_view.begin() ||
-           frame > display_view.begin() + display_view.length() )
+      if ( !frame_visible( frame ) )
         continue;
-      const float x =
-        4.0f + 311.0f * static_cast<float>( frame - display_view.begin() ) /
-                 static_cast<float>( display_view.length() );
+      const float x = x_for_frame( static_cast<std::int64_t>( frame ) );
       draw_color( renderer, index == state.chop_marker_selected
                               ? ThemeColor::Warning
                               : ThemeColor::WarningMuted );
@@ -128,19 +128,12 @@ void draw_waveform_body( SDL_Renderer * renderer, Navigation & navigation,
       const bool current = index == state.chop_selection_index;
       if ( show_selection &&
            ( chop_selection_page ? selected || current : selected ) ) {
-        const float left =
-          4.0f +
-          311.0f *
-            static_cast<float>( std::max( chop.first, display_view.begin() ) -
-                                display_view.begin() ) /
-            static_cast<float>( display_view.length() );
-        const float right =
-          4.0f + 311.0f *
-                   static_cast<float>(
-                     std::min( chop.second,
-                               display_view.begin() + display_view.length() ) -
-                     display_view.begin() ) /
-                   static_cast<float>( display_view.length() );
+        const auto left_frame =
+          std::max( static_cast<std::int64_t>( chop.first ), visible_begin );
+        const auto right_frame =
+          std::min( static_cast<std::int64_t>( chop.second ), visible_end );
+        const float left = x_for_frame( left_frame );
+        const float right = x_for_frame( right_frame );
         draw_color( renderer,
                     selected ? ThemeColor::Selection
                              : ThemeColor::SelectionMuted,
@@ -153,12 +146,9 @@ void draw_waveform_body( SDL_Renderer * renderer, Navigation & navigation,
         draw_color( renderer, ThemeColor::Warning );
       }
       for ( size_t frame : { chop.first, chop.second } ) {
-        if ( frame < display_view.begin() ||
-             frame > display_view.begin() + display_view.length() )
+        if ( !frame_visible( frame ) )
           continue;
-        float x = 4.0f + 311.0f *
-                           static_cast<float>( frame - display_view.begin() ) /
-                           static_cast<float>( display_view.length() );
+        const float x = x_for_frame( static_cast<std::int64_t>( frame ) );
         SDL_RenderLine( renderer, x, wave_top, x, wave_bottom );
       }
     }
@@ -166,12 +156,9 @@ void draw_waveform_body( SDL_Renderer * renderer, Navigation & navigation,
       SDL_SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_NONE );
   }
   auto marker = [&]( size_t frame, bool start ) {
-    if ( frame < display_view.begin() ||
-         frame > display_view.begin() + display_view.length() )
+    if ( !frame_visible( frame ) )
       return;
-    float x = 4.0f + 311.0f *
-                       static_cast<float>( frame - display_view.begin() ) /
-                       static_cast<float>( display_view.length() );
+    const float x = x_for_frame( static_cast<std::int64_t>( frame ) );
     draw_color( renderer,
                 start ? ThemeColor::Success : ThemeColor::AccentStrong );
     SDL_RenderLine( renderer, x, wave_top, x, wave_bottom );
@@ -188,11 +175,8 @@ void draw_waveform_body( SDL_Renderer * renderer, Navigation & navigation,
       const auto & region = state.cherry_regions[index];
       for ( size_t boundary = 0; boundary < 2; ++boundary ) {
         const size_t frame = boundary == 0 ? region.first : region.second;
-        if ( frame >= display_view.begin() &&
-             frame <= display_view.begin() + display_view.length() ) {
-          float x =
-            4.0f + 311.0f * static_cast<float>( frame - display_view.begin() ) /
-                     static_cast<float>( display_view.length() );
+        if ( frame_visible( frame ) ) {
+          const float x = x_for_frame( static_cast<std::int64_t>( frame ) );
           const bool start = boundary == 0;
           const bool selected = index == state.cherry_selected;
           draw_color( renderer, selected ? start ? ThemeColor::Success
@@ -211,13 +195,9 @@ void draw_waveform_body( SDL_Renderer * renderer, Navigation & navigation,
     }
     if ( state.cherry_pending ) {
       draw_color( renderer, ThemeColor::SuccessMuted );
-      if ( state.cherry_start >= display_view.begin() &&
-           state.cherry_start <=
-             display_view.begin() + display_view.length() ) {
-        float x = 4.0f + 311.0f *
-                           static_cast<float>( state.cherry_start -
-                                               display_view.begin() ) /
-                           static_cast<float>( display_view.length() );
+      if ( frame_visible( state.cherry_start ) ) {
+        const float x =
+          x_for_frame( static_cast<std::int64_t>( state.cherry_start ) );
         SDL_RenderLine( renderer, x, wave_top - 2, x, wave_bottom + 2 );
         SDL_RenderDebugText( renderer, std::min( x, 294.0f ), wave_top,
                              "START" );
@@ -232,8 +212,17 @@ void draw_waveform_playheads( SDL_Renderer * renderer,
                               const ScreenState & state ) {
   const float wave_top = 20;
   const float wave_bottom = 114;
-  if ( state.boundary_preview )
-    return;
+  const std::int64_t visible_begin = display_view.origin();
+  const std::int64_t visible_end =
+    visible_begin + static_cast<std::int64_t>( display_view.length() );
+  auto frame_visible = [&]( size_t frame ) {
+    const auto position = static_cast<std::int64_t>( frame );
+    return position >= visible_begin && position <= visible_end;
+  };
+  auto x_for_frame = [&]( std::int64_t frame ) {
+    return 4.0f + 311.0f * static_cast<float>( frame - visible_begin ) /
+                    static_cast<float>( display_view.length() );
+  };
   if ( state.sequence.sample_playing || state.cherry_pick ||
        state.lazy_chop_edit ) {
     constexpr ThemeColor colors[] = {
@@ -241,12 +230,9 @@ void draw_waveform_playheads( SDL_Renderer * renderer,
       ThemeColor::TrackG,       ThemeColor::TrackH,     ThemeColor::TrackB,
       ThemeColor::WarningMuted, ThemeColor::AccentMuted };
     auto draw_playhead = [&]( size_t frame, size_t index ) {
-      if ( frame < display_view.begin() ||
-           frame > display_view.begin() + display_view.length() )
+      if ( !frame_visible( frame ) )
         return;
-      const float x =
-        4.0f + 311.0f * static_cast<float>( frame - display_view.begin() ) /
-                 static_cast<float>( display_view.length() );
+      const float x = x_for_frame( static_cast<std::int64_t>( frame ) );
       draw_color( renderer, colors[index % std::size( colors )] );
       SDL_RenderLine( renderer, x, wave_top, x, wave_bottom );
     };

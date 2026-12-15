@@ -4,6 +4,7 @@
 #include "waveform_view.h"
 #include <cassert>
 #include <cmath>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <utility>
@@ -145,6 +146,28 @@ int main() {
   view.zoom( true, 500 );
   view.anchor( 500, 25 );
   assert( view.begin() == 375 && view.length() == 500 );
+  view.reset( 1000 );
+  view.anchor_visible( 0, 25 );
+  assert( view.origin() == 0 && view.begin() == 0 &&
+          view.origin() + static_cast<std::int64_t>( view.length() ) == 1000 );
+  view.anchor_visible( 1000, 75 );
+  assert( view.origin() == 0 &&
+          view.origin() + static_cast<std::int64_t>( view.length() ) == 1000 );
+  view.zoom( true, 500 );
+  view.anchor_visible( 600, 25 );
+  assert( view.origin() == 475 &&
+          static_cast<std::int64_t>( 600 ) - view.origin() == 125 );
+  view.anchor_visible( 800, 75 );
+  assert( view.origin() == 425 &&
+          static_cast<std::int64_t>( 800 ) - view.origin() == 375 );
+  view.fit( 200, 800 );
+  view.anchor_boundary( 400, true );
+  assert( static_cast<std::int64_t>( 400 ) - view.origin() ==
+          static_cast<std::int64_t>( view.length() / 4 ) );
+  view.anchor( 100, 25 );
+  view.anchor_boundary( 700, false );
+  assert( static_cast<std::int64_t>( 700 ) - view.origin() ==
+          static_cast<std::int64_t>( view.length() * 3 / 4 ) );
   AdjustmentRamp ramp;
   ramp.press( 1, false, 100 );
   assert( ramp.initial() == 1 && ramp.poll( 399 ) == 0 );

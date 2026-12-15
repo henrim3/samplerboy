@@ -76,8 +76,9 @@ float ScreenRenderer::PeakIndex::range_max( size_t begin, size_t end ) const {
   return std::max( peak, scan( last_block * block_frames, end ) );
 }
 
-void ScreenRenderer::prepare_combo_waveforms( const SamplerSoundmaker & sampler,
-                                              const ScreenState & state ) {
+void ScreenRenderer::prepare_sampler_waveforms(
+  const SamplerSoundmaker & sampler, const ScreenState & state,
+  bool all_chops ) {
   const auto & samples = sampler.samples();
   SamplerThumbnailCache * cache = nullptr;
   for ( auto & candidate : _combo_sampler_caches )
@@ -111,19 +112,28 @@ void ScreenRenderer::prepare_combo_waveforms( const SamplerSoundmaker & sampler,
   }
   cache->chops.resize( sampler.chop_count() );
   _combo_pad_waveforms.fill( nullptr );
+  if ( all_chops )
+    _chop_grid_waveforms.assign( sampler.chop_count(), nullptr );
+  else
+    _chop_grid_waveforms.clear();
 
   auto mapped_chop = [&]( size_t pad ) {
     return state.combo_map_editing && state.combo_map_cursor == pad
              ? state.combo_map_value
              : state.combo_chops[pad];
   };
+  auto requested_chop = [&]( size_t index ) {
+    if ( all_chops )
+      return true;
+    for ( size_t pad = 0; pad < sampler_combo_pad_count; ++pad )
+      if ( mapped_chop( pad ) == static_cast<int>( index ) )
+        return true;
+    return false;
+  };
   bool needs_peaks = false;
-  for ( size_t pad = 0; pad < sampler_combo_pad_count; ++pad ) {
-    const int chop = mapped_chop( pad );
-    if ( chop < 0 || static_cast<size_t>( chop ) >= sampler.chop_count() )
+  for ( size_t index = 0; index < sampler.chop_count(); ++index ) {
+    if ( !requested_chop( index ) )
       continue;
-
-    const size_t index = static_cast<size_t>( chop );
     const auto [start, end] = sampler.chops()[index];
     const auto & thumbnail = cache->chops[index];
     needs_peaks |= !thumbnail.valid ||
@@ -142,12 +152,10 @@ void ScreenRenderer::prepare_combo_waveforms( const SamplerSoundmaker & sampler,
     _combo_peak_index.prepare( samples );
   }
 
-  for ( size_t pad = 0; pad < sampler_combo_pad_count; ++pad ) {
-    const int chop = mapped_chop( pad );
-    if ( chop < 0 || static_cast<size_t>( chop ) >= sampler.chop_count() )
+  for ( size_t index = 0; index < sampler.chop_count(); ++index ) {
+    if ( !requested_chop( index ) )
       continue;
 
-    const size_t index = static_cast<size_t>( chop );
     const auto [start, end] = sampler.chops()[index];
     const size_t generation = sampler.chop_generation( index );
     auto & thumbnail = cache->chops[index];
@@ -169,7 +177,64 @@ void ScreenRenderer::prepare_combo_waveforms( const SamplerSoundmaker & sampler,
       thumbnail.end = end;
       thumbnail.valid = true;
     }
-    _combo_pad_waveforms[pad] = &thumbnail.peaks;
+    if ( all_chops )
+      _chop_grid_waveforms[index] = &thumbnail.peaks;
+  }
+  for ( size_t pad = 0; pad < sampler_combo_pad_count; ++pad ) {
+    const int chop = mapped_chop( pad );
+    if ( chop >= 0 && static_cast<size_t>( chop ) < sampler.chop_count() )
+      _combo_pad_waveforms[pad] =
+        &cache->chops[static_cast<size_t>( chop )].peaks;
+  }
+}
+
+void ScreenRenderer::prepare_multisampler_waveforms(
+  const MultiSamplerSoundmaker & multisampler ) {
+  const auto & pads = multisampler.pads();
+  _multisampler_waveforms.assign( pads.size(), nullptr );
+  _multisampler_thumbnail_caches.resize( pads.size() );
+  for ( size_t index = 0; index < pads.size(); ++index ) {
+    const auto & sound = pads[index].sound;
+    const auto & samples = sound.samples();
+    auto & thumbnail = _multisampler_thumbnail_caches[index];
+    const size_t start = std::min( sound.start(), sound.frames() );
+    const size_t end = std::clamp( sound.end(), start, sound.frames() );
+    if ( thumbnail.valid && thumbnail.sound == &sound &&
+         thumbnail.samples == samples.data() &&
+         thumbnail.sample_generation == sound.sample_generation() &&
+         thumbnail.start == start && thumbnail.end == end ) {
+      _multisampler_waveforms[index] = &thumbnail.peaks;
+      continue;
+    }
+
+    thumbnail.peaks.fill( 0 );
+    if ( end > start ) {
+      const size_t span = end - start;
+      constexpr size_t probes_per_bin = 8;
+      for ( size_t bin = 0; bin < thumbnail.peaks.size(); ++bin ) {
+        const size_t bin_start = start + bin * span / thumbnail.peaks.size();
+        const size_t bin_end = std::max(
+          bin_start + 1, start + ( bin + 1 ) * span / thumbnail.peaks.size() );
+        const size_t length = std::min( end, bin_end ) - bin_start;
+        const size_t probes = std::min( probes_per_bin, length );
+        for ( size_t probe = 0; probe < probes; ++probe ) {
+          const size_t frame =
+            bin_start +
+            ( probes == 1 ? 0 : probe * ( length - 1 ) / ( probes - 1 ) );
+          thumbnail.peaks[bin] =
+            std::max( thumbnail.peaks[bin],
+                      std::max( std::abs( samples[2 * frame] ),
+                                std::abs( samples[2 * frame + 1] ) ) );
+        }
+      }
+    }
+    thumbnail.sound = &sound;
+    thumbnail.samples = samples.data();
+    thumbnail.sample_generation = sound.sample_generation();
+    thumbnail.start = start;
+    thumbnail.end = end;
+    thumbnail.valid = true;
+    _multisampler_waveforms[index] = &thumbnail.peaks;
   }
 }
 
@@ -370,6 +435,7 @@ void ScreenRenderer::draw(
   bool file_preview_selected, const std::string & preview_path,
   size_t preview_position, bool preview_playing, WaveformView & preview_view,
   WaveformView & view, const std::string & message, SamplerSoundmaker * sampler,
+  const MultiSamplerSoundmaker * multisampler_soundmaker,
   const ScreenState & state ) {
   const auto & [item, chop_count, menu_item, startup_item, chop_mode, editing,
                 popup, has_soundmaker, chop_edit, menu_editing, show_controls,
@@ -421,7 +487,9 @@ void ScreenRenderer::draw(
                 preview_one_shot, preview_gated, soundmaker_one_shot,
                 soundmaker_gated, play_indicator_visible,
                 sequencer_menu_section, soundmaker_menu_section,
-                reverb_settings, switcher_visible, soundmaker_options] = state;
+                reverb_settings, switcher_visible, soundmaker_options,
+                multisampler_play_positions] = state;
+  static_cast<void>( multisampler_play_positions );
   if ( navigation.page() == Page::Chop && sampler &&
        chop_mode != ChopMode::Lazy && !lazy_chop_edit ) {
     if ( _preview_sampler != sampler ||
@@ -483,11 +551,11 @@ void ScreenRenderer::draw(
           display_view.anchor(
             region.first + ( region.second - region.first ) / 2, 50 );
       }
-    } else if ( navigation.page() != Page::Chop && editing && item < 2 )
-      view.anchor( item == 0 ? sound.start() : sound.end(),
-                   item == 0 ? 25 : 75 );
-    else if ( navigation.page() != Page::Chop &&
-              state.sequence.sample_playing ) {
+    } else if ( editing && item < 2 ) {
+      view.anchor_visible( item == 0 ? sound.start() : sound.end(),
+                           item == 0 ? 25 : 75 );
+    } else if ( navigation.page() != Page::Chop &&
+                state.sequence.sample_playing ) {
       if ( sound.end() - sound.start() <= view.length() )
         view.center( sound.start(), sound.end() );
       else
@@ -503,22 +571,36 @@ void ScreenRenderer::draw(
     if ( item >= 2 && !state.cherry_pick && !state.sequence.sample_playing &&
          navigation.page() != Page::Chop )
       display_view.fit( sound.start(), sound.end() );
+    if ( !state.cherry_pick && state.editing && state.item >= 0 &&
+         state.item < 2 )
+      display_view.anchor_boundary(
+        state.item == 0 ? sound.start() : sound.end(), state.item == 0 );
     const auto & samples = sound.samples();
     _peak_index.prepare( samples );
+    const std::int64_t display_begin = display_view.origin();
     if ( sound.samples().data() != _peak_samples ||
-         display_view.begin() != _peak_begin ||
+         display_begin != _peak_begin ||
          display_view.length() != _peak_length ) {
       _peaks.assign( 312, 0 );
+      auto source_frame = [&]( std::int64_t frame ) {
+        return static_cast<size_t>( std::clamp<std::int64_t>(
+          frame, 0, static_cast<std::int64_t>( sound.frames() ) ) );
+      };
       for ( size_t x = 0; x < _peaks.size(); ++x ) {
-        size_t a =
-          display_view.begin() + x * display_view.length() / _peaks.size();
-        size_t b =
-          display_view.begin() +
-          std::max( ( x * display_view.length() / _peaks.size() ) + 1,
-                    ( x + 1 ) * display_view.length() / _peaks.size() );
-        _peaks[x] = _peak_index.range_max( a, b );
+        const std::int64_t begin =
+          display_begin + static_cast<std::int64_t>( x * display_view.length() /
+                                                     _peaks.size() );
+        const std::int64_t end =
+          display_begin +
+          static_cast<std::int64_t>(
+            std::max( ( x * display_view.length() / _peaks.size() ) + 1,
+                      ( x + 1 ) * display_view.length() / _peaks.size() ) );
+        const size_t a = source_frame( begin );
+        const size_t b = source_frame( end );
+        if ( b > a )
+          _peaks[x] = _peak_index.range_max( a, b );
       }
-      _peak_begin = display_view.begin();
+      _peak_begin = display_begin;
       _peak_length = display_view.length();
       _peak_samples = samples.data();
     }
@@ -665,21 +747,29 @@ void ScreenRenderer::draw(
                    ? "X Play/Pause  L/R Seek  A Open  B Back"
                    : "R2+L/R: Tabs  A: Open  B: Back" );
   } else if ( navigation.page() == Page::ChopSelection && sampler ) {
-    draw_chop_grid_screen( renderer, *sampler, state, ChopGridMode::Selection );
+    prepare_sampler_waveforms( *sampler, state, true );
+    draw_chop_grid_screen( renderer, *sampler, state, _chop_grid_waveforms,
+                           ChopGridMode::Selection );
   } else if ( navigation.page() == Page::ChopGrid && sampler ) {
-    draw_chop_grid_screen( renderer, *sampler, state );
+    prepare_sampler_waveforms( *sampler, state, true );
+    draw_chop_grid_screen( renderer, *sampler, state, _chop_grid_waveforms );
   } else if ( navigation.page() == Page::ComboChopPicker && sampler ) {
-    draw_chop_grid_screen( renderer, *sampler, state,
+    prepare_sampler_waveforms( *sampler, state, true );
+    draw_chop_grid_screen( renderer, *sampler, state, _chop_grid_waveforms,
                            ChopGridMode::ComboPicker );
   } else if ( ( navigation.page() == Page::ComboPads ||
                 navigation.page() == Page::ComboMap ) &&
               sampler ) {
-    prepare_combo_waveforms( *sampler, state );
+    prepare_sampler_waveforms( *sampler, state );
     draw_combo_pads_screen( renderer, *sampler, state,
                             navigation.page() == Page::ComboMap,
                             _combo_pad_waveforms );
   } else if ( navigation.page() == Page::MultiSamplerGrid ) {
-    draw_multisampler_grid_screen( renderer, state );
+    if ( multisampler_soundmaker ) {
+      prepare_multisampler_waveforms( *multisampler_soundmaker );
+      draw_multisampler_grid_screen( renderer, state, *multisampler_soundmaker,
+                                     _multisampler_waveforms );
+    }
   } else if ( navigation.page() == Page::Soundmaker &&
               state.multisampler_main ) {
     line( 4, "Multisampler  " + state.soundmaker_name );

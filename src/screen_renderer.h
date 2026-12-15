@@ -4,12 +4,14 @@
 #include "effect_catalog.h"
 #include "file_explorer.h"
 #include "mixer.h"
+#include "multisampler_soundmaker.h"
 #include "navigation.h"
 #include "sampler_soundmaker.h"
 #include "sdl2_compat.h"
 #include "sequence_onion.h"
 #include "theme.h"
 #include "waveform_view.h"
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -17,6 +19,7 @@ inline constexpr size_t combo_waveform_bins = 24;
 using ComboWaveformThumbnail = std::array<float, combo_waveform_bins>;
 using ComboPadWaveforms =
   std::array<const ComboWaveformThumbnail *, sampler_combo_pad_count>;
+using GridWaveforms = std::vector<const ComboWaveformThumbnail *>;
 
 struct SequenceView {
   bool playing, recording = false, record_count_in = false;
@@ -161,6 +164,7 @@ struct ScreenState {
   ReverbSettings reverb_settings;
   bool switcher_visible = false;
   std::vector<std::string> soundmaker_options;
+  std::vector<size_t> multisampler_play_positions;
 };
 
 class ScreenRenderer {
@@ -184,6 +188,9 @@ public:
     _combo_peak_sampler = nullptr;
     _combo_peak_samples = nullptr;
     _combo_peak_sample_generation = 0;
+    _chop_grid_waveforms.clear();
+    _multisampler_waveforms.clear();
+    _multisampler_thumbnail_caches.clear();
   }
   void draw( SDL_Renderer * renderer, Navigation & navigation,
              FileExplorer & explorer, AudioSoundmaker & sound,
@@ -191,7 +198,9 @@ public:
              const std::string & preview_path, size_t preview_position,
              bool preview_playing, WaveformView & preview_view,
              WaveformView & view, const std::string & message,
-             SamplerSoundmaker * sampler, const ScreenState & state );
+             SamplerSoundmaker * sampler,
+             const MultiSamplerSoundmaker * multisampler_soundmaker,
+             const ScreenState & state );
   void draw_loading( SDL_Renderer * renderer, const std::string & filename );
 
 private:
@@ -210,13 +219,17 @@ private:
   size_t first_sequence_row( const AudioSoundmaker & soundmaker,
                              size_t selected, size_t row_count,
                              size_t visible_rows );
-  void prepare_combo_waveforms( const SamplerSoundmaker & sampler,
-                                const ScreenState & state );
+  void prepare_sampler_waveforms( const SamplerSoundmaker & sampler,
+                                  const ScreenState & state,
+                                  bool all_chops = false );
+  void
+  prepare_multisampler_waveforms( const MultiSamplerSoundmaker & multisampler );
   std::vector<float> _peaks;
   PeakIndex _peak_index;
   PeakIndex _combo_peak_index;
   const float * _peak_samples = nullptr;
-  size_t _peak_begin = 0, _peak_length = 0;
+  std::int64_t _peak_begin = 0;
+  size_t _peak_length = 0;
   size_t _file_first = 0;
   std::string _file_waveform_path;
   size_t _file_waveform_begin = 0, _file_waveform_length = 0;
@@ -253,4 +266,15 @@ private:
   std::uint64_t _combo_cache_clock = 0;
   std::vector<SamplerThumbnailCache> _combo_sampler_caches;
   ComboPadWaveforms _combo_pad_waveforms{};
+  GridWaveforms _chop_grid_waveforms;
+  GridWaveforms _multisampler_waveforms;
+  struct AudioThumbnailCache {
+    const AudioSoundmaker * sound = nullptr;
+    const float * samples = nullptr;
+    std::uint64_t sample_generation = 0;
+    size_t start = 0, end = 0;
+    bool valid = false;
+    ComboWaveformThumbnail peaks{};
+  };
+  std::vector<AudioThumbnailCache> _multisampler_thumbnail_caches;
 };
